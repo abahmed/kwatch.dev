@@ -1,0 +1,46 @@
+---
+title: 'kwatch v1.3.0: 99.4% of tested failures named correctly'
+description: 'kwatch v1.3.0 adds 330 failure scenarios, names the right cause in 834 of 839 tested failures, and sends fewer alerts for problems that settle on their own.'
+date: 2026-11-30
+author: abdelrahman
+tags: ['Releases', 'Root cause']
+draft: false
+---
+
+kwatch v1.3.0 adds 330 failure scenarios and publishes its accuracy with every stable release.
+
+## 330 more failure scenarios
+
+The root-cause engine now recognizes 330 more failure scenarios, so the cause kwatch names is right more often.
+
+## Accuracy you can check
+
+Across 839 tested failures, kwatch names the right cause in 834 of them (99.4%).
+
+Each stable release publishes two files as release assets:
+
+- `accuracy.json` holds the accuracy results.
+- `sample-alerts.json` holds sample alerts.
+
+The [accuracy page](https://docs.kwatch.dev/accuracy) in the docs explains both.
+
+## Fewer alerts for problems that settle on their own
+
+Problems that settle on their own now send fewer alerts, so the ones you get are worth your attention.
+
+## Also in v1.3.0
+
+- Log bursts count error-level lines only.
+- Early roll-ups show how many replicas are ready.
+
+The full list is in the [v1.3.0 release notes](https://github.com/abahmed/kwatch/releases/tag/v1.3.0).
+
+## Upgrade
+
+Run the installer and choose "Upgrade kwatch".
+
+```bash
+bash <(curl -fsSL https://kwatch.dev/kwatch.sh)
+```
+
+kwatch is source available under ELv2.

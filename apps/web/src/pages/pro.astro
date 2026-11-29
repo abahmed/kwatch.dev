@@ -291,7 +291,7 @@ const faq: [string, string, [string, string]?][] = [
   tbody th[scope='row'] .term { margin-top: 4px; }
   thead th:not(:first-child) { padding-inline: 12px; }
   thead th.pro-col { background: var(--ink); color: var(--ink-text); }
-  .group th { text-align: left; padding: 24px 0 8px; font-family: var(--font-mono); font-weight: 400; font-size: 13px; color: var(--text-muted); }
+  .group th { text-align: left; padding: 40px 0 10px; font-family: var(--font-display); font-weight: 700; font-size: 22px; letter-spacing: -0.02em; line-height: 1.2; color: var(--text); border-bottom: 2px solid var(--text); }
   tbody th[scope='row'] { text-align: left; font-weight: 400; padding: 12px 12px 12px 0; }
   tbody tr:not(.group) > * { border-bottom: 1px solid var(--line); }
   td { padding-right: 12px; }
@@ -310,19 +310,25 @@ const faq: [string, string, [string, string]?][] = [
     .steps { grid-template-columns: 1fr; }
     .cta-inner { padding-block: 64px; }
   }
-  /* Compare table stacks: label, then Community and Pro lines. */
+  /* Compare table on phones: label left, two compact value cells right, sticky mini header. */
   @media (max-width: 640px) {
     .scroll { overflow-x: visible; }
-    table, tbody, tr, th, td { display: block; }
-    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-    .group th { padding: 24px 0 8px; }
-    tbody tr:not(.group) { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    table, thead, tbody { display: block; }
+    tr { display: grid; grid-template-columns: minmax(0, 1fr) 52px 84px; column-gap: 6px; }
+    thead { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+    thead tr { border-bottom: 2px solid var(--text); }
+    thead th, thead th:not(:first-child) { padding: 10px 0; font-size: 13px; font-family: var(--font-mono); font-weight: 600; width: auto; }
+    thead th:first-child { visibility: hidden; }
+    thead th.pro-col { padding-inline: 6px; }
+    .group th { display: block; grid-column: 1 / -1; padding: 32px 0 8px; font-size: 20px; }
+    tbody tr:not(.group) { padding: 8px 0; border-bottom: 1px solid var(--line); align-items: start; }
     tbody tr:not(.group) > * { border-bottom: 0; }
-    tbody th[scope='row'] { padding: 0 0 4px; font-weight: 600; }
-    td, td.pro-col { padding: 2px 0; }
-    td.pro-col { color: var(--text); }
+    tbody th[scope='row'] { padding: 0; font-size: 14px; line-height: 1.25; }
+    tbody th[scope='row'] .term { font-size: 11px; line-height: 1.25; margin-top: 2px; }
+    td, td.pro-col { padding: 0; font-size: 12px; line-height: 1.25; }
+    td.pro-col { color: var(--text); padding-inline: 6px 0; }
     tbody tr.first > td.pro-col { box-shadow: none; }
-    td::before { content: attr(data-label) ': '; font-family: var(--font-mono); font-size: 13px; color: var(--text-muted); }
+    .tick, .dash { font-size: 16px; }
   }
   @media (max-width: 480px) {
     .cta-inner { padding-block: 48px; }

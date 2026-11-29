@@ -2,25 +2,25 @@
 import Base from '../layouts/Base.astro';
 ---
 <Base current="support" title="kwatch support: get help with Kubernetes alerting" description="Where to get help with kwatch: the docs, a public GitHub issue for Community, or Get help in the app for Pro.">
-  <section class="wrap help">
+  <section class="wrap section help">
     <h1>Get help</h1>
     <p class="lede">Most questions are answered in the docs. If yours is not, here is where to go.</p>
 
     <div class="routes">
       <article class="route wide">
-        <h2>Read the docs</h2>
+        <h2 class="display">Read the docs</h2>
         <p>Install steps, what each alert means, and how to fix the usual causes.</p>
         <a class="btn btn-solid" href="https://docs.kwatch.dev">Open the docs</a>
         <a class="alt" href="https://docs.kwatch.dev/glossary">New to Kubernetes? Start with the glossary</a>
       </article>
       <article class="route">
-        <h2>Community: open an issue</h2>
+        <h2 class="display">Community: open an issue</h2>
         <p>Community is free and supported in public on GitHub.</p>
         <a class="btn btn-solid" href="https://github.com/abahmed/kwatch/issues/new">Open an issue</a>
         <p class="note">Issues are public. Remove anything private first.</p>
       </article>
       <article class="route">
-        <h2>Pro: get help in the app</h2>
+        <h2 class="display">Pro: get help in the app</h2>
         <p>Signed-in Pro users send a request from app.kwatch.dev and see replies there.</p>
         <a class="btn btn-solid" href="https://app.kwatch.dev/help">Open Get help</a>
         <p class="note">Pro is free during early access. No credit card required.</p>
@@ -28,7 +28,7 @@ import Base from '../layouts/Base.astro';
     </div>
 
     <section class="prep" aria-labelledby="prep-title">
-      <h2 id="prep-title">Help us help you</h2>
+      <h2 id="prep-title" class="display h2-md">Help us help you</h2>
       <ol>
         <li><span class="n">1</span><span>Run the installer and choose <code>Save diagnostics to file</code>.</span></li>
         <li><span class="n">2</span><span>Read the list on screen. Secrets are removed and nothing is uploaded.</span></li>
@@ -42,23 +42,23 @@ import Base from '../layouts/Base.astro';
 </Base>
 
 <style>
-  .help { padding-block: 64px 96px; }
-  h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(44px, 3.4vw + 28px, 76px); line-height: .95; letter-spacing: -0.045em; }
-  .lede { margin-top: 20px; font-size: 19px; color: var(--text-soft); max-width: 560px; }
+  h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(48px, 4vw + 32px, 92px); line-height: .95; letter-spacing: -0.045em; }
+  .lede { margin-top: 24px; font-size: clamp(18px, 1vw + 14px, 21px); color: var(--text-soft); max-width: 560px; }
   .routes { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 20px; margin-top: 44px; }
-  .route { background: var(--surface); border-radius: 12px; padding: 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+  .route { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
   .route.wide { grid-row: span 2; }
-  .route h2, .prep h2 { font-family: var(--font-display); font-weight: 800; font-size: 26px; letter-spacing: -0.02em; line-height: 1.1; }
+  .route h2 { font-size: 26px; letter-spacing: -0.02em; line-height: 1.1; }
   .route p { color: var(--text-soft); }
   .route .btn { margin-top: auto; min-height: 44px; }
   .note { font-size: 14px; }
-  .alt { font-weight: 600; text-decoration: underline; padding-block: 12px; display: inline-block; }
-  .prep { margin-top: 56px; max-width: 640px; }
+  .alt { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; padding-block: 12px; display: inline-block; }
+  .prep { margin-top: 64px; max-width: 640px; }
   .prep ol { list-style: none; margin: 20px 0 8px; padding: 0; display: grid; gap: 14px; }
   .prep li { display: flex; gap: 14px; align-items: baseline; }
   .n { font-family: var(--font-mono); font-weight: 600; min-width: 1.5ch; }
   code { font-family: var(--font-mono); font-size: .92em; }
   .honest { margin-top: 40px; color: var(--text-muted); }
+  @media (max-width: 960px) { .routes { margin-top: 32px; } .prep { margin-top: 48px; } }
   @media (max-width: 640px) {
     .routes { grid-template-columns: 1fr; }
     .route.wide { grid-row: auto; }

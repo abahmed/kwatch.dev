@@ -73,13 +73,13 @@ img, svg { max-width: 100%; }
 }
 /* One button spec. The label is always the opposite token of the fill. */
 .btn-solid, .btn-solid:visited { background: var(--text); color: var(--bg); border-color: var(--text); }
-.btn-solid:hover, .btn-solid:focus-visible { background: var(--primary-hover); color: var(--bg); border-color: var(--primary-hover); }
+.btn-solid:hover, .btn-solid:focus-visible { background: var(--bg); color: var(--text); border-color: var(--text); }
 .btn-line, .btn-line:visited { border-color: var(--control-border); color: var(--text); }
 .btn-line:hover, .btn-line:focus-visible { border-color: var(--text); background: var(--text); color: var(--bg); }
 
 /* Ink bands: the fill flips so it never merges with the band. */
 .on-ink .btn-solid, .on-ink .btn-solid:visited { background: #FFFFFF; color: var(--ink); border-color: #FFFFFF; }
-.on-ink .btn-solid:hover, .on-ink .btn-solid:focus-visible { background: var(--ink-text); color: var(--ink); border-color: var(--ink-text); }
+.on-ink .btn-solid:hover, .on-ink .btn-solid:focus-visible { background: var(--ink); color: var(--ink-text); border-color: var(--ink-text); }
 .on-ink .btn-line, .on-ink .btn-line:visited { color: var(--ink-text); border-color: var(--ink-muted); }
 .on-ink .btn-line:hover, .on-ink .btn-line:focus-visible { background: var(--ink-text); color: var(--ink); border-color: var(--ink-text); }
 

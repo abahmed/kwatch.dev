@@ -28,7 +28,7 @@ Thresholds on CPU, memory, restarts and error rates.
 
 ## 💬 3. AI assistants
 
-You ask a model about your cluster.
+You ask a model questions about your cluster, in your own words.
 
 - **Good for:** exploring and explaining on demand.
 - **Question answered:** "Help me understand this."
@@ -53,12 +53,12 @@ The evidence trail is the proof line: the change, the time and the repeated resu
 
 ## 📊 Comparison
 
-| Approach | What you get | Setup effort | What you still do by hand | Best fit |
-| --- | --- | --- | --- | --- |
-| Raw event forwarders | Every event, as it happens | Minutes | Read the events and find the cause | Teams that want full visibility |
-| Metric alert rules | Alerts when a number crosses a line | Rules per service | Choose thresholds and trace the cause | Known failure modes and SLOs |
-| AI assistants | Answers on demand | Connect to your cluster | Ask, then check and act | Exploring and learning |
-| Evidence-based root cause | One message with the cause, the proof and the next step | One installer run | Run the suggested command | Finding what started a failure |
+| Approach | What you get | Setup effort | Best fit |
+| --- | --- | --- | --- |
+| Raw event forwarders | Every event, as it happens | Minutes | Teams that want full visibility |
+| Metric alert rules | Alerts when a number crosses a line | Rules per service | Known failure modes and SLOs |
+| AI assistants | Answers on demand | Connect to your cluster | Exploring and learning |
+| Evidence-based root cause | One message with the cause, the proof and the next step | One installer run | Finding what started a failure |
 
 ## 🤝 Combining them
 
@@ -72,4 +72,4 @@ kwatch is source available under ELv2 and installs with the kwatch.sh installer:
 bash <(curl -fsSL https://kwatch.dev/kwatch.sh)
 ```
 
-Read [what the installer does](kwatch-sh.md), see [the accuracy figures](accuracy.mdx), or follow the [installation guide](installation.md). Prefer Helm? The installation guide has a short pointer.
+Read [what the installer does](kwatch-sh.md), see [the accuracy figures](accuracy.mdx), or follow the [installation guide](installation.md). Already use Helm? The [installation guide](installation.md#already-use-helm) covers the chart.

@@ -26,7 +26,7 @@ only to the channels you set up.
 
 ## What kwatch.dev counts
 
-The kwatch.dev website counts three things, as totals only: clicks on the install buttons, clicks on Copy, and downloads of `kwatch.sh`. The counts have no cookies, no IP addresses and no identifiers attached, so they can't be tied to you or your cluster. They show which parts of the page help people install kwatch.
+The kwatch.dev website counts three things, as totals only: clicks on the install buttons, clicks on Copy, and downloads of `kwatch.sh`. kwatch does not store IP addresses or cookies with the counts, and no identifiers are attached, so they can't be tied to you or your cluster. They show which parts of the page help people install kwatch.
 
 ## Turn usage stats off
 

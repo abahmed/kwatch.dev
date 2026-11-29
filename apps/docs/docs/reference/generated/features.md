@@ -19,7 +19,7 @@ generated: true
 | `core.pods.advanced` | runtime | Detect preemption, admission rejection, grace-period kills and scheduling gates | `core.detection.pods` |
 | `core.pods.restarts` | runtime | Detect crash loops and excessive restarts | `core.detection.pods` |
 | `core.detection.workloads` | runtime | Detect workload rollout and execution failures | `none` |
-| `core.workloads.rollouts` | runtime | Detect stuck workload rollouts | `core.detection.workloads` |
+| `core.workloads.rollouts` | runtime | Detect stuck workload rollouts and failed or stuck Helm releases | `core.detection.workloads` |
 | `core.workloads.jobs` | runtime | Detect failed Jobs and failed or missed CronJobs | `core.detection.workloads` |
 | `core.workloads.pdb` | runtime | Detect PodDisruptionBudgets that block disruption | `core.detection.workloads` |
 | `core.workloads.hpa` | runtime | Diagnose HorizontalPodAutoscaler failures | `core.detection.workloads` |
@@ -47,7 +47,7 @@ generated: true
 | `incidents.state` | startup | Keep incidents and history on disk across restarts | `none` |
 | `incidents.downtime-changes` | startup | Report changes made while kwatch was down | `incidents.state` |
 | `incidents.gap-report` | startup | Report what changed and crashed while kwatch was down | `incidents.downtime-changes` |
-| `policy.scope` | runtime | Filter by namespace, reason, selector and silences | `none` |
+| `policy.scope` | runtime | Filter by namespace lists and silences | `none` |
 | `policy.severity` | runtime | Override severity by reason and owner kind | `none` |
 | `policy.maintenance` | runtime | Hold incidents for objects under maintenance | `none` |
 | `policy.runbooks` | runtime | Attach reason-aware runbook links | `none` |

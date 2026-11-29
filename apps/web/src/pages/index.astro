@@ -338,7 +338,7 @@ const jsonLd = [
   }
   .mark { background: var(--signal); color: var(--on-signal); padding: 0 12px; border-radius: 8px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   .lede { margin-top: 28px; font-size: clamp(18px, 1vw + 14px, 21px); color: var(--text-soft); max-width: 540px; }
-  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px; align-items: center; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 32px 0 28px; align-items: center; }
   .wedge { margin-top: 16px; font-weight: 600; font-size: 18px; max-width: 540px; }
   .cmd-help { margin-top: 10px; font-size: 14px; color: var(--text-muted); }
   .hero-text { min-width: 0; }
@@ -356,6 +356,11 @@ const jsonLd = [
   .install-cmd { margin-top: 40px; }
   .install-cmd .cmd, .helm .cmd { max-width: 640px; }
   .install-sample { margin-top: 32px; max-width: 640px; }
+  @media (min-width: 961px) {
+    .install .section { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 64px; align-content: start; }
+    .install .section > :not(.install-sample) { grid-column: 1; }
+    .install .install-sample { grid-column: 2; grid-row: 1 / span 3; margin-top: 0; max-width: none; align-self: center; }
+  }
   .helm { margin-top: 40px; }
   .helm-lead { margin-bottom: 12px; font-weight: 600; }
   .quick { border-bottom: 1px solid var(--line); }
@@ -374,7 +379,7 @@ const jsonLd = [
   .glossary dl { display: grid; grid-template-columns: 180px 1fr; gap: 12px 24px; padding: 4px 0 18px; }
   .glossary dt { font-family: var(--font-mono); font-size: 14px; }
   .glossary dd { margin: 0; color: var(--text-soft); }
-  .big-link { padding: 16px 22px; font-size: 17px; }
+  .big-link { padding: 16px 0; font-size: 17px; }
   .hero-visual { padding: 8px 0; min-width: 0; }
   .noise { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; font-family: var(--font-mono); font-size: 13px; color: var(--text-muted); }
   .noise li { padding: 8px 12px; border: 1px solid var(--control-border); border-radius: 4px; overflow-wrap: anywhere; }

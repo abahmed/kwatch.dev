@@ -9,11 +9,12 @@ import accuracyFixture from '../data/fixtures/accuracy.json' with { type: 'json'
 import samplesFixture from '../data/fixtures/sample-alerts.json' with { type: 'json' };
 
 const RELEASE = 'https://github.com/abahmed/kwatch/releases/latest/download';
-const urls = {
+// Read at call time so overrides set after import (tests) take effect.
+const urls = () => ({
   accuracy: process.env.KWATCH_ACCURACY_URL || `${RELEASE}/accuracy.json`,
   samples: process.env.KWATCH_SAMPLE_ALERTS_URL || `${RELEASE}/sample-alerts.json`,
   release: 'https://api.github.com/repos/abahmed/kwatch/releases/latest',
-};
+});
 
 // Words that must never appear in a generated sample (MESSAGING.md rule).
 const TOOL_NAMES = /\b(argo\s?cd|argocd|karpenter|keda|istio|flux)\b/i;
@@ -80,13 +81,13 @@ export async function loadGenerated({ dev = false } = {}) {
     accuracy = validateAccuracy(accuracyFixture);
     samples = validateSamples(samplesFixture);
   } else {
-    accuracy = validateAccuracy(await getJson(urls.accuracy));
-    samples = validateSamples(await getJson(urls.samples));
+    accuracy = validateAccuracy(await getJson(urls().accuracy));
+    samples = validateSamples(await getJson(urls().samples));
   }
   let latest;
   try {
     const token = process.env.GITHUB_TOKEN;
-    const r = await getJson(urls.release, token ? { authorization: `Bearer ${token}` } : {});
+    const r = await getJson(urls().release, token ? { authorization: `Bearer ${token}` } : {});
     if (!isStr(r.tag_name)) throw new Error('release has no tag_name');
     latest = r.tag_name.replace(/^v/, '');
   } catch (e) {

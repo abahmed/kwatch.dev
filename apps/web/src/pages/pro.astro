@@ -12,71 +12,71 @@ const community = samples.community;
 const pro = samples.pro;
 const proExtra = pro.lines.filter((l) => l.extra).map((l) => l.label.toLowerCase());
 
-type Row = [string, string, string, boolean?]; // label, community, pro, community is a dash
+type Row = [string, string, string, string]; // label, term, community, pro
+const Y = '✓';
+const N = '—';
 const groups: { name: string; rows: Row[] }[] = [
-  {
-    name: 'DETECTION',
-    rows: [
-      ['Crash loops, OOM kills, image pull and config errors', 'Yes', 'Yes'],
-      ['Pending, Unschedulable, Evicted, Failed, stuck Terminating', 'Yes', 'Yes'],
-      ['Liveness and startup probe failures', 'Yes', 'Yes'],
-      ['Node NotReady', 'Yes', 'Yes, plus pressure and draining'],
-      ['Readiness probe failures', '—', 'Yes'],
-      ['Preemption, admission rejection, grace-period kills, scheduling gates', '—', 'Yes'],
-      ['Stuck rollouts, failed Jobs and CronJobs', '—', 'Yes'],
-      ['Storage, network, certificates, quota, admission', '—', 'Yes'],
-      ['Control plane, custom resources, unusual events', '—', 'Yes'],
-    ],
-  },
-  {
-    name: 'ANALYSIS',
-    rows: [
-      ['Root cause', 'The type of cause', 'Full proof and confidence'],
-      ['Fix commands and recurrence lines', '—', 'Yes'],
-      ['Shared-factor causes ("node X explains N failures")', '—', 'Yes'],
-      ['Recent changes and who made them', '—', 'Yes'],
-      ['Affected services and log excerpts', '—', 'Yes'],
-    ],
-  },
-  {
-    name: 'ALERTS',
-    rows: [
-      ['Channels', '1', 'Unlimited'],
-      ['Routing by namespace and severity, threads, templates', '—', 'Yes'],
-      ['Related alerts arrive as one incident', '✓', '✓'],
-      ['Noise control and silences', 'Yes', 'Yes, plus flapping and maintenance windows'],
-    ],
-  },
-  {
-    name: 'OPERATIONS',
-    rows: [
-      ['Prometheus /metrics endpoint', '—', 'Yes'],
-      ['/status page', '—', 'Yes'],
-      ['Incident history across restarts', '—', 'Yes'],
-      ['Audit log, runbooks, heartbeat monitor', '—', 'Yes'],
-      ['Read-only dashboard, with browser notifications', '—', 'Yes'],
-      ['Account needed', 'No', 'Yes, email only'],
-    ],
-  },
-  {
-    name: 'SUPPORT',
-    rows: [
-      ['Where to ask', 'GitHub issues and Discussions', '[Get help](https://app.kwatch.dev/help)'],
-      ['Support from', 'Community support on GitHub', 'Dedicated support'],
-      ['Installation help', 'Docs and GitHub', 'Yes'],
-      ['Your feature requests', 'Read on GitHub', 'Weighed first'],
-      ['kwatch fixes', 'In the normal queue', 'Looked at first'],
-    ],
-  },
+  { name: 'Know what broke', rows: [
+    ['Apps that keep crashing or run out of memory', 'CrashLoopBackOff, OOMKilled, image pull and config errors', Y, Y],
+    ['Apps that never start or get removed', 'Pending, Unschedulable, Evicted, Failed, stuck Terminating', Y, Y],
+    ['Apps that stop answering health checks', 'Liveness and startup probes', Y, Y],
+    ['Apps not ready to take traffic', 'Readiness probe failures', N, Y],
+    ['Machines that go down', 'Node NotReady', Y, 'plus pressure and draining'],
+    ['Apps pushed out or refused', 'Preemption, admission rejection, grace-period kills, scheduling gates', N, Y],
+    ['Updates and scheduled jobs that fail', 'Stuck rollouts, failed Jobs and CronJobs', N, Y],
+    ['Problems with disks, network, certificates and limits', 'Storage, network, certificates, quota, admission', N, Y],
+    ['The cluster itself and custom add-ons', 'Control plane, custom resources, unusual events', N, Y],
+  ]},
+  { name: 'Know why', rows: [
+    ['The cause of each failure', 'Root cause', 'The type of cause', 'Full proof and confidence'],
+    ['One machine behind many failures', 'Shared-factor cause ("node X explains N failures")', N, Y],
+    ['What changed just before, and who did it', 'Recent changes and who made them', N, Y],
+    ['Which services are hit, and the logs', 'Affected services and log excerpts', N, Y],
+  ]},
+  { name: 'Know what to do', rows: [
+    ['The command to run, and a note when it comes back', 'Fix commands and recurrence lines', N, Y],
+  ]},
+  { name: 'Fewer, better alerts', rows: [
+    ['Related alerts arrive as one message', 'One incident per cause', Y, Y],
+    ['Quiet by default', 'Noise control and silences', Y, 'plus flapping control and maintenance windows'],
+  ]},
+  { name: 'Send it to the right people', rows: [
+    ['Where alerts go', 'Alert channels', '1', 'Unlimited'],
+    ['Different alerts to different teams', 'Routing by namespace and severity, threads, templates', N, Y],
+  ]},
+  { name: 'Look back and connect', rows: [
+    ['Past incidents, kept after a restart', 'Incident history across restarts', N, Y],
+    ['A page you can open to see what is happening', 'Read-only dashboard with browser notifications', N, Y],
+    ['Charts in your own tools', 'Prometheus /metrics', N, Y],
+    ['A health page and a heartbeat check', '/status page, heartbeat monitor', N, Y],
+    ['Who did what, and your team\'s playbooks', 'Audit log, runbooks', N, Y],
+    ['Account', 'Email only', 'None', 'Email only'],
+  ]},
+  { name: 'Support', rows: [
+    ['Where to ask', '', 'GitHub issues and Discussions', '[Get help](https://app.kwatch.dev/help)'],
+    ['Who answers', '', 'Community on GitHub', 'Dedicated support'],
+    ['Help installing', '', 'Docs and GitHub', Y],
+    ['Your feature requests', '', 'Read on GitHub', 'Weighed first'],
+    ['kwatch fixes', '', 'Normal queue', 'Looked at first'],
+  ]},
 ];
 
 const link = (s: string) => s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+const mark = (s: string) => s === Y ? `<span class="tick" aria-label="Included">${Y}</span>` : s === N ? `<span class="dash" aria-label="Not included">${N}</span>` : link(s);
+const isMark = (s: string) => s === Y || s === N;
 
-const license: [string, string][] = [
-  ['One cluster', 'A key runs one cluster. Move it to another up to 3 times in 30 days, from the installer or your account.'],
-  ['If it can\'t reach kwatch.dev', 'Pro keeps working for up to 7 days after its last successful license check, then falls back to Community features. Monitoring continues.'],
-  ['Support', '[Get help](https://app.kwatch.dev/help), for accounts with an active Pro license. Community support is on GitHub.'],
-  ['When it ends', 'kwatch falls back to Community. Alerts never stop.'],
+const picks: [string, string][] = [
+  ['I run one small cluster and just want to know when something breaks.', 'Community is enough.'],
+  ['When it breaks I need to know why, and who changed it, before I touch anything.', 'Pro.'],
+  ['Several people need different alerts, and I want a record of past incidents.', 'Pro.'],
+];
+
+const faq: [string, string, [string, string]?][] = [
+  ['What does Pro cost?', 'Pro is free during early access. No payment details.'],
+  ['How many clusters does a key cover?', 'One license runs one cluster. You can move it from the installer or your account.'],
+  ['What happens if kwatch can\'t reach kwatch.dev for a while?', 'Pro keeps working for up to 7 days after its last successful license check. Monitoring never stops.'],
+  ['Where does my data go?', 'Root-cause analysis runs in your cluster, and cluster names, pod names, logs and events stay there. The data flows above show exactly what leaves.'],
+  ['Do I need Kubernetes experience?', 'No. Every message says what broke, why, and the command to run. Terms are explained in the docs glossary.', ['Open the glossary', 'https://docs.kwatch.dev']],
 ];
 ---
 <Base
@@ -86,45 +86,91 @@ const license: [string, string][] = [
 >
   <section class="hero wrap">
     <div>
-      <p class="badge">Free during early access. No credit card required.</p>
+      <p class="badge">Free during early access. No credit card.</p>
       <h1>Pro shows you<br />the whole story.</h1>
-      <p class="lede">Community names what broke. Pro adds the full chain of cause, who made the change, what else is hit, and the logs that prove it.</p>
+      <p class="lede">Community tells you what broke and the kind of cause. Pro adds the full chain: who changed what, what else is hit, and the logs that prove it.</p>
       <div class="hero-actions">
-        <a class="btn btn-solid" href="https://app.kwatch.dev">Get a Pro license</a>
+        <a class="btn btn-solid" href="https://app.kwatch.dev">Get a free Pro license</a>
         <a class="alt" href="#get-pro">Already have a key? Add it in the installer</a>
       </div>
       <div class="hero-path"><InstallPath /></div>
     </div>
   </section>
 
-  <section class="wrap cards-sec" aria-label="Community and Pro at a glance">
+  <section class="wrap section glance" aria-labelledby="glance-h">
+    <p class="eyebrow">At a glance</p>
+    <h2 id="glance-h" class="display h2-md">Start free. Add the full story when you want it.</h2>
     <div class="panels editions">
       <Panel title="Community" sub="Free forever. No account, no key." tone="soft">
         <ul class="list">
-          <li>The type of cause for every failure</li>
-          <li>Crash loops, OOM kills, Pending pods, probe failures, Node NotReady</li>
-          <li>1 alert channel, with quiet-by-default noise control</li>
+          <li>You get told when something breaks, with the type of cause.</li>
+          <li>The common failures: crash loops, memory kills, pods that won't start, nodes down.</li>
+          <li>One alert channel, and one message per problem.</li>
         </ul>
       </Panel>
       <Panel title="Pro" sub="Free during early access." tone="soft">
         <ul class="list">
-          <li>Full proof and confidence for each root cause</li>
-          <li>Readiness probes, shared-factor causes and Prometheus /metrics</li>
-          <li>Recent changes and who made them</li>
-          <li>Affected services and log excerpts</li>
-          <li>Fix commands, recurrence lines and the read-only dashboard with browser notifications</li>
-          <li>kwatch gathers and correlates the evidence, so you only run the fix</li>
-          <li>Unlimited channels, routing, incident history, audit log</li>
-          <li>Dedicated support.</li>
+          <li>You see the whole chain: the proof, how sure kwatch is, and the command to run.<span class="term">root cause with confidence</span></li>
+          <li>You see who changed what, which services are affected and the logs behind it.<span class="term">recent changes, affected services, log excerpts</span></li>
+          <li>You send alerts to every channel, routed to the right people, with history to look back on.<span class="term">unlimited channels, routing, incident history</span></li>
         </ul>
       </Panel>
     </div>
   </section>
 
-  <section class="wrap section early">
-    <p class="eyebrow">Early access</p>
-    <h2 class="display h2-md">Free during early access</h2>
-    <p>Pro is free during early access. One license runs one cluster, up to 2 per account or company. No payment details.</p>
+  <section class="wrap which" aria-labelledby="which-h">
+    <h2 id="which-h" class="display h2-md">Which one is for me?</h2>
+    <ul class="picks">
+      {picks.map(([s, a]) => (<li><p class="scn">{s}</p><p class="ans">{a}</p></li>))}
+    </ul>
+    <p class="helper">Not sure? Start with Community. Add a Pro key later, in the installer.</p>
+  </section>
+
+  <section id="compare" class="wrap section compare">
+    <p class="eyebrow">Compare</p>
+    <h2 class="display h2-md">Community and Pro, side by side</h2>
+    <p class="intro">Same failure, two messages.</p>
+    <div class="alerts-cmp">
+      <figure class="alert-fig">
+        <Sample>
+          <div class="alert-card">
+            <p class="ac-title">{community.title}</p>
+            <dl>{community.lines.map((l) => (<div class="ac-line"><span class="gutter" aria-hidden="true"></span><dt>{l.label}</dt><dd>{l.text}</dd></div>))}</dl>
+          </div>
+        </Sample>
+        <figcaption>Community: what broke, and the type of cause.</figcaption>
+      </figure>
+      <figure class="alert-fig">
+        <Sample>
+          <div class="alert-card">
+            <p class="ac-title">{pro.title}</p>
+            <dl>{pro.lines.map((l) => (<div class:list={['ac-line', { extra: l.extra }]}><span class="gutter" aria-hidden="true">{l.extra ? '+' : ''}</span><dt>{l.label}</dt><dd>{l.text}</dd></div>))}</dl>
+          </div>
+        </Sample>
+        <figcaption>Pro: the proof, who made the change, and the command to run. Added lines: {proExtra.join(', ')}.</figcaption>
+      </figure>
+    </div>
+    <p class="key">Plain words first. The exact Kubernetes term is underneath.</p>
+    <div class="scroll" role="region" aria-label="Community and Pro comparison table" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">What you get</th><th scope="col">Community</th><th scope="col" class="pro-col">Pro</th></tr>
+        </thead>
+        {groups.map((g) => (
+          <tbody>
+            <tr class="group"><th scope="colgroup" colspan="3">{g.name}</th></tr>
+            {g.rows.map(([label, term, c, p], i) => (
+              <tr class:list={{ first: i === 0 }}>
+                <th scope="row">{label}{term && <span class="term">{term}</span>}</th>
+                <td data-label="Community" class:list={{ none: c === N, mk: isMark(c) }}><Fragment set:html={mark(c)} /></td>
+                <td data-label="Pro" class:list={['pro-col', { mk: isMark(p) }]}><Fragment set:html={mark(p)} /></td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
+      </table>
+    </div>
+    <p class="helper">In Community, Pro checks still run and show how many issues they found, by category only.</p>
   </section>
 
   <section id="get-pro" class="wrap section steps-sec">
@@ -152,66 +198,18 @@ const license: [string, string][] = [
     <p class="helper">Licenses are managed only through the installer.</p>
   </section>
 
-  <section id="compare" class="wrap section compare">
-    <p class="eyebrow">Compare</p>
-    <h2 class="display h2-md">Community and Pro, side by side</h2>
-    <div class="alerts-cmp">
-      <figure class="alert-fig">
-        <Sample>
-          <div class="alert-card">
-            <p class="ac-title">{community.title}</p>
-            <dl>{community.lines.map((l) => (<div class="ac-line"><span class="gutter" aria-hidden="true"></span><dt>{l.label}</dt><dd>{l.text}</dd></div>))}</dl>
-          </div>
-        </Sample>
-        <figcaption>Community: the failure and its type of cause, in one message.</figcaption>
-      </figure>
-      <figure class="alert-fig">
-        <Sample>
-          <div class="alert-card">
-            <p class="ac-title">{pro.title}</p>
-            <dl>{pro.lines.map((l) => (<div class:list={['ac-line', { extra: l.extra }]}><span class="gutter" aria-hidden="true">{l.extra ? '+' : ''}</span><dt>{l.label}</dt><dd>{l.text}</dd></div>))}</dl>
-          </div>
-        </Sample>
-        <figcaption>Pro: the full proof, who made the change, and the command to run. Added lines: {proExtra.join(', ')}.</figcaption>
-      </figure>
-    </div>
-    <div class="support">
-      <h3>Dedicated support</h3>
-      <p>Installation help. Your feature requests first. kwatch fixes first.</p>
-    </div>
-    <div class="scroll" role="region" aria-label="Community and Pro comparison table" tabindex="0">
-      <table>
-        <thead>
-          <tr><th scope="col">What you get</th><th scope="col">Community</th><th scope="col" class="pro-col">Pro</th></tr>
-        </thead>
-        {groups.map((g) => (
-          <tbody>
-            <tr class="group"><th scope="colgroup" colspan="3">{g.name}</th></tr>
-            {g.rows.map(([label, c, p]) => (
-              <tr>
-                <th scope="row">{label}</th>
-                <td data-label="Community" class:list={{ none: c === '—' }}>{c}</td>
-                <td data-label="Pro" class="pro-col"><Fragment set:html={link(p)} /></td>
-              </tr>
-            ))}
-          </tbody>
-        ))}
-      </table>
-    </div>
-    <p class="helper">Community is free forever. Pro is free during early access. In Community, Pro checks still run and show how many issues they found, by category only.</p>
-  </section>
-
   <DataFlows />
 
-  <section>
-    <div class="wrap section license">
-      <div>
-      <p class="eyebrow">License</p>
-      <h2 class="display h2-md">How the license works</h2>
-      </div>
-      <dl class="lic">
-        {license.map(([k, v]) => (<><dt>{k}</dt><dd><Fragment set:html={link(v)} /></dd></>))}
-      </dl>
+  <section class="faq">
+    <div class="faq-inner">
+      <p class="eyebrow">Questions</p>
+      <h2 class="display h2-md">Questions</h2>
+      {faq.map(([q, a, l]) => (
+        <details>
+          <summary>{q}</summary>
+          <p>{a}{l && <> <a href={l[1]}>{l[0]}</a></>}</p>
+        </details>
+      ))}
     </div>
   </section>
 
@@ -243,11 +241,31 @@ const license: [string, string][] = [
   .alert-card dd { color: var(--text); overflow-wrap: anywhere; }
   .alt { text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
 
-  .cards-sec { padding-bottom: 96px; }
+  .glance .panels { margin-top: 32px; }
+  .list li { }
+  .term { display: block; margin-top: 2px; font-family: var(--font-mono); font-size: 13px; color: var(--text-muted); font-weight: 400; }
+  .which { padding-bottom: 96px; }
+  .picks { list-style: none; padding: 0; margin: 32px 0 0; }
+  .picks li { display: grid; grid-template-columns: 4fr 8fr; gap: 24px; padding: 20px 0; border-top: 1px solid var(--line); align-items: baseline; }
+  .picks li:last-child { border-bottom: 1px solid var(--line); }
+  .scn { color: var(--text-soft); font-size: 17px; }
+  .ans { font-family: var(--font-display); font-weight: 700; font-size: 24px; letter-spacing: -0.02em; color: var(--text); }
+  .intro { margin-top: 16px; color: var(--text-soft); }
+  .key { margin-top: 40px; font-family: var(--font-mono); font-size: 13px; color: var(--text-muted); }
+  .compare, .steps-sec { scroll-margin-top: 80px; }
+  .faq { border-top: 1px solid var(--line); }
+  .faq-inner { max-width: 900px; margin: 0 auto; padding: 96px var(--gutter); }
+  .faq h2 { margin-bottom: 24px; }
+  details { border-top: 1px solid var(--line); padding: 20px 0; }
+  details:last-of-type { border-bottom: 1px solid var(--line); }
+  summary { cursor: pointer; font-weight: 600; font-size: 19px; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-radius: 4px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: '+'; flex: none; font-family: var(--font-mono); font-weight: 400; font-size: 24px; line-height: 1; width: 24px; text-align: center; color: var(--text-muted); }
+  details[open] > summary::after { content: '\2212'; }
+  summary:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  details p { margin-top: 10px; color: var(--text-soft); }
   .list { margin: 16px 0 0; padding-left: 20px; color: var(--text-soft); display: grid; gap: 8px; font-size: 15px; }
 
-  .early > *:not(.eyebrow):not(h2) { max-width: 60ch; }
-  .early p:not(.eyebrow) { margin-top: 16px; color: var(--text-soft); font-size: 18px; }
 
   .steps { list-style: none; padding: 0; margin: 32px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
   .steps li { border-top: 2px solid var(--text); padding-top: 16px; min-width: 0; }
@@ -257,14 +275,19 @@ const license: [string, string][] = [
   .steps .note { font-size: 14px; color: var(--text-muted); }
   .helper { margin-top: 24px; color: var(--text-soft); }
 
-  .support { margin-top: 24px; max-width: 760px; }
-  .support h3 { font-family: var(--font-display); font-weight: 700; font-size: 24px; line-height: 1.2; letter-spacing: -0.02em; }
-  .support p { margin-top: 8px; color: var(--text-soft); }
-  .scroll { margin-top: 32px; overflow-x: auto; border-radius: 4px; }
+  .scroll { margin-top: 12px; overflow-x: auto; border-radius: 4px; }
   table { width: 100%; border-collapse: collapse; font-size: 16px; }
   thead th { text-align: left; padding: 14px 0; border-bottom: 2px solid var(--text); }
-  thead th:first-child { width: 52%; font-weight: 600; }
+  thead th:first-child { width: 46%; font-weight: 600; }
   th.pro-col, td.pro-col { padding-inline: 12px; }
+  thead th:nth-child(2) { width: 22%; }
+  thead th:nth-child(3) { width: 32%; }
+  tbody tr.first > td.pro-col { box-shadow: inset 2px 0 0 var(--text); }
+  .tick { color: var(--text); }
+  .dash { color: var(--text-muted); }
+  td { color: var(--text-soft); vertical-align: top; padding-top: 12px; }
+  td.pro-col { color: var(--text); }
+  tbody th[scope='row'] .term { margin-top: 4px; }
   thead th:not(:first-child) { padding-inline: 12px; }
   thead th.pro-col { background: var(--ink); color: var(--ink-text); }
   .group th { text-align: left; padding: 24px 0 8px; font-family: var(--font-mono); font-weight: 400; font-size: 13px; color: var(--text-muted); }
@@ -273,11 +296,6 @@ const license: [string, string][] = [
   td { padding-right: 12px; }
   td.none { color: var(--text-muted); }
 
-  .license { display: grid; grid-template-columns: 5fr 7fr; gap: 48px; }
-  dl.lic { display: grid; grid-template-columns: 200px 1fr; gap: 16px 24px; }
-  dt { font-weight: 600; }
-  dd { margin: 0; color: var(--text-soft); }
-
   .cta { background: var(--signal); color: var(--on-signal); }
   .cta-inner { padding-block: 96px; display: flex; flex-wrap: wrap; gap: 32px; align-items: end; justify-content: space-between; }
   .cta h2 { font-size: clamp(44px, 4.4vw + 24px, 80px); line-height: .95; letter-spacing: -0.05em; }
@@ -285,14 +303,13 @@ const license: [string, string][] = [
   @media (max-width: 700px) { .alerts-cmp { grid-template-columns: 1fr; } }
   @media (max-width: 960px) {
     .hero { padding-block: 40px 32px; }
-    .cards-sec { padding-bottom: 64px; }
+    .which { padding-bottom: 64px; }
+    .picks li { grid-template-columns: 1fr; gap: 6px; }
+    .faq-inner { padding-block: 64px; }
     .steps { grid-template-columns: 1fr; }
-    .license { grid-template-columns: 1fr; gap: 24px; }
     .cta-inner { padding-block: 64px; }
   }
   @media (max-width: 700px) {
-    dl.lic { grid-template-columns: 1fr; gap: 4px; }
-    dl.lic dd { margin-bottom: 16px; }
   }
   /* Compare table stacks: label, then Community and Pro lines. */
   @media (max-width: 640px) {
@@ -304,10 +321,13 @@ const license: [string, string][] = [
     tbody tr:not(.group) > * { border-bottom: 0; }
     tbody th[scope='row'] { padding: 0 0 4px; font-weight: 600; }
     td, td.pro-col { padding: 2px 0; }
+    td.pro-col { color: var(--text); }
+    tbody tr.first > td.pro-col { box-shadow: none; }
     td::before { content: attr(data-label) ': '; font-family: var(--font-mono); font-size: 13px; color: var(--text-muted); }
   }
   @media (max-width: 480px) {
     .cta-inner { padding-block: 48px; }
-    .cards-sec { padding-bottom: 48px; }
+    .which { padding-bottom: 48px; }
+    .faq-inner { padding-block: 48px; }
   }
 </style>

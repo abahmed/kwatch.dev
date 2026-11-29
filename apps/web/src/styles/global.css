@@ -171,9 +171,8 @@ a:not(.btn) { text-decoration-thickness: 1px; }
 a:not(.btn):hover { text-decoration-thickness: 2px; }
 
 @media (max-width: 480px) {
-  .cmd { flex-wrap: wrap; padding: 12px; }
-  .cmd code { flex: 1 1 calc(100% - 28px); font-size: 14px; }
-  .cmd .copy { flex: 1 1 100%; width: auto; height: 44px; }
+  .cmd { padding: 8px 8px 8px 12px; gap: 8px; }
+  .cmd code { font-size: 14px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); padding-right: 12px; }
 }
 
 /* Sample tag (label chip on sample output, e.g. the hero card). */

@@ -12,6 +12,10 @@ import { loadGenerated } from '../lib/generated.mjs';
 
 const { accuracy, samples, latest } = await loadGenerated({ dev: import.meta.env.DEV });
 const alertCard = samples.pro;
+// The title already says it: show Why only when it adds more than the headline.
+const cardLines = alertCard.lines
+  .map((l) => ({ ...l, text: l.text.trim().startsWith(alertCard.title.trim()) ? l.text.trim().slice(alertCard.title.trim().length).trim() : l.text }))
+  .filter((l) => l.text);
 const installCmd = 'bash <(curl -fsSL https://kwatch.dev/kwatch.sh)';
 const helmLines = ['helm repo add kwatch https://kwatch.dev/charts', 'helm install kwatch kwatch/kwatch'];
 
@@ -151,7 +155,7 @@ const jsonLd = [
         <div class="card-top"><span class="sample-tag">Sample output</span><span class="status"><i class="dot" aria-hidden="true"></i>ROOT CAUSE FOUND</span></div>
         <p class="card-title">{alertCard.title}</p>
         <dl>
-          {alertCard.lines.map((l) => (<><dt>{l.label}</dt><dd>{l.text}</dd></>))}
+          {cardLines.map((l) => (<><dt>{l.label}</dt><dd>{l.text}</dd></>))}
         </dl>
       </div>
     </div>
@@ -519,7 +523,9 @@ const jsonLd = [
     .actions .btn, .big-link { text-align: center; }
     .big-link { padding-inline: 22px; }
     .card { padding: 20px 18px; }
-    .card dl { grid-template-columns: 64px 1fr; }
+    .card dl { grid-template-columns: 1fr; gap: 0; }
+    .card dt { margin-top: 10px; }
+    .terminal { white-space: pre-wrap; overflow-wrap: anywhere; }
     .trace li:nth-child(n) { margin-left: 0; }
     .trace li:nth-child(2) { margin-left: 10px; }
     .trace li:nth-child(3) { margin-left: 20px; }

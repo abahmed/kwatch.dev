@@ -12,7 +12,7 @@ export async function GET(context: APIContext) {
       title: p.data.title,
       description: p.data.description,
       pubDate: p.data.date,
-      link: `/${p.id}`,
+      link: `${SITE}/${p.id}`,
       customData: `<guid isPermaLink="true">${SITE}/${p.id}</guid><dc:creator>${p.data.author}</dc:creator>`,
       categories: p.data.tags,
     })),

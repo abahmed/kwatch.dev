@@ -16,6 +16,10 @@
     padding-block: 36px; font-size: 14px; color: var(--text-muted);
   }
   nav { display: flex; flex-wrap: wrap; gap: 8px 20px; }
-  a { color: var(--text-muted); }
-  a:hover { color: var(--text); }
+  a { color: var(--text-muted); text-decoration: none; }
+  a:hover { color: var(--text); text-decoration: underline; }
+  @media (max-width: 640px) {
+    .site-footer { flex-direction: column; gap: 14px; }
+    nav { display: grid; grid-template-columns: repeat(3, max-content); gap: 10px 28px; }
+  }
 </style>

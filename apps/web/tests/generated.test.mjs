@@ -12,13 +12,18 @@ test('fixtures are valid', () => {
 
 test('invalid accuracy data is rejected', () => {
   assert.throws(() => validateAccuracy({}));
-  assert.throws(() => validateAccuracy({ ...fx('accuracy.json'), accuracy: 120 }));
+  assert.throws(() => validateAccuracy({ ...fx('accuracy.json'), accuracyPercent: 120 }));
   assert.throws(() => validateAccuracy({ ...fx('accuracy.json'), version: 'latest' }));
+});
+
+test('pro-only lines are marked as extra', () => {
+  const out = validateSamples(fx('sample-alerts.json'));
+  assert.deepEqual(out.pro.lines.map((l) => [l.label, l.extra]), [['Why', false], ['Proof', true], ['Confidence', true], ['Next', true]]);
 });
 
 test('a sample that names a tool is rejected', () => {
   const s = fx('sample-alerts.json');
-  s.pro.lines[1].text = 'deploy-bot, via Argo CD';
+  s.alerts[1].fields.proof = 'deploy-bot, via Argo CD';
   assert.throws(() => validateSamples(s), /neutral actor/);
 });
 

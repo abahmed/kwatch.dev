@@ -25,25 +25,43 @@ const isStr = (v) => typeof v === 'string' && v.trim() !== '';
 
 export function validateAccuracy(d) {
   if (!d || typeof d !== 'object') throw new Error('accuracy.json is not an object');
-  if (typeof d.accuracy !== 'number' || !Number.isFinite(d.accuracy) || d.accuracy < 0 || d.accuracy > 100) throw new Error('accuracy.json: accuracy must be a number from 0 to 100');
+  const pct = d.accuracyPercent;
+  if (typeof pct !== 'number' || !Number.isFinite(pct) || pct < 0 || pct > 100) throw new Error('accuracy.json: accuracyPercent must be a number from 0 to 100');
   if (!Number.isInteger(d.scenarios) || d.scenarios <= 0) throw new Error('accuracy.json: scenarios must be a positive integer');
-  if (!isStr(d.version) || !/^\d+\.\d+\.\d+/.test(d.version)) throw new Error('accuracy.json: version must look like x.y.z');
-  if (!isStr(d.updated) || !/^\d{4}-\d{2}-\d{2}$/.test(d.updated)) throw new Error('accuracy.json: updated must be YYYY-MM-DD');
-  return { accuracy: d.accuracy, scenarios: d.scenarios, version: d.version.replace(/^v/, ''), updated: d.updated };
+  if (!isStr(d.version) || !/^v?\d+\.\d+\.\d+/.test(d.version)) throw new Error('accuracy.json: version must look like x.y.z');
+  if (!isStr(d.generatedAt) || !/^\d{4}-\d{2}-\d{2}/.test(d.generatedAt)) throw new Error('accuracy.json: generatedAt must be an ISO date');
+  return { accuracy: pct, scenarios: d.scenarios, version: d.version.replace(/^v/, ''), updated: d.generatedAt.slice(0, 10) };
 }
 
 /** @returns {AlertSample} */
 function validateAlert(a, name) {
   if (!a || !isStr(a.title) || !Array.isArray(a.lines) || a.lines.length === 0) throw new Error(`sample-alerts.json: ${name} needs a title and lines`);
   for (const l of a.lines) if (!isStr(l.label) || !isStr(l.text)) throw new Error(`sample-alerts.json: ${name} has an invalid line`);
-  const text = JSON.stringify(a);
-  if (TOOL_NAMES.test(text)) throw new Error(`sample-alerts.json: ${name} names a specific tool; use a neutral actor such as "deploy pipeline"`);
+  if (TOOL_NAMES.test(JSON.stringify(a))) throw new Error(`sample-alerts.json: ${name} names a specific tool; use a neutral actor such as "deploy pipeline"`);
   return { title: a.title, lines: a.lines.map((l) => ({ label: l.label, text: l.text, extra: l.extra === true })) };
 }
 
+/** Turns one published alert (fields) into labelled lines. */
+function toSample(a) {
+  const f = a && a.fields;
+  if (!f || !isStr(f.short) || !isStr(f.note)) throw new Error('sample-alerts.json: an alert needs fields.short and fields.note');
+  const lines = [{ label: 'Why', text: f.note }];
+  if (isStr(f.proof)) lines.push({ label: 'Proof', text: f.proof });
+  if (isStr(f.confidence)) lines.push({ label: 'Confidence', text: f.confidence });
+  const steps = (f.steps || []).map((x) => x.command || x.text).filter(isStr);
+  if (steps.length) lines.push({ label: 'Next', text: steps.join('\n') });
+  return { title: f.short, lines };
+}
+
 export function validateSamples(d) {
-  if (!d || typeof d !== 'object') throw new Error('sample-alerts.json is not an object');
-  return { community: validateAlert(d.community, 'community'), pro: validateAlert(d.pro, 'pro') };
+  if (!d || !Array.isArray(d.alerts)) throw new Error('sample-alerts.json needs an alerts array');
+  const find = (e) => d.alerts.find((x) => x.edition === e);
+  const c = toSample(find('community'));
+  const p = toSample(find('pro'));
+  const have = new Set(c.lines.map((l) => l.label));
+  const community = validateAlert({ title: c.title, lines: c.lines }, 'community');
+  const pro = validateAlert({ title: p.title, lines: p.lines.map((l) => ({ ...l, extra: !have.has(l.label) })) }, 'pro');
+  return { community, pro };
 }
 
 async function getJson(url, headers = {}) {

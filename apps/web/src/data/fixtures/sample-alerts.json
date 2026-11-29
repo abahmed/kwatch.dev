@@ -1,19 +1,11 @@
 {
-  "version": "0.0.0",
-  "fixture": true,
-  "community": {
-    "title": "checkout-api is crash-looping because its configuration changed.",
-    "lines": [
-      { "label": "Why", "text": "DB_HOST points to a host that doesn't resolve" }
-    ]
-  },
-  "pro": {
-    "title": "checkout-api is crash-looping because a ConfigMap changed 4 minutes ago.",
-    "lines": [
-      { "label": "Why", "text": "DB_HOST points to a host that doesn't resolve" },
-      { "label": "Who", "text": "deploy pipeline, 4 minutes ago", "extra": true },
-      { "label": "Impact", "text": "payments, cart", "extra": true },
-      { "label": "Next", "text": "kubectl rollout undo deployment/checkout-api -n prod", "extra": true }
-    ]
-  }
+  "version": "v0.0.0",
+  "alerts": [
+    { "edition": "community", "scenario": "oom-limit-too-low", "text": "fixture",
+      "fields": { "marker": "x", "status": "firing", "short": "checkout-api keeps restarting because it runs out of memory.", "note": "Its memory limit is lower than what it uses at startup." } },
+    { "edition": "pro", "scenario": "oom-limit-too-low", "text": "fixture",
+      "fields": { "marker": "x", "status": "firing", "short": "checkout-api keeps restarting because it runs out of memory.", "note": "Its memory limit is lower than what it uses at startup.",
+        "proof": "Limit changed by the deploy pipeline 4 minutes ago; every restart ends OOMKilled.", "confidence": "High",
+        "steps": [ { "text": "Raise the memory limit", "command": "kubectl set resources deployment/checkout-api -n prod --limits=memory=512Mi" } ] } }
+  ]
 }

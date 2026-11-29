@@ -129,6 +129,6 @@ describe('routing', () => {
   it('shows a 404 page', async () => {
     mockApi(signedOut);
     renderAt('/nope');
-    expect(await screen.findByRole('heading', {name: 'Page not found'})).toBeInTheDocument();
+    expect(await screen.findByRole('heading', {name: "This page isn't scheduled anywhere."})).toBeInTheDocument();
   });
 });

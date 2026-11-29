@@ -58,7 +58,7 @@ export default function Account() {
         <dt>Member since</dt>
         <dd>{fmtDate(data.account.created_at)}</dd>
       </dl>
-      <section>
+      <section className="danger session">
         <p className="danger-title">Sign-in sessions</p>
         <p className="body">Signs you out on every browser and device, including this one.</p>
         {allError && <div className="alert" role="alert">{allError}</div>}

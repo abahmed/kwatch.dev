@@ -661,7 +661,6 @@ a.button--secondary:hover {
   border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--text);
-  opacity: 1;
 }
 
 .theme-code-block [class*='buttonGroup'] button:hover,
@@ -958,4 +957,35 @@ a.button--secondary:hover {
 .kw-notfound__links a.kw-primary:hover {
   background: var(--bg);
   color: var(--text);
+}
+
+/* Code block buttons never cover code: reserved right gutter on desktop
+   (buttons show on hover/focus), a reserved top strip on small screens
+   (buttons always visible). */
+.theme-code-block pre {
+  padding-right: 88px;
+}
+
+@media (max-width: 996px) {
+  .theme-code-block pre {
+    padding: 52px 18px 16px;
+  }
+
+  .theme-code-block [class*='buttonGroup'] {
+    opacity: 1;
+    top: 8px;
+    right: 8px;
+  }
+
+  .theme-code-block [class*='buttonGroup'] button {
+    opacity: 1;
+  }
+}
+
+/* Mobile search: 44px icon button opens a full-width bar over the navbar. */
+@media (max-width: 640px) {
+  .navbar [class*='navbarSearchContainer'] {
+    flex: none;
+    width: var(--hit);
+  }
 }

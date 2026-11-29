@@ -78,3 +78,61 @@
     width: 100%;
   }
 }
+
+.iconBtn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--hit);
+  height: var(--hit);
+  padding: 0;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-input);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.iconBtn:hover {
+  border-color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .search {
+    width: var(--hit);
+  }
+
+  .iconBtn {
+    display: inline-flex;
+  }
+
+  .input {
+    display: none;
+  }
+
+  .barOpen {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 400;
+    width: 100%;
+    padding: 16px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .barOpen .iconBtn {
+    display: none;
+  }
+
+  .barOpen .input {
+    display: block;
+    min-height: var(--hit);
+    font-size: 16px;
+  }
+
+  .barOpen .panel {
+    top: 100%;
+    left: 16px;
+    right: 16px;
+  }
+}

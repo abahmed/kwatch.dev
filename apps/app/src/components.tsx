@@ -29,8 +29,8 @@ const THEME_LABEL: Record<Theme, string> = {system: 'System', light: 'Light', da
 
 function ThemeIcon({theme}: {theme: Theme}) {
   const common = {
-    width: 20,
-    height: 20,
+    width: 18,
+    height: 18,
     viewBox: '0 0 24 24',
     fill: 'none',
     stroke: 'currentColor',
@@ -67,7 +67,7 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      className="theme-toggle"
+      className="icon-btn theme-toggle"
       onClick={next}
       aria-label={`Theme: ${THEME_LABEL[theme]}. Switch theme`}
       title={`Theme: ${THEME_LABEL[theme]}`}
@@ -89,6 +89,7 @@ export function SkipLink() {
 export function SiteHeader({signedIn = false}: {signedIn?: boolean}) {
   return (
     <header className="site-header">
+      <div className="inner wrap">
       <a className="brand" href={SITE_URL} aria-label="kwatch home">
         <Mark size={26} />
         <span className="wordmark">kwatch</span>
@@ -105,6 +106,7 @@ export function SiteHeader({signedIn = false}: {signedIn?: boolean}) {
         )}
       </nav>
       <ThemeToggle />
+      </div>
     </header>
   );
 }

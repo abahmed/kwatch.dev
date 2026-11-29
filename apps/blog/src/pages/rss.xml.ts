@@ -12,9 +12,11 @@ export async function GET(context: APIContext) {
       title: p.data.title,
       description: p.data.description,
       pubDate: p.data.date,
-      link: `/${p.id}`,
+      link: `${SITE}/${p.id}`,
+      customData: `<guid isPermaLink="true">${SITE}/${p.id}</guid><dc:creator>${p.data.author}</dc:creator>`,
       categories: p.data.tags,
     })),
-    customData: '<language>en</language>',
+    xmlns: { dc: 'http://purl.org/dc/elements/1.1/', atom: 'http://www.w3.org/2005/Atom' },
+    customData: `<language>en</language><lastBuildDate>${(posts[0]?.data.updated ?? posts[0]?.data.date ?? new Date()).toUTCString()}</lastBuildDate><atom:link href="${SITE}/rss.xml" rel="self" type="application/rss+xml"/>`,
   });
 }

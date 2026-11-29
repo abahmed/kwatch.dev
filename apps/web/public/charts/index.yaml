@@ -14,8 +14,50 @@ entries:
         - name: Source
           url: https://github.com/abahmed/kwatch
     apiVersion: v2
+    appVersion: v1.3.0
+    created: "2026-11-29T17:20:23.984493614Z"
+    description: See what broke. Understand why. Know what to do next. kwatch watches
+      your Kubernetes cluster, finds the one thing that caused a failure and tells
+      your team in plain words, with the command to fix it.
+    digest: b3cf2348bee140ef13437b537912daa967bd0a26fa19c7f4ebdf9fb8c65959a3
+    home: https://kwatch.dev
+    icon: https://kwatch.dev/favicon.svg
+    keywords:
+    - kwatch
+    - kubernetes
+    - monitoring
+    - crash-reporting
+    - event-notifier
+    maintainers:
+    - email: a.ahmed1026@gmail.com
+      name: Abdelrahman Ahmed
+      url: github.com/abahmed
+    - email: yaserkalali.work@gmail.com
+      name: yaser
+      url: github.com/yaskinny
+    name: kwatch
+    sources:
+    - https://kwatch.dev
+    - https://github.com/abahmed/kwatch
+    type: application
+    urls:
+    - https://kwatch.dev/charts/kwatch-1.3.0.tgz
+    version: 1.3.0
+  - annotations:
+      artifacthub.io/changes: |
+        - kind: fixed
+          description: "Bug fixes and stability improvements — see the GitHub release notes."
+      artifacthub.io/license: Elastic-2.0
+      artifacthub.io/links: |
+        - name: Website
+          url: https://kwatch.dev
+        - name: Documentation
+          url: https://docs.kwatch.dev
+        - name: Source
+          url: https://github.com/abahmed/kwatch
+    apiVersion: v2
     appVersion: v1.2.0
-    created: "2026-11-12T12:38:19.557275565Z"
+    created: "2026-11-29T17:20:23.983309856Z"
     description: See what broke. Understand why. Know what to do next. kwatch watches
       your Kubernetes cluster, finds the one thing that caused a failure and tells
       your team in plain words, with the command to fix it.
@@ -57,7 +99,7 @@ entries:
           url: https://github.com/abahmed/kwatch
     apiVersion: v2
     appVersion: v1.1.0
-    created: "2026-11-12T12:38:19.555493369Z"
+    created: "2026-11-29T17:20:23.98211445Z"
     description: See what broke. Understand why. Know what to do next. kwatch watches
       your Kubernetes cluster, finds the one thing that caused a failure and tells
       your team in plain words, with the command to fix it.
@@ -97,7 +139,7 @@ entries:
           url: https://github.com/abahmed/kwatch
     apiVersion: v2
     appVersion: v1.0.0
-    created: "2026-11-12T12:38:19.553946938Z"
+    created: "2026-11-29T17:20:23.980323119Z"
     description: See what broke. Understand why. Know what to do next. kwatch watches
       your Kubernetes cluster, finds the one thing that caused a failure and tells
       your team in plain words, with the command to fix it.
@@ -126,7 +168,7 @@ entries:
     version: 1.0.0
   - apiVersion: v2
     appVersion: v0.10.5
-    created: "2026-11-12T12:38:19.548028736Z"
+    created: "2026-11-29T17:20:23.976669763Z"
     description: monitor all changes in your Kubernetes(K8s) cluster, detects crashes
       in your running apps in realtime, and publishes notifications to your channels
       (Slack, Discord, etc.) instantly
@@ -155,7 +197,7 @@ entries:
     version: 0.10.5
   - apiVersion: v2
     appVersion: v0.10.4
-    created: "2026-11-12T12:38:19.547700253Z"
+    created: "2026-11-29T17:20:23.976438988Z"
     description: monitor all changes in your Kubernetes(K8s) cluster, detects crashes
       in your running apps in realtime, and publishes notifications to your channels
       (Slack, Discord, etc.) instantly
@@ -184,7 +226,7 @@ entries:
     version: 0.10.4
   - apiVersion: v2
     appVersion: v0.10.3
-    created: "2026-11-12T12:38:19.547406487Z"
+    created: "2026-11-29T17:20:23.976182245Z"
     description: monitor all changes in your Kubernetes(K8s) cluster, detects crashes
       in your running apps in realtime, and publishes notifications to your channels
       (Slack, Discord, etc.) instantly
@@ -213,7 +255,7 @@ entries:
     version: 0.10.3
   - apiVersion: v2
     appVersion: v0.10.2
-    created: "2026-11-12T12:38:19.54709675Z"
+    created: "2026-11-29T17:20:23.975051866Z"
     description: monitor all changes in your Kubernetes(K8s) cluster, detects crashes
       in your running apps in realtime, and publishes notifications to your channels
       (Slack, Discord, etc.) instantly
@@ -242,7 +284,7 @@ entries:
     version: 0.10.2
   - apiVersion: v2
     appVersion: v0.10.1
-    created: "2026-11-12T12:38:19.546778084Z"
+    created: "2026-11-29T17:20:23.974674673Z"
     description: monitor all changes in your Kubernetes(K8s) cluster, detects crashes
       in your running apps in realtime, and publishes notifications to your channels
       (Slack, Discord, etc.) instantly
@@ -271,7 +313,7 @@ entries:
     version: 0.10.1
   - apiVersion: v2
     appVersion: v0.10.0
-    created: "2026-11-12T12:38:19.546386641Z"
+    created: "2026-11-29T17:20:23.974144361Z"
     description: monitor all changes in your Kubernetes(K8s) cluster, detects crashes
       in your running apps in realtime, and publishes notifications to your channels
       (Slack, Discord, etc.) instantly
@@ -300,7 +342,7 @@ entries:
     version: 0.10.0
   - apiVersion: v2
     appVersion: v0.9.5
-    created: "2026-11-12T12:38:19.551281219Z"
+    created: "2026-11-29T17:20:23.978779474Z"
     description: monitor all changes in your Kubernetes(K8s) cluster, detects crashes
       in your running apps in realtime, and publishes notifications to your channels
       (Slack, Discord, etc.) instantly
@@ -329,7 +371,7 @@ entries:
     version: 0.9.5
   - apiVersion: v2
     appVersion: v0.9.4
-    created: "2026-11-12T12:38:19.551014472Z"
+    created: "2026-11-29T17:20:23.978586806Z"
     description: monitor all changes in your Kubernetes(K8s) cluster, detects crashes
       in your running apps in realtime, and publishes notifications to your channels
       (Slack, Discord, etc.) instantly
@@ -358,7 +400,7 @@ entries:
     version: 0.9.4
   - apiVersion: v2
     appVersion: v0.9.3
-    created: "2026-11-12T12:38:19.550729168Z"
+    created: "2026-11-29T17:20:23.978419236Z"
     description: monitor all changes in your Kubernetes(K8s) cluster, detects crashes
       in your running apps in realtime, and publishes notifications to your channels
       (Slack, Discord, etc.) instantly
@@ -387,7 +429,7 @@ entries:
     version: 0.9.3
   - apiVersion: v2
     appVersion: v0.9.2
-    created: "2026-11-12T12:38:19.550467114Z"
+    created: "2026-11-29T17:20:23.978185176Z"
     description: monitor all changes in your Kubernetes(K8s) cluster, detects crashes
       in your running apps in realtime, and publishes notifications to your channels
       (Slack, Discord, etc.) instantly
@@ -416,7 +458,7 @@ entries:
     version: 0.9.2
   - apiVersion: v2
     appVersion: v0.9.1
-    created: "2026-11-12T12:38:19.55021985Z"
+    created: "2026-11-29T17:20:23.977974772Z"
     description: monitor all changes in your Kubernetes(K8s) cluster, detects crashes
       in your running apps in realtime, and publishes notifications to your channels
       (Slack, Discord, etc.) instantly
@@ -445,7 +487,7 @@ entries:
     version: 0.9.1
   - apiVersion: v2
     appVersion: v0.9.0
-    created: "2026-11-12T12:38:19.54993043Z"
+    created: "2026-11-29T17:20:23.977797427Z"
     description: monitor all changes in your Kubernetes(K8s) cluster, detects crashes
       in your running apps in realtime, and publishes notifications to your channels
       (Slack, Discord, etc.) instantly
@@ -474,7 +516,7 @@ entries:
     version: 0.9.0
   - apiVersion: v2
     appVersion: v0.8.5
-    created: "2026-11-12T12:38:19.549666252Z"
+    created: "2026-11-29T17:20:23.977635555Z"
     description: monitor all changes in your Kubernetes(K8s) cluster, detects crashes
       in your running apps in realtime, and publishes notifications to your channels
       (Slack, Discord, etc.) instantly
@@ -503,7 +545,7 @@ entries:
     version: 0.8.5
   - apiVersion: v2
     appVersion: v0.8.4
-    created: "2026-11-12T12:38:19.549395102Z"
+    created: "2026-11-29T17:20:23.977468606Z"
     description: monitor all changes in your Kubernetes(K8s) cluster, detects crashes
       in your running apps in realtime, and publishes notifications to your channels
       (Slack, Discord, etc.) instantly
@@ -532,7 +574,7 @@ entries:
     version: 0.8.4
   - apiVersion: v2
     appVersion: v0.8.3
-    created: "2026-11-12T12:38:19.549124072Z"
+    created: "2026-11-29T17:20:23.977288547Z"
     description: monitor all changes in your Kubernetes(K8s) cluster, detects crashes
       in your running apps in realtime, and publishes notifications to your channels
       (Slack, Discord, etc.) instantly
@@ -561,7 +603,7 @@ entries:
     version: 0.8.3
   - apiVersion: v2
     appVersion: v0.8.2
-    created: "2026-11-12T12:38:19.548806879Z"
+    created: "2026-11-29T17:20:23.977145103Z"
     description: monitor all changes in your Kubernetes(K8s) cluster, detects crashes
       in your running apps in realtime, and publishes notifications to your channels
       (Slack, Discord, etc.) instantly
@@ -590,7 +632,7 @@ entries:
     version: 0.8.2
   - apiVersion: v2
     appVersion: v0.8.1
-    created: "2026-11-12T12:38:19.548553254Z"
+    created: "2026-11-29T17:20:23.976993496Z"
     description: monitor all changes in your Kubernetes(K8s) cluster, detects crashes
       in your running apps in realtime, and publishes notifications to your channels
       (Slack, Discord, etc.) instantly
@@ -619,7 +661,7 @@ entries:
     version: 0.8.1
   - apiVersion: v2
     appVersion: v0.8.0
-    created: "2026-11-12T12:38:19.548280968Z"
+    created: "2026-11-29T17:20:23.976844454Z"
     description: monitor all changes in your Kubernetes(K8s) cluster, detects crashes
       in your running apps in realtime, and publishes notifications to your channels
       (Slack, Discord, etc.) instantly
@@ -648,7 +690,7 @@ entries:
     version: 0.8.0
   - apiVersion: v2
     appVersion: v0.5.0
-    created: "2026-11-12T12:38:19.557631263Z"
+    created: "2026-11-29T17:20:23.98475883Z"
     description: monitor all changes in your Kubernetes(K8s) cluster, detects crashes
       in your running apps in realtime, and publishes notifications to your channels
       (Slack, Discord, etc.) instantly
@@ -675,4 +717,4 @@ entries:
     urls:
     - https://kwatch.dev/charts/kwatch-v0.5.0.tgz
     version: v0.5.0
-generated: "2026-11-12T12:38:19.545872783Z"
+generated: "2026-11-29T17:20:23.973703553Z"

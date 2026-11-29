@@ -1,0 +1,50 @@
+---
+sidebar_position: 4
+title: "How accurate is kwatch root cause?"
+sidebar_label: Accuracy
+description: How kwatch measures whether its root cause is right, from recorded cluster stories with labels written first. Figures are generated from each release.
+keywords: [kwatch accuracy, root cause accuracy, kubernetes root cause, scenarios, held-out]
+---
+
+import Accuracy from '@site/src/components/Accuracy';
+
+# 🎯 How accurate is kwatch?
+
+<Accuracy part="headline" />
+
+Every figure on this page is generated from the latest kwatch release. Nothing here is typed by hand.
+
+<Accuracy part="table" />
+
+<Accuracy part="meta" />
+
+## 🧪 How it is measured
+
+In plain words:
+
+1. **Recorded stories.** Each scenario is a recorded story of a cluster: the events, the changes and the failures, in the order they happened.
+2. **The answer is written first.** Before a scenario is ever replayed, its label names the real root cause. Some scenarios have more than one root, and each one is a case.
+3. **Replay.** kwatch replays the story the way it would see it live and reports its first incident.
+4. **Scoring.** A case is correct when the first incident ends rooted at the expected entity. When the label says the cause is unknown, a case is correct when kwatch states no cause. The score is correct cases divided by all cases.
+
+The scoring code is the same code kwatch's own release gates use.
+
+## 🧱 The held-out set
+
+A second group of scenarios is scored separately and is never used to tune kwatch. It shows how kwatch does on stories it has not been shaped around.
+
+## 🗂 Categories
+
+Cases are grouped by the kind of the expected root, such as a deployment, a node or an unknown cause, so you can see where kwatch is strongest.
+
+## 🔁 Updated with every release
+
+The release workflow publishes a new `accuracy.json` with each stable release, and this page is rebuilt from it. You can read the file at `https://github.com/abahmed/kwatch/releases/latest/download/accuracy.json`.
+
+## 🔒 What stays private
+
+Measuring accuracy uses recorded scenarios, not your cluster. See [Your data](data-and-telemetry.md) for exactly what kwatch sends.
+
+## 🚀 Try it
+
+Install with the [kwatch.sh installer](installation.md), and read [how kwatch compares with other approaches](guides/kubernetes-failure-alerting-approaches.md).

@@ -1,4 +1,5 @@
 import {kwatchPrismTheme} from './src/prism-theme';
+import accuracyPlugin from './plugins/accuracy.mjs';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 
@@ -45,6 +46,7 @@ const config: Config = {
     locales: ['en'],
   },
 
+  plugins: [accuracyPlugin],
   presets: [
     [
       'classic',

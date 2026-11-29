@@ -1,0 +1,1 @@
+{ "version": "v0.0.0", "commit": "fixture", "generatedAt": "2026-01-01T00:00:00Z", "scenarios": 100, "cases": 100, "correct": 90, "accuracyPercent": 90.0, "wrongHighConfidence": 0, "categories": {}, "method": "fixture", "heldOut": { "scenarios": 10, "cases": 10, "correct": 9, "accuracyPercent": 90.0, "categories": {} } }

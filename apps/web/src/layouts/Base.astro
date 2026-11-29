@@ -26,6 +26,8 @@ const ogImage = 'https://kwatch.dev/og.png';
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0E1116" media="(prefers-color-scheme: dark)" />
     <script is:inline src="/theme.js"></script>
     <title>{title}</title>
     <link rel="preload" href={bricolage} as="font" type="font/woff2" crossorigin />
@@ -57,6 +59,7 @@ const ogImage = 'https://kwatch.dev/og.png';
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content="The kwatch mark and the line Kubernetes incidents, explained." />
     {jsonLd.map((d) => <script type="application/ld+json" set:html={JSON.stringify(d).replace(/</g, '\\u003c')} />)}
   </head>
   <body>

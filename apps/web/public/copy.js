@@ -18,12 +18,13 @@
     var status = b.parentNode.querySelector('[data-copy-status]');
     var timer;
     function done(ok) {
-      var label = ok ? 'Copied' : 'Press Ctrl/Cmd+C';
-      b.textContent = label;
+      b.classList.toggle('is-copied', ok);
+      b.classList.toggle('is-failed', !ok);
+      b.setAttribute('aria-label', ok ? 'Copied' : 'Copy failed');
       if (status) status.textContent = ok ? 'Copied' : 'Copy failed. Press Ctrl or Cmd and C to copy the selected text.';
       if (!ok && el) select(el);
       clearTimeout(timer);
-      timer = setTimeout(function () { b.textContent = 'Copy'; if (status) status.textContent = ''; }, 2000);
+      timer = setTimeout(function () { b.classList.remove('is-copied', 'is-failed'); b.setAttribute('aria-label', 'Copy'); if (status) status.textContent = ''; }, 2000);
     }
     b.addEventListener('click', function () {
       if (!el) return;

@@ -78,7 +78,7 @@ const timeline = [
 const faq: [string, string, [string, string]?][] = [
   ['What leaves my cluster?', 'Alerts go to the channels you set up. Optional anonymous usage stats and Pro license checks reach kwatch.dev. Cluster names, pod names, logs and events stay in your cluster.', ['Read the data details', 'https://docs.kwatch.dev/data-and-telemetry']],
   ['How does kwatch find the root cause?', 'kwatch reads the events in your cluster, checks what changed and when, and follows what depends on what, from the failing pod upstream to the one thing that started it. The alert shows the evidence for each step.', ['See how it works', '#how']],
-  ['Do I need to be a Kubernetes expert?', 'No. One command, and it walks you through it with plain questions. It checks your cluster before it changes anything. Alerts say what broke, why and what to do next in plain words, with the technical names alongside for people who want them.'],
+  ['Do I need to be a Kubernetes expert?', 'No. Alerts say what broke, why and what to do next in plain words, with the technical names alongside for people who want them. The installer asks plain questions.'],
   ['Will it work on my cluster?', 'kwatch runs on any conformant Kubernetes cluster. The installer checks your cluster before it changes anything.'],
   ['Does it replace Prometheus?', 'No. Keep your metrics. kwatch answers a different question: when something breaks, what caused it and what to do.'],
   ['What permissions does it need?', 'Read access to the resources it watches, through Kubernetes permissions (RBAC) that decide what kwatch may read. It writes only its own lock and license record in its own namespace, and never changes your workloads.'],
@@ -133,7 +133,7 @@ const jsonLd = [
         <a class="link-strong big-link" href="#pro">Pro is free during early access →</a>
       </div>
       <Cmd id="hero-cmd" lines={[installCmd]} event="copy_install" label="Install command" />
-      <p class="cmd-help">One command, and it walks you through it.</p>
+      <p class="cmd-help">Runs inside your cluster. Community is free forever.</p>
       <ul class="trust" aria-label="About kwatch">
         <li><a href="https://github.com/abahmed/kwatch/blob/main/LICENSE">Source available (ELv2)</a></li>
         <li><a href="https://github.com/abahmed/kwatch/releases/latest">Latest: v{latest}</a></li>
@@ -172,7 +172,7 @@ const jsonLd = [
   <DataFlows facts />
 
   <section id="quick" class="wrap section quick">
-    <p class="eyebrow">How it works in 30 seconds</p>
+    <h2 class="eyebrow">Get started</h2>
     <ol class="quick-steps">
       {steps.map(([k, h, t]) => (<li><p class="eyebrow">{k}</p><h3>{h}</h3><p>{t}</p></li>))}
     </ol>
@@ -225,7 +225,7 @@ const jsonLd = [
           <li><p class="cell-name">{name}</p><p class="cell-text">{text}</p><p class="cell-term">{term}</p></li>
         ))}
       </ul>
-      <p class="pro-link"><a class="link-strong" href="/pro#compare">See it with Pro →</a></p>
+      <p class="pro-link"><a class="link-strong" href="/pro">What Pro adds →</a></p>
       <details class="glossary">
         <summary>New to Kubernetes? Plain-English glossary</summary>
         <dl>
@@ -241,13 +241,13 @@ const jsonLd = [
       <h2 class="display h2-md">Quiet by default.</h2>
       <p class="quiet-lede">No repeats every five minutes, no flapping storms. kwatch waits for failures to settle, merges what belongs together and speaks when there is news.</p>
       <p class="quiet-note">Updates arrive in one thread on Slack with Pro; in Community they arrive as short follow-up messages.</p>
-      <p class="pro-link"><a class="link-strong" href="/pro#compare">Maintenance windows and routing are part of Pro →</a></p>
+      <p class="quiet-note">Maintenance windows and routing are part of Pro.</p>
     </div>
     <ol class="timeline">
-      {timeline.map(([t, text], i) => (
+      {timeline.map(([t, text]) => (
         <li>
           <p class="time">{t}</p>
-          <p class="event">{i === 3 ? <><span class="resolved">Resolved</span> after 14 minutes</> : text}</p>
+          <p class="event">{text}</p>
         </li>
       ))}
     </ol>
@@ -281,7 +281,7 @@ const jsonLd = [
   <section id="pro" class="wrap section">
     <div class="pro-head">
       <h2 class="display h2-lg">Free. And Pro is free too.</h2>
-      <p>While kwatch is in early access, Pro licenses are free for 3 months and we may renew them. Up to 2 clusters per account or company. No payment details.</p>
+      <p>Pro is free during early access. Up to 2 clusters per account or company. No payment details.</p>
     </div>
     <div class="panels editions">
       <Panel title="Community" sub="Free forever. No account.">
@@ -343,10 +343,9 @@ const jsonLd = [
   .cmd-help { margin-top: 10px; font-size: 14px; color: var(--text-muted); }
   .hero-text { min-width: 0; }
   .hero-text .cmd { margin-top: 28px; }
-  .trust { list-style: none; padding: 0; margin-top: 20px; display: flex; flex-wrap: wrap; font-size: 14px; color: var(--text-muted); }
-  .trust li + li { border-left: 1px solid var(--line); }
-  .trust li { padding-inline: 12px; }
-  .trust li:first-child { padding-left: 0; }
+  .trust { list-style: none; padding: 0; margin-top: 20px; display: flex; flex-wrap: wrap; gap: 0 24px; font-size: 14px; color: var(--text-muted); }
+  .trust li { position: relative; }
+  .trust li + li::before { content: ''; position: absolute; left: -12px; top: 50%; height: 14px; border-left: 1px solid var(--line); transform: translateY(-50%); }
   .trust a { display: inline-block; padding-block: 10px; }
   .how-intro { margin-top: 20px; max-width: 62ch; font-size: 18px; color: var(--text-soft); }
   .pro-link { margin-top: 24px; }
@@ -371,7 +370,7 @@ const jsonLd = [
   .quick-note { margin-top: 20px; font-size: 14px; color: var(--text-muted); }
   .cell-term { margin-top: 8px; font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); }
   .glossary { margin-top: 32px; border: 1px solid var(--line); border-radius: 10px; padding: 4px 20px; background: var(--bg); }
-  .glossary summary { cursor: pointer; font-weight: 600; padding: 14px 0; }
+  .glossary summary { padding: 14px 0; font-size: 17px; }
   .glossary dl { display: grid; grid-template-columns: 180px 1fr; gap: 12px 24px; padding: 4px 0 18px; }
   .glossary dt { font-family: var(--font-mono); font-size: 14px; }
   .glossary dd { margin: 0; color: var(--text-soft); }
@@ -386,7 +385,7 @@ const jsonLd = [
     border-radius: 14px; padding: 24px 24px 22px; box-shadow: 0 24px 60px rgba(14, 17, 22, .28);
   }
   .card-top { display: flex; justify-content: space-between; gap: 12px; font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); }
-  .signal { color: var(--ink-text); font-weight: 600; }
+  .signal { color: var(--signal); font-weight: 800; text-decoration: underline; text-decoration-thickness: .08em; text-underline-offset: .12em; text-decoration-color: color-mix(in srgb, var(--signal) 55%, transparent); }
   .status { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-text); font-weight: 600; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: #E5484D; }
   .card-title { margin-top: 14px; font-family: var(--font-display); font-weight: 700; font-size: 24px; line-height: 1.2; }
@@ -405,7 +404,11 @@ const jsonLd = [
   @keyframes scroll { to { transform: translateX(-50%); } }
   @media (prefers-reduced-motion: reduce) {
     .track { animation: none; }
-    .strip { overflow-x: hidden; }
+    .strip { white-space: normal; padding-inline: var(--gutter); }
+    .track { display: block; max-width: var(--max); margin: 0 auto; }
+    .run { padding-left: 0; }
+    .run + .run { display: none; }
+    .item { display: inline-block; margin: 2px .6em 2px 0; }
   }
 
   /* Sections (shared rhythm and sizes live in global.css) */
@@ -421,7 +424,7 @@ const jsonLd = [
   .steps h3 { margin: 12px 0 8px; font-family: var(--font-display); font-weight: 700; font-size: 24px; letter-spacing: -0.02em; line-height: 1.15; }
   .steps p:not(.eyebrow) { color: var(--text-soft); }
   .trace { list-style: none; padding: 0; margin-top: 18px; font-family: var(--font-mono); font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
-  .trace li { padding: 8px 12px; border: 1px solid var(--control-border); border-radius: 4px; color: var(--text-muted); }
+  .trace li { overflow-wrap: anywhere; padding: 8px 12px; border: 1px solid var(--control-border); border-radius: 4px; color: var(--text-muted); }
   .trace li:nth-child(2) { margin-left: 18px; }
   .trace li:nth-child(3) { margin-left: 36px; }
   .trace li.cause { margin-left: 54px; background: var(--text); color: var(--bg); font-weight: 500; border-color: var(--text); }
@@ -464,13 +467,23 @@ const jsonLd = [
   .faq h2 { margin-bottom: 24px; }
   details { border-top: 1px solid var(--line); padding: 20px 0; }
   details:last-of-type { border-bottom: 1px solid var(--line); }
-  summary { cursor: pointer; font-weight: 600; font-size: 19px; }
+  summary { cursor: pointer; font-weight: 600; font-size: 19px; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-radius: 4px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: '+'; flex: none; font-family: var(--font-mono); font-weight: 400; font-size: 24px; line-height: 1; width: 24px; text-align: center; color: var(--text-muted); }
+  details[open] > summary::after { content: '\2212'; }
+  summary:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  summary:hover::after { color: var(--text); }
   details p { margin-top: 10px; color: var(--text-soft); }
 
   /* CTA */
   .cta { background: var(--ink); color: var(--ink-text); }
   .cta-inner { padding-block: 96px; display: flex; flex-wrap: wrap; gap: 32px; align-items: end; justify-content: space-between; }
   .cta h2 { font-size: clamp(44px, 4.4vw + 24px, 80px); line-height: .95; letter-spacing: -0.05em; }
+
+  @media (min-width: 961px) and (max-width: 1100px) {
+    .card { margin-top: -60px; }
+    .noise li:nth-child(n+5) { display: none; }
+  }
 
   /* Tablet */
   @media (max-width: 960px) {
@@ -485,7 +498,7 @@ const jsonLd = [
     .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .quick-steps { grid-template-columns: 1fr; gap: 24px; }
     .benefits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .cta-inner { padding-block: 64px; }
+    .cta-inner { padding-block: 64px; justify-content: flex-start; }
   }
   @media (max-width: 700px) {
     .grid { grid-template-columns: 1fr; }
@@ -497,7 +510,8 @@ const jsonLd = [
     .terminal { font-size: 14px; }
     .noise { display: none; }
     .actions { flex-direction: column; align-items: stretch; }
-    .actions .btn { text-align: center; }
+    .actions .btn, .big-link { text-align: center; }
+    .big-link { padding-inline: 22px; }
     .card { padding: 20px 18px; }
     .card dl { grid-template-columns: 64px 1fr; }
     .trace li:nth-child(n) { margin-left: 0; }

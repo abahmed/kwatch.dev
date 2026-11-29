@@ -111,9 +111,8 @@ https://docs.kwatch.dev/glossary (anchors `#pod`, `#node`, `#namespace`,
 ## 7. Editions
 
 - Community: free forever, no account, no key.
-- Pro: free during early access. Each license is free for 3 months and we
-  may renew it. One license runs one cluster; up to 2 per account or
-  company. No payment details. If that ever changes, you will hear well in
+- Pro: Pro is free during early access. One license runs one cluster; up
+  to 2 per account or company. No payment details. If that ever changes, you will hear well in
   advance.
 - Get a key at app.kwatch.dev, then installer > License / Pro > Add or
   replace key.

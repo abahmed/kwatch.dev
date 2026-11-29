@@ -31,7 +31,7 @@ Removed: the standalone "Free during early access" section (the badge and the ca
 ## Copy
 
 ### 1. Hero
-- Badge: `Free during early access. No credit card.`
+- Badge: `Free during early access. No payment details.`
 - H1: `Pro shows you<br>the whole story.`
 - Lede: `Community tells you what broke and the kind of cause. Pro adds the full chain: who changed what, what else is hit, and the logs that prove it.`
 - Primary: `Get a free Pro license` (https://app.kwatch.dev)

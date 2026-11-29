@@ -5,6 +5,7 @@
   var KEY = 'kwatch-theme';
   var root = document.documentElement;
   var order = ['system', 'light', 'dark'];
+  var colors = { light: '#FFFFFF', dark: '#0E1116' };
   function read() {
     try {
       var v = localStorage.getItem(KEY);
@@ -20,6 +21,11 @@
     for (var i = 0; i < b.length; i++) {
       b[i].setAttribute('aria-label', 'Theme: ' + label + '. Change theme');
       b[i].setAttribute('title', 'Theme: ' + label);
+    }
+    var metas = document.querySelectorAll('meta[name="theme-color"][data-system-color]');
+    for (var j = 0; j < metas.length; j++) {
+      var system = metas[j].getAttribute('data-system-color');
+      metas[j].setAttribute('content', mode === 'system' ? system : colors[mode]);
     }
   }
   apply(read());

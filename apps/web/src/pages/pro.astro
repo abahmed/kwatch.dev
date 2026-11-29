@@ -62,8 +62,11 @@ const groups: { name: string; rows: Row[] }[] = [
 ];
 
 const link = (s: string) => s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
-const mark = (s: string) => s === Y ? `<span class="tick" aria-label="Included">${Y}</span>` : s === N ? `<span class="dash" aria-label="Not included">${N}</span>` : link(s);
-const isMark = (s: string) => s === Y || s === N;
+const mark = (s: string) => s === Y
+  ? `<span class="tick" aria-hidden="true">${Y}</span><span class="sr-only">Included</span>`
+  : s === N
+    ? `<span class="dash" aria-hidden="true">${N}</span><span class="sr-only">Not included</span>`
+    : link(s);
 
 const picks: [string, string][] = [
   ['I run one small cluster and just want to know when something breaks.', 'Community is enough.'],
@@ -74,9 +77,9 @@ const picks: [string, string][] = [
 const faq: [string, string, [string, string]?][] = [
   ['What does Pro cost?', 'Pro is free during early access. No payment details.'],
   ['How many clusters does a key cover?', 'One license runs one cluster. You can move it from the installer or your account.'],
-  ['What happens if kwatch can\'t reach kwatch.dev for a while?', 'Pro keeps working for up to 7 days after its last successful license check. Monitoring never stops.'],
+  ['What happens if kwatch can\'t reach kwatch.dev for a while?', 'Pro keeps working for 7 days without a license check. Monitoring never stops.'],
   ['Where does my data go?', 'Root-cause analysis runs in your cluster, and cluster names, pod names, logs and events stay there. The data flows above show exactly what leaves.'],
-  ['Do I need Kubernetes experience?', 'No. Every message says what broke, why, and the command to run. Terms are explained in the docs glossary.', ['Open the glossary', 'https://docs.kwatch.dev']],
+  ['Do I need Kubernetes experience?', 'No. Every message says what broke, why, and the command to run. Terms are explained in the docs glossary.', ['Open the glossary', 'https://docs.kwatch.dev/glossary']],
 ];
 ---
 <Base
@@ -86,7 +89,7 @@ const faq: [string, string, [string, string]?][] = [
 >
   <section class="hero wrap">
     <div>
-      <p class="badge">Free during early access. No credit card.</p>
+      <p class="badge">Free during early access. No payment details.</p>
       <h1>Pro shows you<br />the whole story.</h1>
       <p class="lede">Community tells you what broke and the kind of cause. Pro adds the full chain: who changed what, what else is hit, and the logs that prove it.</p>
       <div class="hero-actions">
@@ -151,7 +154,7 @@ const faq: [string, string, [string, string]?][] = [
       </figure>
     </div>
     <p class="key">Plain words first. The exact Kubernetes term is underneath.</p>
-    <div class="scroll" role="region" aria-label="Community and Pro comparison table" tabindex="0">
+    <div class="scroll">
       <table>
         <thead>
           <tr><th scope="col">What you get</th><th scope="col">Community</th><th scope="col" class="pro-col">Pro</th></tr>
@@ -162,8 +165,8 @@ const faq: [string, string, [string, string]?][] = [
             {g.rows.map(([label, term, c, p], i) => (
               <tr class:list={{ first: i === 0 }}>
                 <th scope="row">{label}{term && <span class="term">{term}</span>}</th>
-                <td data-label="Community" class:list={{ none: c === N, mk: isMark(c) }}><Fragment set:html={mark(c)} /></td>
-                <td data-label="Pro" class:list={['pro-col', { mk: isMark(p) }]}><Fragment set:html={mark(p)} /></td>
+                <td data-label="Community" class:list={{ none: c === N }}><Fragment set:html={mark(c)} /></td>
+                <td data-label="Pro" class="pro-col"><Fragment set:html={mark(p)} /></td>
               </tr>
             ))}
           </tbody>
@@ -202,7 +205,7 @@ const faq: [string, string, [string, string]?][] = [
 
   <section class="faq">
     <div class="faq-inner">
-      <p class="eyebrow">Questions</p>
+      <p class="eyebrow">FAQ</p>
       <h2 class="display h2-md">Questions</h2>
       {faq.map(([q, a, l]) => (
         <details>
@@ -216,7 +219,7 @@ const faq: [string, string, [string, string]?][] = [
   <section class="cta on-signal">
     <div class="wrap cta-inner">
       <h2 class="display">Get your free Pro license.</h2>
-      <a class="btn btn-solid big" href="https://app.kwatch.dev">Get a Pro license</a>
+      <a class="btn btn-solid big" href="https://app.kwatch.dev">Get a free Pro license</a>
     </div>
   </section>
   <script is:inline src="/copy.js"></script>
@@ -242,7 +245,6 @@ const faq: [string, string, [string, string]?][] = [
   .alt { text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
 
   .glance .panels { margin-top: 32px; }
-  .list li { }
   .term { display: block; margin-top: 2px; font-family: var(--font-mono); font-size: 13px; color: var(--text-muted); font-weight: 400; }
   .which { padding-bottom: 96px; }
   .picks { list-style: none; padding: 0; margin: 32px 0 0; }
@@ -252,7 +254,6 @@ const faq: [string, string, [string, string]?][] = [
   .ans { font-family: var(--font-display); font-weight: 700; font-size: 24px; letter-spacing: -0.02em; color: var(--text); }
   .intro { margin-top: 16px; color: var(--text-soft); }
   .key { margin-top: 40px; font-family: var(--font-mono); font-size: 13px; color: var(--text-muted); }
-  .compare, .steps-sec { scroll-margin-top: 80px; }
   .faq { border-top: 1px solid var(--line); }
   .faq-inner { max-width: 900px; margin: 0 auto; padding: 96px var(--gutter); }
   .faq h2 { margin-bottom: 24px; }
@@ -308,8 +309,6 @@ const faq: [string, string, [string, string]?][] = [
     .faq-inner { padding-block: 64px; }
     .steps { grid-template-columns: 1fr; }
     .cta-inner { padding-block: 64px; }
-  }
-  @media (max-width: 700px) {
   }
   /* Compare table stacks: label, then Community and Pro lines. */
   @media (max-width: 640px) {

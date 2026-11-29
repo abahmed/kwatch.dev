@@ -45,7 +45,7 @@
   --ifm-navbar-shadow: none;
   --ifm-navbar-link-color: var(--text-muted);
   --ifm-navbar-link-hover-color: var(--text);
-  --ifm-navbar-height: 4.25rem;
+  --ifm-navbar-height: 89px;
   --ifm-footer-background-color: var(--surface);
   --ifm-footer-color: var(--text-muted);
   --ifm-footer-link-color: var(--text-muted);
@@ -257,6 +257,10 @@ a {
 }
 
 @media (max-width: 640px) {
+  :root {
+    --ifm-navbar-height: 77px;
+  }
+
   .navbar {
     padding: 16px 16px;
   }

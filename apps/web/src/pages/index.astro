@@ -172,7 +172,7 @@ const jsonLd = [
   <DataFlows facts />
 
   <section id="quick" class="wrap section quick">
-    <h2 class="eyebrow">Get started</h2>
+    <h2 class="display h2-md">Get started</h2>
     <ol class="quick-steps">
       {steps.map(([k, h, t]) => (<li><p class="eyebrow">{k}</p><h3>{h}</h3><p>{t}</p></li>))}
     </ol>
@@ -289,7 +289,7 @@ const jsonLd = [
         <dl class="rows"><div><dt>Support</dt><dd>Support on GitHub.</dd></div></dl>
         <a slot="footer" class="btn btn-line" href="#install" data-event="cta_install">Install</a>
       </Panel>
-      <Panel title="Pro" sub="Free during early access. No credit card required." tone="soft">
+      <Panel title="Pro" sub="Free during early access. No payment details." tone="soft">
         <ul class="outcomes">
           <li><strong>Know who changed it.</strong> Alerts show who changed what, and when.</li>
           <li><strong>Fix it faster.</strong> Each message ends with the command to run.</li>
@@ -343,7 +343,7 @@ const jsonLd = [
   .cmd-help { margin-top: 10px; font-size: 14px; color: var(--text-muted); }
   .hero-text { min-width: 0; }
   .hero-text .cmd { margin-top: 28px; }
-  .trust { list-style: none; padding: 0; margin-top: 20px; display: flex; flex-wrap: wrap; gap: 0 24px; font-size: 14px; color: var(--text-muted); }
+  .trust { list-style: none; padding: 0; margin-top: 20px; display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px; color: var(--text-muted); }
   .trust li { position: relative; }
   .trust li + li::before { content: ''; position: absolute; left: -12px; top: 50%; height: 14px; border-left: 1px solid var(--line); transform: translateY(-50%); }
   .trust a { display: inline-block; padding-block: 10px; }
@@ -509,6 +509,7 @@ const jsonLd = [
     .grid { grid-template-columns: 1fr; }
     .glossary dl { grid-template-columns: 1fr; gap: 2px; }
     .benefits { grid-template-columns: 1fr; }
+    .trust li + li::before { display: none; }
   }
   @media (max-width: 480px) {
     .glossary dd { margin-bottom: 10px; }

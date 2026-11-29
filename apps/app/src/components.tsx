@@ -69,7 +69,7 @@ export function ThemeToggle() {
       type="button"
       className="icon-btn theme-toggle"
       onClick={next}
-      aria-label={`Theme: ${THEME_LABEL[theme]}. Switch theme`}
+      aria-label={`Theme: ${THEME_LABEL[theme]}. Change theme`}
       title={`Theme: ${THEME_LABEL[theme]}`}
     >
       <ThemeIcon theme={theme} />
@@ -89,7 +89,7 @@ export function SkipLink() {
 export function SiteHeader({signedIn = false}: {signedIn?: boolean}) {
   return (
     <header className="site-header">
-      <div className="inner wrap">
+      <div className="inner">
       <a className="brand" href={SITE_URL} aria-label="kwatch home">
         <Mark size={26} />
         <span className="wordmark">kwatch</span>

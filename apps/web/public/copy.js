@@ -16,6 +16,7 @@
     b.hidden = false;
     var el = document.getElementById(b.getAttribute('data-copy'));
     var status = b.parentNode.querySelector('[data-copy-status]');
+    var label = b.getAttribute('data-label') || 'Copy';
     var timer;
     function done(ok) {
       b.classList.toggle('is-copied', ok);
@@ -24,7 +25,7 @@
       if (status) status.textContent = ok ? 'Copied' : 'Copy failed. Press Ctrl or Cmd and C to copy the selected text.';
       if (!ok && el) select(el);
       clearTimeout(timer);
-      timer = setTimeout(function () { b.classList.remove('is-copied', 'is-failed'); b.setAttribute('aria-label', 'Copy'); if (status) status.textContent = ''; }, 2000);
+      timer = setTimeout(function () { b.classList.remove('is-copied', 'is-failed'); b.setAttribute('aria-label', label); if (status) status.textContent = ''; }, 2000);
     }
     b.addEventListener('click', function () {
       if (!el) return;

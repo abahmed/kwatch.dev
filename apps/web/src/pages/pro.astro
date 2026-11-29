@@ -96,8 +96,8 @@ const faq: [string, string, [string, string]?][] = [
         <a class="btn btn-solid" href="https://app.kwatch.dev">Get a free Pro license</a>
         <a class="alt" href="#get-pro">Already have a key? Add it in the installer</a>
       </div>
-      <div class="hero-path"><InstallPath /></div>
     </div>
+    <div class="hero-path"><InstallPath /></div>
   </section>
 
   <section class="wrap section glance" aria-labelledby="glance-h">
@@ -232,6 +232,10 @@ const faq: [string, string, [string, string]?][] = [
   .lede { margin-top: 24px; font-size: clamp(18px, .6vw + 15px, 20px); color: var(--text-soft); max-width: 600px; }
   .hero-actions { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: center; }
   .hero-path { margin-top: 48px; max-width: 900px; }
+  @media (min-width: 961px) {
+    .hero { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: 64px; align-items: center; }
+    .hero-path { margin-top: 0; }
+  }
   .alerts-cmp { margin-top: 32px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
   .alert-fig { margin: 0; min-width: 0; }
   .alert-fig figcaption { margin-top: 10px; font-size: 15px; color: var(--text-soft); }

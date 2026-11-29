@@ -1,0 +1,10 @@
+---
+// Sample output is visually separate from a command: dashed border, a label,
+// no Copy button.
+interface Props { label?: string }
+const { label = 'Sample output, not a command' } = Astro.props;
+---
+<div class="sample" role="group" aria-label={label}>
+  <p class="sample-label">Sample output</p>
+  <slot />
+</div>

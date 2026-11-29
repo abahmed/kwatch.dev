@@ -1,0 +1,41 @@
+{
+  "version": "v0.0.0",
+  "commit": "fixture",
+  "generatedAt": "2026-01-01T00:00:00Z",
+  "scenarios": 100,
+  "cases": 100,
+  "correct": 90,
+  "accuracyPercent": 90.0,
+  "wrongHighConfidence": 0,
+  "categories": {
+    "deployment": {
+      "cases": 60,
+      "correct": 55
+    },
+    "node": {
+      "cases": 30,
+      "correct": 28
+    },
+    "unknown": {
+      "cases": 10,
+      "correct": 7
+    }
+  },
+  "method": "fixture",
+  "heldOut": {
+    "scenarios": 10,
+    "cases": 10,
+    "correct": 9,
+    "accuracyPercent": 90.0,
+    "categories": {
+      "deployment": {
+        "cases": 6,
+        "correct": 5
+      },
+      "node": {
+        "cases": 4,
+        "correct": 4
+      }
+    }
+  }
+}

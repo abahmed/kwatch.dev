@@ -1,0 +1,11 @@
+{
+  "version": "v0.0.0",
+  "alerts": [
+    { "edition": "community", "scenario": "oom-limit-too-low", "text": "fixture",
+      "fields": { "marker": "x", "status": "firing", "short": "checkout-api keeps restarting because it runs out of memory.", "note": "Its memory limit is lower than what it uses at startup." } },
+    { "edition": "pro", "scenario": "oom-limit-too-low", "text": "fixture",
+      "fields": { "marker": "x", "status": "firing", "short": "checkout-api keeps restarting because it runs out of memory.", "note": "Its memory limit is lower than what it uses at startup.",
+        "proof": "Limit changed by the deploy pipeline 4 minutes ago; every restart ends OOMKilled.", "confidence": "High",
+        "steps": [ { "text": "Raise the memory limit", "command": "kubectl set resources deployment/checkout-api -n prod --limits=memory=512Mi" } ] } }
+  ]
+}

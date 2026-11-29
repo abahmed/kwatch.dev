@@ -107,6 +107,10 @@ jobs:
         run: yarn install --frozen-lockfile
 
       - name: Build
+        # Fetches accuracy.json, sample-alerts.json and the latest release at
+        # build time and fails if any is missing.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: yarn build:web
 
       - name: Publish to Cloudflare Pages
@@ -119,7 +123,10 @@ jobs:
             echo "::error::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets are required."
             exit 1
           fi
-          npx --yes wrangler@4.124.0 pages deploy apps/web/dist \
+          # Run from apps/web so wrangler finds functions/ and wrangler.toml
+          # (the anonymous counts endpoint and its Analytics Engine binding).
+          cd apps/web
+          npx --yes wrangler@4.124.0 pages deploy dist \
             --project-name kwatch-site \
             --branch main \
             --commit-dirty=true

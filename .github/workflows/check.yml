@@ -67,6 +67,9 @@ jobs:
         run: yarn typecheck
 
       - name: Build website
+        # Fixture accuracy data until the release assets exist; deploys use real data.
+        env:
+          KWATCH_USE_FIXTURES: '1'
         run: yarn build:docs
 
       - name: Verify SEO metadata and sitemap coverage
@@ -124,7 +127,15 @@ jobs:
       - name: Type and template check
         run: yarn typecheck:web
 
+      - name: Test counts and generated-data loader
+        run: yarn workspace @kwatch/web test
+
       - name: Build marketing site
+        # Checked-in fixtures stand in for the generated accuracy and sample
+        # data. The deploy workflow never sets this: it builds with the real
+        # release data and fails if it is missing.
+        env:
+          KWATCH_USE_FIXTURES: '1'
         run: yarn build:web
 
       - name: Check installer and charts are published

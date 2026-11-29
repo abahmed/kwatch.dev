@@ -43,8 +43,18 @@ const links = [
   .prose :global(a) { color: var(--text); }
   .prose :global(code) { font-size: .9em; background: var(--surface); padding: 1px 5px; border-radius: 4px; font-family: var(--font-mono); }
   .prose :global(table) { border-collapse: collapse; display: block; overflow-x: auto; }
-  .prose :global(th), .prose :global(td) { border: 1px solid var(--line); padding: 10px 14px; text-align: left; }
+  .prose :global(th), .prose :global(td) { border: 1px solid var(--line); padding: 10px 14px; text-align: left; vertical-align: top; }
   .prose :global(th) { background: var(--surface); font-weight: 600; }
+  @media (max-width: 640px) {
+    .prose :global(table), .prose :global(tbody), .prose :global(tr), .prose :global(td) { display: block; }
+    .prose :global(thead) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .prose :global(tr) { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .prose :global(td) { border: 0; padding: 2px 0; }
+    .prose :global(td:first-child) { font-weight: 700; color: var(--text); padding-bottom: 4px; }
+    .prose :global(table:has(th:nth-child(3)) td:nth-child(n+2))::before { display: block; margin-top: 6px; font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); }
+    .prose :global(table:has(th:nth-child(3)) td:nth-child(2))::before { content: 'When'; }
+    .prose :global(table:has(th:nth-child(3)) td:nth-child(3))::before { content: 'Why'; }
+  }
   @media (max-width: 800px) {
     .legal { grid-template-columns: 1fr; gap: 32px; padding-block: 48px 64px; }
     nav { flex-direction: row; flex-wrap: wrap; gap: 8px 20px; }

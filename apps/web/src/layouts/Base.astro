@@ -11,11 +11,10 @@ interface Props {
   title: string;
   description: string;
   current?: 'pro' | 'support' | 'none';
-  minimalHeader?: boolean;
   noindex?: boolean;
   jsonLd?: Record<string, unknown>[];
 }
-const { title, description, current = 'none', minimalHeader = false, noindex = false, jsonLd = [] } = Astro.props;
+const { title, description, current = 'none', noindex = false, jsonLd = [] } = Astro.props;
 const path = Astro.url.pathname.replace(/\.html$/, '').replace(/\/index$/, '/');
 const canonicalUrl = `https://kwatch.dev${path}`;
 const ogImage = 'https://kwatch.dev/og.png';
@@ -64,7 +63,7 @@ const ogImage = 'https://kwatch.dev/og.png';
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
-    <Header current={current} minimal={minimalHeader} />
+    <Header current={current} />
     <main id="main" tabindex="-1">
       <slot />
     </main>

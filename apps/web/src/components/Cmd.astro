@@ -1,0 +1,12 @@
+---
+// A command people copy: real selectable text, a Copy button that needs JS
+// (hidden without it) and an aria-live status. Lines are joined by a newline.
+interface Props { id: string; lines: string[]; event: string; label: string; prompt?: boolean }
+const { id, lines, event, label, prompt = true } = Astro.props;
+---
+<div class="cmd" role="group" aria-label={label}>
+  {prompt && <span class="cmd-prompt" aria-hidden="true">$</span>}
+  <code id={id} tabindex="0">{lines.join('\n')}</code>
+  <button type="button" class="copy" data-copy={id} data-event={event} aria-label={`Copy ${label.toLowerCase()}`} hidden>Copy</button>
+  <span class="sr-only" role="status" aria-live="polite" data-copy-status></span>
+</div>

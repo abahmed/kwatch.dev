@@ -2,6 +2,15 @@
 import Base from '../layouts/Base.astro';
 import Panel from '../components/Panel.astro';
 import DataFlows from '../components/DataFlows.astro';
+import Cmd from '../components/Cmd.astro';
+import Sample from '../components/Sample.astro';
+import InstallPath from '../components/InstallPath.astro';
+import { loadGenerated } from '../lib/generated.mjs';
+
+const { samples } = await loadGenerated({ dev: import.meta.env.DEV });
+const community = samples.community;
+const pro = samples.pro;
+const proExtra = pro.lines.filter((l) => l.extra).map((l) => l.label.toLowerCase());
 
 type Row = [string, string, string, boolean?]; // label, community, pro, community is a dash
 const groups: { name: string; rows: Row[] }[] = [
@@ -82,6 +91,7 @@ const license: [string, string][] = [
         <a class="btn btn-solid" href="https://app.kwatch.dev">Get a Pro license</a>
         <a class="alt" href="#get-pro">Already have a key? Add it in the installer</a>
       </div>
+      <div class="hero-path"><InstallPath /></div>
     </div>
   </section>
 
@@ -127,10 +137,7 @@ const license: [string, string][] = [
         <span class="n" aria-hidden="true">2</span>
         <h3>Run the installer</h3>
         <p>One command, and it walks you through it.</p>
-        <div class="cmd">
-          <code id="install-cmd">bash <(curl -fsSL https://kwatch.dev/kwatch.sh)</code>
-          <button type="button" class="copy" data-copy="install-cmd" aria-label="Copy install command">Copy</button>
-        </div>
+        <Cmd id="install-cmd" lines={['bash <(curl -fsSL https://kwatch.dev/kwatch.sh)']} event="copy_install" label="Install command" />
         <p class="note">Already installed? Run it again.</p>
       </li>
       <li>
@@ -140,12 +147,31 @@ const license: [string, string][] = [
       </li>
     </ol>
     <p class="helper">Licenses are managed only through the installer.</p>
-    <p class="sr-only" role="status" aria-live="polite" id="copy-status"></p>
   </section>
 
-  <section class="wrap section compare">
+  <section id="compare" class="wrap section compare">
     <p class="eyebrow">Compare</p>
     <h2 class="display h2-md">Community and Pro, side by side</h2>
+    <div class="alerts-cmp">
+      <figure class="alert-fig">
+        <Sample>
+          <div class="alert-card">
+            <p class="ac-title">{community.title}</p>
+            <dl>{community.lines.map((l) => (<div class="ac-line"><span class="gutter" aria-hidden="true"></span><dt>{l.label}</dt><dd>{l.text}</dd></div>))}</dl>
+          </div>
+        </Sample>
+        <figcaption>Community: the failure and its type of cause, in one message.</figcaption>
+      </figure>
+      <figure class="alert-fig">
+        <Sample>
+          <div class="alert-card">
+            <p class="ac-title">{pro.title}</p>
+            <dl>{pro.lines.map((l) => (<div class:list={['ac-line', { extra: l.extra }]}><span class="gutter" aria-hidden="true">{l.extra ? '+' : ''}</span><dt>{l.label}</dt><dd>{l.text}</dd></div>))}</dl>
+          </div>
+        </Sample>
+        <figcaption>Pro: the full proof, who made the change, and the command to run. Added lines: {proExtra.join(', ')}.</figcaption>
+      </figure>
+    </div>
     <div class="support">
       <h3>Dedicated support</h3>
       <p>Installation help. Your feature requests first. kwatch fixes first.</p>
@@ -201,6 +227,17 @@ const license: [string, string][] = [
   h1 { margin-top: 20px; font-family: var(--font-display); font-weight: 800; font-size: clamp(48px, 4vw + 32px, 92px); line-height: .95; letter-spacing: -0.045em; }
   .lede { margin-top: 24px; font-size: clamp(18px, .6vw + 15px, 20px); color: var(--text-soft); max-width: 600px; }
   .hero-actions { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: center; }
+  .hero-path { margin-top: 48px; max-width: 900px; }
+  .alerts-cmp { margin-top: 32px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+  .alert-fig { margin: 0; min-width: 0; }
+  .alert-fig figcaption { margin-top: 10px; font-size: 15px; color: var(--text-soft); }
+  .ac-title { font-family: var(--font-display); font-weight: 700; font-size: 20px; line-height: 1.25; }
+  .alert-card dl { margin-top: 14px; display: grid; gap: 6px; font-size: 15px; }
+  .ac-line { display: grid; grid-template-columns: 16px 64px 1fr; gap: 0 8px; padding-left: 8px; border-left: 2px solid transparent; }
+  .ac-line.extra { border-left-color: var(--text); }
+  .gutter { font-family: var(--font-mono); font-weight: 600; }
+  .alert-card dt { color: var(--text-muted); font-weight: 400; }
+  .alert-card dd { color: var(--text); overflow-wrap: anywhere; }
   .alt { text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
 
   .cards-sec { padding-bottom: 96px; }
@@ -214,10 +251,6 @@ const license: [string, string][] = [
   .n { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border: 2px solid var(--text); border-radius: 50%; font-family: var(--font-mono); font-weight: 600; }
   .steps h3 { margin-top: 12px; font-family: var(--font-display); font-weight: 700; font-size: 24px; letter-spacing: -0.02em; line-height: 1.2; }
   .steps p { margin-top: 8px; color: var(--text-soft); }
-  .cmd { margin-top: 12px; display: flex; gap: 8px; align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; }
-  .cmd code { flex: 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; color: var(--text); }
-  .copy { flex: none; font: inherit; font-size: 13px; font-weight: 600; padding: 4px 12px; min-height: 32px; border: 1px solid var(--control-border); border-radius: 4px; background: transparent; color: var(--text); cursor: pointer; }
-  .copy:hover { border-color: var(--text); }
   .steps .note { font-size: 14px; color: var(--text-muted); }
   .helper { margin-top: 24px; color: var(--text-soft); }
 
@@ -246,6 +279,7 @@ const license: [string, string][] = [
   .cta-inner { padding-block: 96px; display: flex; flex-wrap: wrap; gap: 32px; align-items: end; justify-content: space-between; }
   .cta h2 { font-size: clamp(44px, 4.4vw + 24px, 80px); line-height: .95; letter-spacing: -0.05em; }
 
+  @media (max-width: 700px) { .alerts-cmp { grid-template-columns: 1fr; } }
   @media (max-width: 960px) {
     .hero { padding-block: 40px 32px; }
     .cards-sec { padding-bottom: 64px; }

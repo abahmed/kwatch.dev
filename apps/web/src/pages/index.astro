@@ -4,6 +4,16 @@ import BenefitIcon from '../components/BenefitIcon.astro';
 import Panel from '../components/Panel.astro';
 import DataFlows from '../components/DataFlows.astro';
 import Demo from '../components/Demo.astro';
+import Cmd from '../components/Cmd.astro';
+import Sample from '../components/Sample.astro';
+import ProofStrip from '../components/ProofStrip.astro';
+import InstallPath from '../components/InstallPath.astro';
+import { loadGenerated } from '../lib/generated.mjs';
+
+const { accuracy, samples, latest } = await loadGenerated({ dev: import.meta.env.DEV });
+const alertCard = samples.pro;
+const installCmd = 'bash <(curl -fsSL https://kwatch.dev/kwatch.sh)';
+const helmLines = ['helm repo add kwatch https://kwatch.dev/charts', 'helm install kwatch kwatch/kwatch'];
 
 const failures = ['CrashLoopBackOff', 'OOMKilled', 'ImagePullBackOff', 'NodeNotReady', 'FailedScheduling', 'CertificateExpiring', 'PVC Pending', 'WebhookTimeout', 'RolloutStuck', 'CronJob missed'];
 
@@ -65,11 +75,12 @@ const timeline = [
   ['03:21', 'Resolved after 14 minutes'],
 ];
 
-const faq = [
+const faq: [string, string, [string, string]?][] = [
+  ['What leaves my cluster?', 'Alerts go to the channels you set up. Optional anonymous usage stats and Pro license checks reach kwatch.dev. Cluster names, pod names, logs and events stay in your cluster.', ['Read the data details', 'https://docs.kwatch.dev/data-and-telemetry']],
+  ['How does kwatch find the root cause?', 'kwatch reads the events in your cluster, checks what changed and when, and follows what depends on what, from the failing pod upstream to the one thing that started it. The alert shows the evidence for each step.', ['See how it works', '#how']],
   ['Do I need to be a Kubernetes expert?', 'No. One command, and it walks you through it with plain questions. It checks your cluster before it changes anything. Alerts say what broke, why and what to do next in plain words, with the technical names alongside for people who want them.'],
   ['Will it work on my cluster?', 'kwatch runs on any conformant Kubernetes cluster. The installer checks your cluster before it changes anything.'],
   ['Does it replace Prometheus?', 'No. Keep your metrics. kwatch answers a different question: when something breaks, what caused it and what to do.'],
-  ['What leaves my cluster?', 'Only optional anonymous usage stats and Pro license checks reach kwatch.dev. Usage stats go at most once a week and contain an anonymous ID derived from your cluster (a one-way hash that cannot be traced back to the cluster or linked to your license) and the kwatch version; turn them off with telemetry.enabled: false or KWATCH_TELEMETRY=false. A Pro license check goes once a day and contains the license ID, a hashed cluster ID, the kwatch version and the node count. Community sends none. Never cluster names, namespaces, pod names, logs or events. Alerts go only to the channels you set up.'],
   ['What permissions does it need?', 'Read access to the resources it watches, through Kubernetes permissions (RBAC) that decide what kwatch may read. It writes only its own lock and license record in its own namespace, and never changes your workloads.'],
   ['Why is Pro free?', "We want kwatch proven on real clusters first. If that ever changes, you will hear well in advance."],
 ];
@@ -116,28 +127,33 @@ const jsonLd = [
       <p class="mono-line">03:07 · #prod-alerts · 47 new messages</p>
       <h1><span class="sr-only">kwatch: </span>Fifty alerts.<br /><span class="mark">One cause.</span></h1>
       <p class="lede">When something breaks in your Kubernetes cluster, kwatch tells you what broke, why, and what to do, in Slack, Discord, email and 50+ other channels.</p>
-      <p class="lede-sub">kwatch runs inside your Kubernetes cluster, traces every failure back to what started it, and sends one message: what broke, why, who changed it, and what to do next.</p>
+      <p class="wedge">Every root cause comes with the <a href="#how">evidence</a> from your cluster.</p>
       <div class="actions">
-        <a class="btn btn-solid big" href="#install">Install free</a>
+        <a class="btn btn-solid big" href="#install" data-event="cta_install">Install free</a>
         <a class="link-strong big-link" href="#pro">Pro is free during early access →</a>
       </div>
+      <Cmd id="hero-cmd" lines={[installCmd]} event="copy_install" label="Install command" />
+      <p class="cmd-help">One command, and it walks you through it.</p>
+      <ul class="trust" aria-label="About kwatch">
+        <li><a href="https://github.com/abahmed/kwatch/blob/main/LICENSE">Source available (ELv2)</a></li>
+        <li><a href="https://github.com/abahmed/kwatch/releases/latest">Latest: v{latest}</a></li>
+        <li><a href="https://github.com/abahmed/kwatch">GitHub</a></li>
+        <li><a href="/kwatch.sh">View the script</a></li>
+        <li><a href="https://docs.kwatch.dev/kwatch-sh">What it does</a></li>
+      </ul>
     </div>
 
     <div class="hero-visual">
       <ul class="noise" aria-hidden="true">
         {alerts.map((a, i) => <li class:list={{ dim1: i === 5, dim2: i === 6 }}>{a}</li>)}
       </ul>
-      <div class="card on-ink ink-panel" role="group" aria-label="Example kwatch alert">
-        <div class="card-top"><span>kwatch · 1 incident</span><span class="signal">ROOT CAUSE FOUND</span></div>
-        <p class="card-title">checkout-api is crash-looping because a ConfigMap changed 4 minutes ago.</p>
+      <div class="card on-ink ink-panel" role="group" aria-label="Sample output, not a command">
+        <div class="card-top"><span class="sample-tag">Sample output</span><span class="status"><i class="dot" aria-hidden="true"></i>ROOT CAUSE FOUND</span></div>
+        <p class="card-title">{alertCard.title}</p>
         <dl>
-          <dt>Why</dt><dd><code>DB_HOST</code> points to a host that doesn't resolve</dd>
-          <dt>Who</dt><dd>deploy-bot, via Argo CD</dd>
-          <dt>Impact</dt><dd>payments, cart</dd>
-          <dt>Next</dt><dd>Roll back <code>checkout-config</code></dd>
+          {alertCard.lines.map((l) => (<><dt>{l.label}</dt><dd>{l.text}</dd></>))}
         </dl>
       </div>
-      <p class="note">Illustrative example.</p>
     </div>
   </section>
 
@@ -148,6 +164,8 @@ const jsonLd = [
       ))}
     </div>
   </div>
+
+  <ProofStrip accuracy={accuracy.accuracy} scenarios={accuracy.scenarios} version={accuracy.version} />
 
   <Demo />
 
@@ -167,6 +185,7 @@ const jsonLd = [
   <section id="how" class="wrap section">
     <p class="eyebrow">How it works</p>
     <h2 class="display h2-lg">It follows the trail, the way you would. <span class="underline">In seconds.</span></h2>
+    <p class="how-intro">kwatch runs inside your Kubernetes cluster, traces every failure back to what started it, and sends one message: what broke, why, who changed it, and what to do next.</p>
     <ol class="steps">
       <li>
         <p class="eyebrow">1 — watch</p>
@@ -206,6 +225,7 @@ const jsonLd = [
           <li><p class="cell-name">{name}</p><p class="cell-text">{text}</p><p class="cell-term">{term}</p></li>
         ))}
       </ul>
+      <p class="pro-link"><a class="link-strong" href="/pro#compare">See it with Pro →</a></p>
       <details class="glossary">
         <summary>New to Kubernetes? Plain-English glossary</summary>
         <dl>
@@ -221,6 +241,7 @@ const jsonLd = [
       <h2 class="display h2-md">Quiet by default.</h2>
       <p class="quiet-lede">No repeats every five minutes, no flapping storms. kwatch waits for failures to settle, merges what belongs together and speaks when there is news.</p>
       <p class="quiet-note">Updates arrive in one thread on Slack with Pro; in Community they arrive as short follow-up messages.</p>
+      <p class="pro-link"><a class="link-strong" href="/pro#compare">Maintenance windows and routing are part of Pro →</a></p>
     </div>
     <ol class="timeline">
       {timeline.map(([t, text], i) => (
@@ -235,15 +256,25 @@ const jsonLd = [
   <section id="install" class="install on-ink">
     <div class="wrap section">
       <h2 class="display h2-lg">One command, and it<br /><span class="signal">walks you through it.</span></h2>
-      <div class="terminal" role="group" aria-label="Example installer session">
-        <div><span class="dim">$</span> bash <(curl -fsSL https://kwatch.dev/kwatch.sh)</div>
-        <div class="gap dim">✓ Connected to <span class="bright">prod-eu-1</span></div>
-        <div class="dim">? Where should alerts go? <span class="signal">› Slack</span></div>
-        <div class="dim">? Add a Pro license key? <span class="bright">(Enter to skip)</span></div>
-        <div class="dim">✓ kwatch is running</div>
+      <div class="install-cmd">
+        <Cmd id="install-cmd" lines={[installCmd]} event="copy_install" label="Install command" />
       </div>
       <p class="install-note">The installer checks your cluster before it changes anything. Run it again any time to upgrade, change settings or manage your license.</p>
-      <p class="install-note">Prefer Helm? <a href="https://github.com/abahmed/kwatch/blob/main/deploy/chart/README.md">See the chart guide.</a></p>
+      <div class="install-sample">
+        <Sample label="Sample output, not a command">
+          <div class="terminal" tabindex="0" role="region" aria-label="Installer output">
+            <div class="dim">✓ Connected to <span class="bright">prod-eu-1</span></div>
+            <div class="dim">? Where should alerts go? <span class="signal">› Slack</span></div>
+            <div class="dim">? Add a Pro license key? <span class="bright">(Enter to skip)</span></div>
+            <div class="dim">✓ kwatch is running</div>
+          </div>
+        </Sample>
+      </div>
+      <div class="helm">
+        <p class="helm-lead">Already use Helm?</p>
+        <Cmd id="helm-cmd" lines={helmLines} event="copy_helm" label="Helm install commands" prompt={false} />
+        <p class="install-note"><a href="https://github.com/abahmed/kwatch/blob/main/deploy/chart/README.md">Chart options and RBAC modes</a></p>
+      </div>
     </div>
   </section>
 
@@ -256,10 +287,15 @@ const jsonLd = [
       <Panel title="Community" sub="Free forever. No account.">
         <p class="body">Apps that keep crashing (crash loops, out-of-memory kills), pods stuck waiting and servers that go down (NotReady nodes), explained in one line and sent to one channel.</p>
         <dl class="rows"><div><dt>Support</dt><dd>Support on GitHub.</dd></div></dl>
-        <a slot="footer" class="btn btn-line" href="#install">Install</a>
+        <a slot="footer" class="btn btn-line" href="#install" data-event="cta_install">Install</a>
       </Panel>
       <Panel title="Pro" sub="Free during early access. No credit card required." tone="soft">
-        <p class="body">Every detector. The full proof and who made the change. Unlimited channels with routing and threads. History, audit log, maintenance windows and runbooks.</p>
+        <ul class="outcomes">
+          <li><strong>Know who changed it.</strong> Every alert names the change, the person or pipeline behind it, and when.</li>
+          <li><strong>Fix it faster.</strong> Each message ends with the command to run.</li>
+          <li><strong>Hear it where you work.</strong> Unlimited channels with routing and threads.</li>
+          <li><strong>See the whole picture.</strong> A read-only dashboard with browser notifications, plus history, audit log, maintenance windows and runbooks.</li>
+        </ul>
         <dl class="rows"><div><dt>Support</dt><dd>Dedicated support.</dd></div></dl>
         <Fragment slot="footer">
           <a class="btn btn-solid" href="https://app.kwatch.dev">Get a Pro license</a>
@@ -267,27 +303,29 @@ const jsonLd = [
         </Fragment>
       </Panel>
     </div>
+    <div class="path-wrap"><InstallPath /></div>
   </section>
 
   <section class="faq">
     <div class="faq-inner">
       <p class="eyebrow">Questions</p>
       <h2 class="display h2-md">Fair questions</h2>
-      {faq.map(([q, a]) => (
+      {faq.map(([q, a, link]) => (
         <details>
           <summary>{q}</summary>
-          <p>{a}</p>
+          <p>{a}{link && <> <a href={link[1]}>{link[0]}</a></>}</p>
         </details>
       ))}
     </div>
   </section>
 
-  <section class="cta on-signal">
+  <section class="cta on-ink">
     <div class="wrap cta-inner">
       <h2 class="display">Sleep through<br />the noise.</h2>
-      <a class="btn btn-solid big" href="#install">Install kwatch free</a>
+      <a class="btn btn-solid big" href="#install" data-event="cta_install">Install kwatch free</a>
     </div>
   </section>
+  <script is:inline src="/copy.js"></script>
 </Base>
 
 <style>
@@ -298,10 +336,29 @@ const jsonLd = [
     margin-top: 18px; font-family: var(--font-display); font-weight: 800;
     font-size: clamp(48px, 4vw + 32px, 92px); line-height: 0.95; letter-spacing: -0.045em;
   }
-  .mark { background: var(--text); color: var(--bg); padding: 0 12px; border-radius: 8px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  .mark { background: var(--signal); color: var(--on-signal); padding: 0 12px; border-radius: 8px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   .lede { margin-top: 28px; font-size: clamp(18px, 1vw + 14px, 21px); color: var(--text-soft); max-width: 540px; }
   .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px; align-items: center; }
-  .lede-sub { margin-top: 12px; color: var(--text-muted); max-width: 540px; }
+  .wedge { margin-top: 16px; font-weight: 600; font-size: 18px; max-width: 540px; }
+  .cmd-help { margin-top: 10px; font-size: 14px; color: var(--text-muted); }
+  .hero-text { min-width: 0; }
+  .hero-text .cmd { margin-top: 28px; }
+  .trust { list-style: none; padding: 0; margin-top: 20px; display: flex; flex-wrap: wrap; font-size: 14px; color: var(--text-muted); }
+  .trust li + li { border-left: 1px solid var(--line); }
+  .trust li { padding-inline: 12px; }
+  .trust li:first-child { padding-left: 0; }
+  .trust a { display: inline-block; padding-block: 10px; }
+  .how-intro { margin-top: 20px; max-width: 62ch; font-size: 18px; color: var(--text-soft); }
+  .pro-link { margin-top: 24px; }
+  .pro-link a { display: inline-block; padding-block: 10px; }
+  .outcomes { list-style: none; padding: 0; margin-top: 16px; display: grid; gap: 12px; font-size: 15px; color: var(--text-soft); }
+  .outcomes strong { color: var(--text); }
+  .path-wrap { margin-top: 56px; }
+  .install-cmd { margin-top: 40px; }
+  .install-cmd .cmd, .helm .cmd { max-width: 640px; }
+  .install-sample { margin-top: 32px; max-width: 640px; }
+  .helm { margin-top: 40px; }
+  .helm-lead { margin-bottom: 12px; font-weight: 600; }
   .quick { border-bottom: 1px solid var(--line); }
   .quick-steps { list-style: none; padding: 0; margin-top: 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
   .quick-steps h3 { margin: 8px 0; font-family: var(--font-display); font-weight: 700; font-size: 24px; letter-spacing: -0.02em; line-height: 1.15; }
@@ -330,6 +387,8 @@ const jsonLd = [
   }
   .card-top { display: flex; justify-content: space-between; gap: 12px; font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); }
   .signal { color: var(--ink-text); font-weight: 600; }
+  .status { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-text); font-weight: 600; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #E5484D; }
   .card-title { margin-top: 14px; font-family: var(--font-display); font-weight: 700; font-size: 24px; line-height: 1.2; }
   .card dl { margin-top: 16px; display: grid; grid-template-columns: 80px 1fr; gap: 6px 12px; font-size: 15px; }
   .card dt { color: var(--ink-muted); }
@@ -384,8 +443,7 @@ const jsonLd = [
 
   /* Install */
   .install { background: var(--ink); color: var(--ink-text); }
-  .terminal { margin-top: 48px; background: var(--ink); border: 1px solid var(--ink-line); border-radius: 10px; padding: 26px 28px; font-family: var(--font-mono); font-size: 16px; overflow-x: auto; white-space: pre; }
-  .terminal .gap { margin-top: 16px; }
+  .terminal { font-family: var(--font-mono); font-size: 16px; overflow-x: auto; white-space: pre; }
   .dim { color: var(--ink-muted); }
   .bright { color: var(--ink-text); }
   .install-note a { color: var(--ink-text); text-decoration: underline; }
@@ -409,14 +467,14 @@ const jsonLd = [
   details p { margin-top: 10px; color: var(--text-soft); }
 
   /* CTA */
-  .cta { background: var(--signal); color: var(--on-signal); }
+  .cta { background: var(--ink); color: var(--ink-text); }
   .cta-inner { padding-block: 96px; display: flex; flex-wrap: wrap; gap: 32px; align-items: end; justify-content: space-between; }
   .cta h2 { font-size: clamp(44px, 4.4vw + 24px, 80px); line-height: .95; letter-spacing: -0.05em; }
 
   /* Tablet */
   @media (max-width: 960px) {
     .faq-inner { padding-block: 64px; }
-    .hero { grid-template-columns: 1fr; gap: 40px; padding-block: 40px 64px; }
+    .hero { grid-template-columns: minmax(0, 1fr); gap: 40px; padding-block: 40px 64px; }
     .card { margin-top: 16px; margin-left: 0; }
     .big-link { padding-inline: 0; }
     .note { margin-left: 0; }
@@ -435,7 +493,10 @@ const jsonLd = [
   }
   @media (max-width: 480px) {
     .glossary dd { margin-bottom: 10px; }
-    .terminal { padding: 20px 16px; font-size: 14px; }
+    .terminal { font-size: 14px; }
+    .noise { display: none; }
+    .actions { flex-direction: column; align-items: stretch; }
+    .actions .btn { text-align: center; }
     .card { padding: 20px 18px; }
     .card dl { grid-template-columns: 64px 1fr; }
     .trace li:nth-child(n) { margin-left: 0; }

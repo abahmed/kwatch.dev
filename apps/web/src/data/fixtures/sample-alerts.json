@@ -1,0 +1,19 @@
+{
+  "version": "0.0.0",
+  "fixture": true,
+  "community": {
+    "title": "checkout-api is crash-looping because its configuration changed.",
+    "lines": [
+      { "label": "Why", "text": "DB_HOST points to a host that doesn't resolve" }
+    ]
+  },
+  "pro": {
+    "title": "checkout-api is crash-looping because a ConfigMap changed 4 minutes ago.",
+    "lines": [
+      { "label": "Why", "text": "DB_HOST points to a host that doesn't resolve" },
+      { "label": "Who", "text": "deploy pipeline, 4 minutes ago", "extra": true },
+      { "label": "Impact", "text": "payments, cart", "extra": true },
+      { "label": "Next", "text": "kubectl rollout undo deployment/checkout-api -n prod", "extra": true }
+    ]
+  }
+}

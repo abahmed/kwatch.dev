@@ -117,3 +117,54 @@ img, svg { max-width: 100%; }
 .h2-md { font-size: clamp(30px, 1.6vw + 24px, 44px); letter-spacing: -0.03em; margin-top: 12px; }
 @media (max-width: 960px) { .section { padding-block: 64px; } }
 @media (max-width: 480px) { .section { padding-block: 48px; } }
+
+/* ---- Command block (Cmd.astro) and sample output (Sample.astro) ----
+   Ink panel on light pages, the Fog (--surface) panel on dark, inverse of the page. */
+.cmd, .copy {
+  --cmd-bg: var(--ink); --cmd-fg: var(--ink-text); --cmd-muted: var(--ink-muted);
+  --cmd-btn-bg: #FFFFFF; --cmd-btn-fg: var(--ink); --cmd-btn-border: #FFFFFF;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .cmd, :root:not([data-theme="light"]) .copy {
+    --cmd-bg: var(--surface); --cmd-fg: var(--text); --cmd-muted: var(--text-muted);
+    --cmd-btn-bg: transparent; --cmd-btn-fg: var(--text); --cmd-btn-border: var(--text);
+  }
+}
+:root[data-theme="dark"] .cmd, :root[data-theme="dark"] .copy {
+  --cmd-bg: var(--surface); --cmd-fg: var(--text); --cmd-muted: var(--text-muted);
+  --cmd-btn-bg: transparent; --cmd-btn-fg: var(--text); --cmd-btn-border: var(--text);
+}
+.cmd {
+  display: flex; align-items: center; gap: 12px; max-width: 560px;
+  background: var(--cmd-bg); color: var(--cmd-fg);
+  border: 1px solid color-mix(in srgb, var(--cmd-fg) 16%, transparent); border-radius: 8px;
+  padding: 10px 10px 10px 16px;
+}
+.cmd-prompt { color: var(--cmd-muted); font-family: var(--font-mono); font-size: 15px; user-select: none; -webkit-user-select: none; }
+.cmd code { flex: 1; min-width: 0; font-size: 15px; white-space: pre; overflow-x: auto; padding-block: 6px; color: var(--cmd-fg); }
+.copy {
+  flex: none; font: inherit; font-size: 14px; font-weight: 600; min-width: 7ch; min-height: 36px; padding: 6px 14px;
+  border: 1px solid var(--cmd-btn-border); border-radius: 6px; background: var(--cmd-btn-bg); color: var(--cmd-btn-fg);
+  cursor: pointer; white-space: nowrap;
+}
+.copy[hidden] { display: none; }
+.copy:hover { background: var(--cmd-fg); color: var(--cmd-bg); border-color: var(--cmd-fg); }
+.copy:focus-visible, .cmd code:focus-visible { outline: var(--focus-width) solid var(--cmd-fg); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .copy, a, .btn { transition: background-color var(--motion-fast), color var(--motion-fast), text-decoration-thickness var(--motion-fast); }
+}
+
+.sample { border: 1px dashed var(--control-border); border-radius: 8px; padding: 12px 16px 16px; }
+.sample-label { font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin-bottom: 10px; }
+.on-ink .sample { border-color: var(--ink-muted); }
+.on-ink .sample-label { color: var(--ink-muted); }
+
+/* One link hover: the underline thickens from 1px to 2px, colour unchanged. */
+a:not(.btn) { text-decoration-thickness: 1px; }
+a:not(.btn):hover { text-decoration-thickness: 2px; }
+
+@media (max-width: 480px) {
+  .cmd { flex-wrap: wrap; padding: 12px; }
+  .cmd code { flex: 1 1 calc(100% - 28px); font-size: 14px; }
+  .cmd .copy { flex: 1 1 100%; min-height: 44px; }
+}

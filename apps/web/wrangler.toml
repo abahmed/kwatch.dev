@@ -1,0 +1,8 @@
+name = "kwatch-site"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"
+
+# Anonymous aggregate counts (see lib/count.mjs and the privacy page).
+[[analytics_engine_datasets]]
+binding = "COUNTS"
+dataset = "kwatch_site_counts"

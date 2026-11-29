@@ -22,7 +22,7 @@ import Base from '../layouts/Base.astro';
       <article class="route">
         <h2 class="display">Pro: get help in the app</h2>
         <p>Signed-in Pro users send a request from app.kwatch.dev and see replies there.</p>
-        <a class="btn btn-solid" href="https://app.kwatch.dev/help">Open Get help</a>
+        <a class="btn btn-solid" href="https://app.kwatch.dev/help">Ask for help</a>
         <p class="note">Pro is free during early access. No payment details.</p>
       </article>
     </div>
@@ -35,9 +35,8 @@ import Base from '../layouts/Base.astro';
         <li><span class="n">3</span><span>Attach the file when you reply to our support email.</span></li>
       </ol>
       <a class="alt" href="https://docs.kwatch.dev/kwatch-sh">What is in a bundle</a>
+      <p class="honest">We read every request.</p>
     </section>
-
-    <p class="honest">We read every request.</p>
   </section>
 </Base>
 
@@ -57,7 +56,7 @@ import Base from '../layouts/Base.astro';
   .prep li { display: flex; gap: 14px; align-items: baseline; }
   .n { font-family: var(--font-mono); font-weight: 600; min-width: 1.5ch; }
   code { font-family: var(--font-mono); font-size: .92em; }
-  .honest { margin-top: 40px; color: var(--text-muted); }
+  .honest { margin-top: 8px; color: var(--text-muted); }
   @media (max-width: 960px) { .routes { margin-top: 32px; } .prep { margin-top: 48px; } }
   @media (max-width: 640px) {
     .routes { grid-template-columns: 1fr; }

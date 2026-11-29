@@ -80,6 +80,7 @@ generated: true
 | `app.environment` | string | `empty` | active | What the cluster is for: production (default) or non-production; non-production caps every incident at Needs attention, so nothing in the cluster pages. |
 | `app.disableSelfAlerts` | boolean | `false` | active | Stop kwatch from sending a message when one of its own parts is degraded. |
 | `app.gitOpsLinks` | json | `&#123;&#125;` | active | Pro. JSON map of GitOps tool (argocd, flux or helm) to the web address of one application, with &#123;app&#125; where its name goes; messages and the dashboard then link a change to the application that deployed it. |
+| `dashboard.signInHelp` | string | `empty` | active | Plain text the sign-in page shows above the link on getting the password (escaped, at most 500 characters). |
 
 ## Security
 
@@ -93,6 +94,7 @@ generated: true
 | `dashboard.tlsCertFile` | string | `empty` | active | Certificate file kwatch serves on the dashboard port itself (with tlsKeyFile); reloaded when it changes. |
 | `dashboard.tlsKeyFile` | string | `empty` | active | Key file for dashboard.tlsCertFile. |
 | `dashboard.trustedProxies` | list | `null` | active | CIDRs or addresses of the proxies that terminate TLS in front of the dashboard; X-Forwarded-For and X-Forwarded-Proto count only from them, and any entry makes the dashboard https only. |
+| `dashboard.sessionLifetime` | string | `empty` | active | How long a dashboard sign-in lasts, as a duration between 15m and 168h (7 days); empty keeps 12h. |
 
 ## Noise reduction
 

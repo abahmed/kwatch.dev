@@ -6,7 +6,8 @@ import {readFile} from 'node:fs/promises';
 const URL_ = process.env.KWATCH_ACCURACY_URL || 'https://github.com/abahmed/kwatch/releases/latest/download/accuracy.json';
 const num = (v, k) => { if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw new Error(`accuracy.json: ${k} must be a non-negative number`); return v; };
 const str = (v, k) => { if (typeof v !== 'string' || !v.trim()) throw new Error(`accuracy.json: ${k} must be a string`); return v; };
-const set = (d, k) => ({scenarios: num(d?.scenarios, `${k}.scenarios`), cases: num(d?.cases, `${k}.cases`), correct: num(d?.correct, `${k}.correct`), accuracyPercent: num(d?.accuracyPercent, `${k}.accuracyPercent`), categories: d?.categories && typeof d.categories === 'object' ? d.categories : {}});
+const cats = (c) => { if (!c || typeof c !== 'object') throw new Error('accuracy.json: categories must be an object'); return Object.fromEntries(Object.entries(c).map(([k, v]) => [k, {cases: num(v?.cases, `categories.${k}.cases`), correct: num(v?.correct, `categories.${k}.correct`)}])); };
+const set = (d, k) => ({scenarios: num(d?.scenarios, `${k}.scenarios`), cases: num(d?.cases, `${k}.cases`), correct: num(d?.correct, `${k}.correct`), accuracyPercent: num(d?.accuracyPercent, `${k}.accuracyPercent`), categories: cats(d?.categories)});
 
 export function validate(d) {
   if (!d || typeof d !== 'object') throw new Error('accuracy.json is not an object');

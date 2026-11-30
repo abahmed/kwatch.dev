@@ -171,7 +171,9 @@ Never sent: cluster names, namespaces, pod names, logs or events.
 }
 ```
 
-`cluster_uuid` is a one-way hash of your kube-system namespace UID. To turn usage
+`cluster_uuid` is a salted one-way hash of your kube-system namespace UID, so the
+UID itself never leaves the cluster. It uses a different salt from the license
+check's cluster ID, so usage stats can't be matched to a license. To turn usage
 stats off, set `telemetry.enabled: false` (with Helm, `config.telemetry.enabled`), or set
 `KWATCH_TELEMETRY=false`. They are also off when `CI` is set.
 
@@ -182,7 +184,7 @@ ID, the kwatch version, the node count, a signed proof, a timestamp and a one-ti
 ```json
 {
   "lid": "lic_example",
-  "cluster_uuid": "3f1c9a52-7d0e-5b8a-9c41-2e6f0a1d7b34",
+  "cluster_uuid": "8d47e0b6-21c3-4f9a-b5d8-6a0e93c2f171",
   "cluster_proof": "9b2f…",
   "lease_iat": 1767139200,
   "ts": 1767225600,

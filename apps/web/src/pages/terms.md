@@ -3,7 +3,7 @@ layout: ../layouts/Legal.astro
 page: terms
 title: Terms of service
 description: Terms for kwatch accounts, Pro licenses and the kwatch license service.
-updated: Oct 21, 2026
+updated: Nov 30, 2026
 ---
 
 These terms apply to your kwatch account, kwatch Pro licenses, and
@@ -44,10 +44,7 @@ discretion.
 
 ## Pricing
 
-Pro is free during early access. If we introduce paid plans, we will announce
-prices in advance on this site, and you will never be charged without
-explicitly purchasing a plan. Payment, renewal and refund terms will then be
-shown at checkout and form part of these terms.
+Pro is free during early access. The planned price for Pro after early access is $49 per cluster per month, billed monthly. We will announce the start of charging on this site and by email in advance, and we will not charge you unless you have explicitly purchased a plan. Payment, renewal and refund terms will be shown at checkout and form part of these terms. We may change the planned price before charging begins.
 
 ## Acceptable use
 

@@ -22,7 +22,7 @@ advance.
 
 | | Community | Pro |
 | --- | --- | --- |
-| Cost | Free, no account, no key | Free during early access |
+| Cost | Free, no account, no key | Free during early access, then $49 per cluster per month |
 | Detection | Pod crashes, CrashLoop, OOM, image pull and config errors; Pending, Unschedulable, Evicted, Failed and stuck Terminating pods; liveness and startup probe failures; node NotReady | Adds readiness probe failures, node pressure and draining, rollouts, Jobs and CronJobs, PDBs, HPAs, storage, network, admission, certificates, quota, custom resources, control plane, probes and unusual events |
 | Analysis | What is failing and the type of cause, never the object | The exact cause, full proof, shared-factor suspects, who changed what, impact, redacted log excerpts, fix commands and recurrence lines ("the third time this week") |
 | Incidents | Basic dedup and noise control, state in memory | Flapping detection, startup summary, state kept on disk across restarts, changes made while kwatch was down, gap report |

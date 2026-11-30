@@ -285,7 +285,7 @@ const jsonLd = [
   <section id="pro" class="wrap section">
     <div class="pro-head">
       <h2 class="display h2-lg">Free. And Pro is free too.</h2>
-      <p>Pro is free during early access. Up to 2 clusters per account or company. No payment details.</p>
+      <p>Free during early access, then $49 per cluster per month. Up to 2 clusters per account or company during early access. No credit card or commitment to get early access.</p>
     </div>
     <div class="panels editions">
       <Panel title="Community" sub="Free forever. No account.">
@@ -293,7 +293,7 @@ const jsonLd = [
         <dl class="rows"><div><dt>Support</dt><dd>Support on GitHub.</dd></div></dl>
         <a slot="footer" class="btn btn-line" href="#install" data-event="cta_install">Install</a>
       </Panel>
-      <Panel title="Pro" sub="Free during early access. No payment details." tone="soft">
+      <Panel title="Pro" sub="Free now, then $49 per cluster per month." tone="soft">
         <ul class="outcomes">
           <li><strong>Know who changed it.</strong> Alerts show who changed what, and when.</li>
           <li><strong>Fix it faster.</strong> Each message ends with the command to run.</li>
@@ -472,7 +472,7 @@ const jsonLd = [
 
   /* FAQ */
   .faq { border-top: 1px solid var(--line); }
-  .faq-inner { max-width: 900px; margin: 0 auto; padding: 96px var(--gutter); }
+  .faq-inner { max-width: var(--max); margin: 0 auto; padding: 96px var(--gutter); }
   .faq h2 { margin-bottom: 24px; }
   details { border-top: 1px solid var(--line); padding: 20px 0; }
   details:last-of-type { border-bottom: 1px solid var(--line); }
@@ -482,7 +482,7 @@ const jsonLd = [
   details[open] > summary::after { content: '\2212'; }
   summary:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
   summary:hover::after { color: var(--text); }
-  details p { margin-top: 10px; color: var(--text-soft); }
+  details p { margin-top: 10px; color: var(--text-soft); max-width: 72ch; }
 
   /* CTA */
   .cta { background: var(--ink); color: var(--ink-text); }

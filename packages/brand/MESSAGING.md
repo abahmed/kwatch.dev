@@ -112,7 +112,7 @@ https://docs.kwatch.dev/glossary (anchors `#pod`, `#node`, `#namespace`,
 
 - Community: free forever, no account, no key.
 - Pro: free during early access. One license runs one cluster; up
-  to 2 per account or company. No payment details.
+  to 2 per account or company. Approved phrase: `No credit card or commitment to get early access.` Use at most once per page.
 - Get a key at app.kwatch.dev, then installer > License / Pro > Add or
   replace key.
 - When a Pro license ends, kwatch falls back to Community. Alerts never stop.

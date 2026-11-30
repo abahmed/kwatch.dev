@@ -86,7 +86,7 @@ const faq: [string, string, [string, string]?][] = [
   ['Will it work on my cluster?', 'kwatch runs on any conformant Kubernetes cluster. The installer checks your cluster before it changes anything.'],
   ['Does it replace Prometheus?', 'No. Keep your metrics. kwatch answers a different question: when something breaks, what caused it and what to do.'],
   ['What permissions does it need?', 'Read access to the resources it watches, through Kubernetes permissions (RBAC) that decide what kwatch may read. It writes only its own lock and license record in its own namespace, and never changes your workloads.'],
-  ['Why is Pro free?', "We want kwatch proven on real clusters first. If that ever changes, you will hear well in advance."],
+  ['Why is Pro free?', "We want kwatch proven on real clusters first. During early access, each cluster gets Pro free for 3 months. After early access, Pro is $49 per cluster per month, announced in advance."],
 ];
 
 const site = 'https://kwatch.dev';
@@ -285,7 +285,7 @@ const jsonLd = [
   <section id="pro" class="wrap section">
     <div class="pro-head">
       <h2 class="display h2-lg">Free. And Pro is free too.</h2>
-      <p>Pro is free during early access. Up to 2 clusters per account or company. No payment details.</p>
+      <p>Pro is $49 per cluster per month, and free for 3 months per cluster during early access. Up to 2 clusters per account or company, with no credit card or commitment.</p>
     </div>
     <div class="panels editions">
       <Panel title="Community" sub="Free forever. No account.">
@@ -293,7 +293,7 @@ const jsonLd = [
         <dl class="rows"><div><dt>Support</dt><dd>Support on GitHub.</dd></div></dl>
         <a slot="footer" class="btn btn-line" href="#install" data-event="cta_install">Install</a>
       </Panel>
-      <Panel title="Pro" sub="Free during early access. No payment details." tone="soft">
+      <Panel title="Pro" sub="$49/cluster/month. Free 3-month licenses in early access." tone="soft">
         <ul class="outcomes">
           <li><strong>Know who changed it.</strong> Alerts show who changed what, and when.</li>
           <li><strong>Fix it faster.</strong> Each message ends with the command to run.</li>
@@ -302,7 +302,7 @@ const jsonLd = [
         </ul>
         <dl class="rows"><div><dt>Support</dt><dd>Dedicated support.</dd></div></dl>
         <Fragment slot="footer">
-          <a class="btn btn-solid" href="https://app.kwatch.dev">Get a Pro license</a>
+          <a class="btn btn-solid" href="https://app.kwatch.dev">Get a free Pro license</a>
           <a class="link-strong compare" href="/pro">Compare editions →</a>
         </Fragment>
       </Panel>
@@ -472,7 +472,7 @@ const jsonLd = [
 
   /* FAQ */
   .faq { border-top: 1px solid var(--line); }
-  .faq-inner { max-width: 900px; margin: 0 auto; padding: 96px var(--gutter); }
+  .faq-inner { max-width: var(--max); margin: 0 auto; padding: 96px var(--gutter); }
   .faq h2 { margin-bottom: 24px; }
   details { border-top: 1px solid var(--line); padding: 20px 0; }
   details:last-of-type { border-bottom: 1px solid var(--line); }
@@ -482,7 +482,7 @@ const jsonLd = [
   details[open] > summary::after { content: '\2212'; }
   summary:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
   summary:hover::after { color: var(--text); }
-  details p { margin-top: 10px; color: var(--text-soft); }
+  details p { margin-top: 10px; color: var(--text-soft); max-width: 72ch; }
 
   /* CTA */
   .cta { background: var(--ink); color: var(--ink-text); }

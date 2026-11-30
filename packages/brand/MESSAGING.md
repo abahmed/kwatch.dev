@@ -112,7 +112,7 @@ https://docs.kwatch.dev/glossary (anchors `#pod`, `#node`, `#namespace`,
 
 - Community: free forever, no account, no key.
 - Pro: free during early access. One license runs one cluster; up
-  to 2 per account or company. No payment details.
+  to 2 per account or company. Approved phrase: `No credit card or commitment to get early access.` Use at most once per page.
 - Get a key at app.kwatch.dev, then installer > License / Pro > Add or
   replace key.
 - When a Pro license ends, kwatch falls back to Community. Alerts never stop.
@@ -128,8 +128,14 @@ https://docs.kwatch.dev/glossary (anchors `#pod`, `#node`, `#namespace`,
 ## 8. Numbers and words to avoid
 
 - Channels: always "50+". Never an exact count.
-- Never: "trial", prices or a Price row, "open source" (say "source
-  available", ELv2), "free forever" for Pro.
+- Price: "$49 per cluster per month" (short: "$49/cluster/month"). Always pair
+  it with the early-access model: free for 3 months per cluster (never
+  promise renewal; don't spell out "one license per cluster"), up to 2 clusters per account or company, no credit card
+  or commitment. Monthly
+  only. Never "yearly", "annual", a discount, a founding or early-user rate,
+  a countdown or a date unless announced. Once per page, positive tone.
+- Never: "trial", "open source" (say "source available", ELv2), "free
+  forever" for Pro.
 - Do not promise anything not in the code; check with kwatch-core.
 
 ## 9. Blog posts (blog.kwatch.dev)
@@ -153,7 +159,8 @@ uses the same voice as the docs: calm, specific, cause first, then the fix.
   Never invent features or output kwatch does not produce; check claims with
   kwatch-core.
 - "Source available" (ELv2), never "open source". Pro is "free during early
-  access". No prices, no "trial", no "free forever" for Pro.
+  access, then $49 per cluster per month" (price once, at most). No "trial", no
+  "free forever" for Pro.
 - Install is installer-first: the command comes before Helm. Licenses only
   through the installer's License / Pro menu.
 - No emoji except the severity markers inside real kwatch output.
@@ -178,4 +185,4 @@ uses the same voice as the docs: calm, specific, cause first, then the fix.
 - Command: `bash <(curl -fsSL https://kwatch.dev/kwatch.sh)` with Copy.
 - Primary button: `Get a free Pro license` (https://app.kwatch.dev)
 - Link: `Install guide` (https://docs.kwatch.dev/install)
-- Posts about Pro swap nothing else. Never add a price or the word trial.
+- Posts about Pro swap nothing else. Add no price line to the CTA and never the word trial.

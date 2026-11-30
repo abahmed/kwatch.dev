@@ -12,17 +12,16 @@ kwatch ships in two editions from the same binary. Community is free forever,
 with no account and no key. Pro needs a license key, one per cluster.
 
 :::info Early access
-Pro is **free during early access**. Each license is free for 3 months and we
-may renew it. One license runs one cluster, with up to 2 per account or
-company. No payment details. If that ever changes, you will hear well in
-advance.
+Pro is **free during early access**. Each license is free for 3 months, and
+one license runs one cluster, with up to 2 per account or company. After early
+access, Pro is $49 per cluster per month, announced in advance.
 :::
 
 ## At a glance
 
 | | Community | Pro |
 | --- | --- | --- |
-| Cost | Free, no account, no key | Free during early access |
+| Cost | Free, no account, no key | Free during early access, then $49 per cluster per month |
 | Detection | Pod crashes, CrashLoop, OOM, image pull and config errors; Pending, Unschedulable, Evicted, Failed and stuck Terminating pods; liveness and startup probe failures; node NotReady | Adds readiness probe failures, node pressure and draining, rollouts, Jobs and CronJobs, PDBs, HPAs, storage, network, admission, certificates, quota, custom resources, control plane, probes and unusual events |
 | Analysis | What is failing and the type of cause, never the object | The exact cause, full proof, shared-factor suspects, who changed what, impact, redacted log excerpts, fix commands and recurrence lines ("the third time this week") |
 | Incidents | Basic dedup and noise control, state in memory | Flapping detection, startup summary, state kept on disk across restarts, changes made while kwatch was down, gap report |
@@ -82,8 +81,7 @@ Pro also includes dedicated support. See [Getting help](/getting-help).
 - **Early access limits.** Up to 2 clusters per account. With a work email the
   limit is 2 per company domain, shared by everyone using it. With a free
   mailbox provider such as Gmail the limit is per account.
-- **3 months, renewable.** Each license runs for 3 months from the day you
-  start it, and we may renew it.
+- **3 months.** Each license runs for 3 months from the day you start it.
 - **Offline for up to 7 days.** kwatch renews daily. A renewal is valid for 3 days,
   followed by a 4-day grace period, then kwatch falls back to Community
   features. Monitoring and alerts continue; reconnecting restores Pro automatically.

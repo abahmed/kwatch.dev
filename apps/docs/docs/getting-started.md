@@ -140,7 +140,8 @@ Root cause, without your data leaving the cluster.
 
 Only optional anonymous usage stats and Pro license checks reach kwatch.dev. Never cluster names, pod names, logs or events. Alerts go only to the channels you set up.
 
-kwatch also redacts credentials and random-looking tokens from logs and messages (see [Security and data](/security-and-data)). To turn usage stats off, see
+kwatch also redacts credentials and random-looking tokens from logs and messages;
+[Security and data](/security-and-data) has the details. To turn usage stats off, see
 [Minimal adoption telemetry](/general-configuration#-minimal-adoption-telemetry).
 
 ## What next

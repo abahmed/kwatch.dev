@@ -2049,17 +2049,17 @@ can_grant_secrets_read() {
 secrets_grant_gate() {
   can_grant_secrets_read && return 0
   if [ ! -t 0 ]; then
-    LAST_COMMAND_ERROR="This cluster user cannot grant Secret read access. Set KWATCH_SECRETS=no to install without it."
+    LAST_COMMAND_ERROR="This cluster user cannot grant Secrets access. Set KWATCH_SECRETS=no to install without it, or run the installer as a cluster admin."
     return 1
   fi
-  ui_warn "⚠️ This cluster user cannot grant kwatch read access to Secrets."
+  ui_warn "⚠️ This cluster user cannot grant kwatch Secrets access. A cluster admin can, or you can go on without it."
   if confirm_action "Continue without Secrets access" n; then
     SECRETS_ACCESS=false
     SECRETS_LAST_ANSWER=false
     ui_info "🔐 Secrets stay unread. Everything else is watched as usual."
     return 0
   fi
-  LAST_COMMAND_ERROR="Secret read access could not be granted, and you chose not to continue without it. Nothing was changed."
+  LAST_COMMAND_ERROR="This cluster user cannot grant Secrets access, and you chose not to continue without it. Nothing was changed. Run the installer as a cluster admin, or answer No to the Secrets question."
   return 1
 }
 

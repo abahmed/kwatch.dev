@@ -86,7 +86,7 @@ const faq: [string, string, [string, string]?][] = [
   ['Will it work on my cluster?', 'kwatch runs on any conformant Kubernetes cluster. The installer checks your cluster before it changes anything.'],
   ['Does it replace Prometheus?', 'No. Keep your metrics. kwatch answers a different question: when something breaks, what caused it and what to do.'],
   ['What permissions does it need?', 'Read access to the resources it watches, through Kubernetes permissions (RBAC) that decide what kwatch may read. It writes only its own lock and license record in its own namespace, and never changes your workloads.'],
-  ['Why is Pro free?', "We want kwatch proven on real clusters first. During early access, each cluster gets a free Pro license for 3 months, and you can renew it. After early access, Pro is $49 per cluster per month, announced in advance."],
+  ['Why is Pro free?', "We want kwatch proven on real clusters first. During early access, each cluster gets a free Pro license for 3 months. After early access, Pro is $49 per cluster per month, announced in advance."],
 ];
 
 const site = 'https://kwatch.dev';
@@ -285,7 +285,7 @@ const jsonLd = [
   <section id="pro" class="wrap section">
     <div class="pro-head">
       <h2 class="display h2-lg">Free. And Pro is free too.</h2>
-      <p>Pro is $49 per cluster per month. During early access it's free: each cluster gets its own license, free for 3 months and renewable. Up to 2 clusters per account or company, with no credit card or commitment.</p>
+      <p>Pro is $49 per cluster per month. During early access it's free: each cluster gets its own license, free for 3 months. Up to 2 clusters per account or company, with no credit card or commitment.</p>
     </div>
     <div class="panels editions">
       <Panel title="Community" sub="Free forever. No account.">
@@ -293,7 +293,7 @@ const jsonLd = [
         <dl class="rows"><div><dt>Support</dt><dd>Support on GitHub.</dd></div></dl>
         <a slot="footer" class="btn btn-line" href="#install" data-event="cta_install">Install</a>
       </Panel>
-      <Panel title="Pro" sub="$49/cluster/month. Free 3-month licenses in early access, renewable." tone="soft">
+      <Panel title="Pro" sub="$49/cluster/month. Free 3-month licenses in early access." tone="soft">
         <ul class="outcomes">
           <li><strong>Know who changed it.</strong> Alerts show who changed what, and when.</li>
           <li><strong>Fix it faster.</strong> Each message ends with the command to run.</li>

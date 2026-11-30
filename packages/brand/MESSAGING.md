@@ -130,7 +130,7 @@ https://docs.kwatch.dev/glossary (anchors `#pod`, `#node`, `#namespace`,
 - Channels: always "50+". Never an exact count.
 - Price: "$49 per cluster per month" (short: "$49/cluster/month"). Always pair
   it with the early-access model: one license per cluster, each free for 3
-  months and renewable, up to 2 clusters per account or company, no credit card
+  months (never promise renewal), up to 2 clusters per account or company, no credit card
   or commitment. Monthly
   only. Never "yearly", "annual", a discount, a founding or early-user rate,
   a countdown or a date unless announced. Once per page, positive tone.

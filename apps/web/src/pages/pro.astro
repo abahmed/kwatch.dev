@@ -6,7 +6,7 @@ type Cell = boolean | string;
 
 const groups: { name: string; rows: [string, Cell, Cell?][] }[] = [
   { name: '', rows: [
-    ['Price', 'Free', '<span class="cell-price">$49/cluster/month</span><span class="cell-sub">Free 3-month license in early access, renewable</span>'],
+    ['Price', 'Free', '<span class="cell-price">$49/cluster/month</span><span class="cell-sub">Free 3-month license in early access</span>'],
   ]},
   { name: 'Know what broke', rows: [
     ['Crashes, memory kills, image and config errors', true],
@@ -53,7 +53,7 @@ const groups: { name: string; rows: [string, Cell, Cell?][] }[] = [
 ];
 
 const faq: [string, string][] = [
-  ['What does Pro cost?', `During early access Pro is free: each cluster gets its own license, free for 3 months and renewable, with no credit card or commitment. After early access it is $49 per cluster per month, announced in advance. Community stays free.`],
+  ['What does Pro cost?', `During early access Pro is free: each cluster gets its own license, free for 3 months, with no credit card or commitment. After early access it is $49 per cluster per month, announced in advance. Community stays free.`],
   ['Do I need to be a Kubernetes expert?', `No. Every alert says in plain words what broke, why, and what to run next. New terms link to the <a href="https://docs.kwatch.dev/glossary">glossary</a>.`],
   ['How long does it take to set up?', `A few minutes. Run one command, answer a few questions, and paste your key when the installer asks.`],
   ['Where does my data go?', `Your logs, events and resource names stay in your cluster. Pro sends one small license check a day: license ID, one-way hashed cluster ID, kwatch version and node count. <a href="https://docs.kwatch.dev/data-and-telemetry">See exactly what is sent</a>.`],
@@ -75,7 +75,7 @@ const faq: [string, string][] = [
       <p class="lede">Pro adds the cause, the change behind it and the fix.</p>
       <div class="price" aria-label="Pro costs $49 per cluster per month, free during early access">
         <p class="amount"><span class="num">$49</span><span class="unit">/cluster/month</span></p>
-        <p class="price-sub"><strong>Free in early access:</strong> one license per cluster, free for 3 months and renewable. No credit card or commitment.</p>
+        <p class="price-sub"><strong>Free in early access:</strong> one license per cluster, free for 3 months. No credit card or commitment.</p>
       </div>
       <a class="btn btn-solid" href="https://app.kwatch.dev">Get a free Pro license</a>
     </div>

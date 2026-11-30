@@ -44,7 +44,12 @@ discretion.
 
 ## Pricing
 
-Pro is free during early access. The planned price for Pro after early access is $49 per cluster per month, billed monthly. We will announce the start of charging on this site and by email in advance, and we will not charge you unless you have explicitly purchased a plan. Payment, renewal and refund terms will be shown at checkout and form part of these terms. We may change the planned price before charging begins.
+Pro is free during early access. The planned price for Pro after early access
+is $49 per cluster per month, billed monthly. We will announce the start of
+charging on this site and by email in advance, and we will not charge you
+unless you have explicitly purchased a plan. Payment, renewal and refund terms
+will be shown at checkout and form part of these terms. We may change the
+planned price before charging begins.
 
 ## Acceptable use
 
@@ -74,7 +79,8 @@ as the Community edition.
 ## The service
 
 We aim to keep the license service available but do not guarantee it.
-Outages shorter than the 7-day license grace period after the last successful license check do not affect a licensed
+Outages shorter than the 7-day license grace period after the last successful
+license check do not affect a licensed
 cluster. We may change or discontinue features of the service with reasonable
 notice.
 

@@ -6,8 +6,6 @@ description: What kwatch reads, stores, redacts and sends. Secrets access and ho
 keywords: [kwatch security, kubernetes secrets access, kwatch redaction, kwatch network policy, kwatch state retention, kwatch telemetry, watch.secrets]
 ---
 
-{/* TODO(kwatch#632): state.encryption (optional encryption of the state file) is not in the product PR yet. Add a "Encrypt the state file" section here once its final config names land. */}
-
 # 🛡️ Security and data
 
 kwatch is source available under ELv2. This page lists what it reads in your
@@ -80,14 +78,37 @@ digests above, the flight recording, and alerts queued for delivery.
 | `state.retention.evidence` | Log excerpts and termination messages | `720h` | `1h` to `2160h` |
 | `state.retention.recording` | Flight recording | `48h` | `1h` to `336h` |
 | `state.maxSizeMiB` | Size the file is kept under | `512` | `256` to `16384` |
+| `state.encryption.enabled` | Encrypts the file at rest, see below | `false` | `true` or `false` |
 
 Values are Go durations such as `336h`. Changes need a restart and cannot be
 set from a `KwatchConfig`. Keep `state.maxSizeMiB` at or under a quarter of the
 volume: the file may grow a quarter past it before it is rewritten, and a
 rewrite needs the same space again.
 
-The file is not encrypted by kwatch. Use an encrypted volume from your storage
-class, and limit who can mount it.
+### Encrypt the state file
+
+Set `state.encryption.enabled: true` (default `false`; with Helm,
+`config.state.encryption.enabled`) to encrypt the state file at rest. Restart
+to change it.
+
+- Every stored value is sealed with AES-256-GCM. Timestamps stay readable, so
+  retention and the size limit work without the key.
+- kwatch generates the key into the Secret `kwatch-state-key` in its own
+  namespace. The installer's manifests and the chart ship that Secret empty,
+  with access limited to `get` and `update` on that one name. The key is never
+  on the state volume, so a copy of the volume cannot be read.
+- Turning encryption on encrypts the existing file during the next compaction
+  pass, with no downtime; new writes are sealed at once. Turning it off writes
+  the values back as plain data the same way, and the key must stay in the
+  Secret until that pass finishes.
+- Back up `kwatch-state-key`. The chart keeps it when you uninstall, and
+  without it an encrypted file cannot be read.
+- If the key is missing or wrong, or the Secret cannot be used, kwatch stops
+  with a clear message and `/health` reports the state store as failed. It
+  never falls back to storing plain data.
+
+Without encryption, rely on an encrypted volume from your storage class, and
+limit who can mount it.
 
 ## What kwatch redacts
 

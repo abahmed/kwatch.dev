@@ -6,7 +6,7 @@ type Cell = boolean | string;
 
 const groups: { name: string; rows: [string, Cell, Cell?][] }[] = [
   { name: '', rows: [
-    ['Price', 'Free', 'Free now, then $49 per cluster per month'],
+    ['Price', 'Free', '<span class="cell-price">$49/cluster/month</span><span class="cell-sub">Free during early access</span>'],
   ]},
   { name: 'Know what broke', rows: [
     ['Crashes, memory kills, image and config errors', true],
@@ -70,11 +70,14 @@ const faq: [string, string][] = [
 >
   <section class="hero wrap">
     <div>
-      <p class="badge">Free during early access, then $49 per cluster per month.</p>
+      <p class="badge">Early access is open</p>
       <h1>See why<br />it broke.</h1>
       <p class="lede">Pro adds the cause, the change behind it and the fix.</p>
+      <div class="price" aria-label="Pro costs $49 per cluster per month, free during early access">
+        <p class="amount"><span class="num">$49</span><span class="unit">/cluster/month</span></p>
+        <p class="price-sub"><strong>Free during early access.</strong> No credit card or commitment.</p>
+      </div>
       <a class="btn btn-solid" href="https://app.kwatch.dev">Get a free Pro license</a>
-      <p class="hero-note">No credit card or commitment to get early access.</p>
     </div>
     <div class="alerts" role="group" aria-label="Same failure, Community alert and Pro alert">
       <figure class="al">
@@ -127,7 +130,7 @@ const faq: [string, string][] = [
               <tr>
                 <th scope="row">{label}</th>
                 <td class={typeof c === 'string' ? 'text-value' : ''}>{typeof c === 'string' ? c : c ? (<><span class="tick" aria-hidden="true">✓</span><span class="sr-only">Included</span></>) : (<><span class="dash" aria-hidden="true">—</span><span class="sr-only">Not included</span></>)}</td>
-                <td class={typeof p === 'string' ? 'pro-col text-value' : 'pro-col'}>{typeof p === 'string' ? p : p ? (<><span class="tick" aria-hidden="true">✓</span><span class="sr-only">Included</span></>) : (<><span class="dash" aria-hidden="true">—</span><span class="sr-only">Not included</span></>)}</td>
+                <td class={typeof p === 'string' ? 'pro-col text-value' : 'pro-col'}>{typeof p === 'string' ? <span set:html={p} /> : p ? (<><span class="tick" aria-hidden="true">✓</span><span class="sr-only">Included</span></>) : (<><span class="dash" aria-hidden="true">—</span><span class="sr-only">Not included</span></>)}</td>
               </tr>
             ))}
           </tbody>
@@ -170,11 +173,18 @@ const faq: [string, string][] = [
 
 <style>
   .hero { padding-block: 40px 64px; display: grid; gap: 40px; align-items: center; }
+  .price { margin: 28px 0 24px; }
+  .price .amount { display: flex; align-items: baseline; gap: 6px; margin: 0; }
+  .price .num { font-family: var(--font-display); font-weight: 800; font-size: clamp(44px, 4vw + 20px, 64px); line-height: 1; letter-spacing: -.02em; }
+  .price .unit { font-family: var(--font-mono); font-size: 16px; color: var(--text-soft); }
+  .price .price-sub { margin-top: 8px; color: var(--text-soft); font-size: 16px; }
+  .price .price-sub strong { color: var(--text); }
+  :global(.cell-price) { display: block; font-weight: 700; color: var(--text); }
+  :global(.cell-sub) { display: block; font-size: 13px; color: var(--text-soft); margin-top: 2px; }
   .badge { display: inline-block; background: var(--surface); color: var(--text); border: 1px solid var(--control-border); padding: 4px 12px; border-radius: 999px; font-size: 14px; font-weight: 600; }
   h1 { margin-top: 20px; font-family: var(--font-display); font-weight: 800; font-size: clamp(48px, 4vw + 32px, 92px); line-height: .95; letter-spacing: -0.045em; }
   .lede { margin-top: 20px; font-size: 20px; color: var(--text-soft); max-width: 30ch; }
   .hero .btn { margin-top: 28px; }
-  .hero-note { margin-top: 10px; font-size: 14px; color: var(--text-muted); }
   @media (min-width: 961px) { .hero { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; padding-block: 64px 88px; } }
 
   .alerts { display: grid; gap: 16px; }

@@ -52,6 +52,12 @@ CONFIG_MOUNT_PATH="/config"
 STORAGE_MODE="${KWATCH_STORAGE:-}"
 STORAGE_CLASS="${KWATCH_STORAGE_CLASS:-}"
 STORAGE_SIZE="${KWATCH_STORAGE_SIZE:-2Gi}"
+# Whether kwatch may read Secrets cluster-wide: "true" picks deploy/deploy.yaml,
+# "false" picks deploy/deploy-no-secrets.yaml. KWATCH_SECRETS=yes|no answers it
+# without a prompt. Empty means not decided yet.
+SECRETS_ACCESS=""
+# False when the release has no Secrets-free manifest: nothing new is recorded.
+SECRETS_RECORD=false
 # The first release that keeps its state in one file on the data volume
 # instead of in ConfigMaps. Upgrading across it rebuilds the state.
 VOLUME_STATE_VERSION="v1.0.0-rc.11"
@@ -1544,6 +1550,13 @@ deployment_overrides_sanitize() {
           continue
         fi
         ;;
+      secrets)
+        # A marker: 1 = Secrets are read, 0 = they are not.
+        if [ "$value" != 1 ] && [ "$value" != 0 ]; then
+          dropped="$dropped $key"
+          continue
+        fi
+        ;;
       *)
         dropped="$dropped $key"
         continue
@@ -1930,11 +1943,194 @@ cleanup_legacy_state_configmaps() {
   ui_success "✅ Removed the previous release's state ConfigMaps."
 }
 
-# Secrets are watched by default so a rotated pull Secret or an expiring
-# TLS certificate can be named as a cause. Only a hash of each value is kept.
-secrets_watch_notice() {
-  ui_detail "🔐 Secrets are watched (values are hashed, never stored). Turn this off with"
-  ui_detail "   watch.secrets in Edit settings; the Helm chart can also drop the RBAC for it."
+# Secret access is the one question the installer asks about RBAC. The release
+# ships deploy.yaml (Secrets readable) and, from the release that added it,
+# deploy-no-secrets.yaml. SHA256SUMS says which releases have the second file.
+release_has_secrets_variant() {
+  local version="$1" sums code
+  sums=$(mktemp) || return 1
+  code=$(curl -sSL --retry 2 --retry-delay 2 --connect-timeout 10 \
+    -o "$sums" -w '%{http_code}' \
+    "$RELEASE_DOWNLOAD_URL/$version/SHA256SUMS" 2>/dev/null) || code=000
+  if [ "$code" = 200 ] &&
+    awk '$2 == "deploy/deploy-no-secrets.yaml" || $2 == "*deploy/deploy-no-secrets.yaml" { found = 1 } END { exit !found }' "$sums"; then
+    rm -f "$sums"
+    return 0
+  fi
+  rm -f "$sums"
+  return 1
+}
+
+# Reads the live cluster-wide rule for Secrets. Only unnamed rules count: even
+# the Secrets-free manifest keeps namespaced Roles on a few named Secrets.
+# Prints true or false; true when the RBAC cannot be read (installs made before
+# the question existed always had it).
+live_secrets_access() {
+  local rules
+  rules=$(kubectl get clusterrole -l "app.kubernetes.io/instance=$RELEASE" \
+    -o 'jsonpath={range .items[*].rules[*]}{.resources}{"|"}{.resourceNames}{"\n"}{end}' \
+    2>/dev/null) || { printf true; return 0; }
+  if [ -z "$rules" ]; then
+    printf true
+  elif printf '%s\n' "$rules" | grep '"secrets"' | grep -q '|$'; then
+    printf true
+  else
+    printf false
+  fi
+}
+
+# The previous answer: the recorded marker, then the live ClusterRole.
+# DEPLOYMENT_OVERRIDES must have been read.
+current_secrets_access() {
+  case "$(deployment_override_get secrets || true)" in
+    1) printf true ;;
+    0) printf false ;;
+    *) live_secrets_access ;;
+  esac
+}
+
+# Sets or replaces the secrets marker in DEPLOYMENT_OVERRIDES.
+secrets_overrides_set() {
+  local state="$1" entry kept=""
+  local IFS=';'
+  for entry in $DEPLOYMENT_OVERRIDES; do
+    [ -n "$entry" ] || continue
+    [ "${entry%%=*}" = secrets ] && continue
+    kept="${kept:+$kept;}$entry"
+  done
+  if [ "$state" = true ]; then
+    kept="${kept:+$kept;}secrets=1"
+  else
+    kept="${kept:+$kept;}secrets=0"
+  fi
+  DEPLOYMENT_OVERRIDES="$kept"
+}
+
+secrets_access_label() {
+  if [ "$1" = true ]; then
+    printf 'read (values hashed, never stored)'
+  else
+    printf 'not read'
+  fi
+}
+
+secrets_prompt_block() {
+  ui_info "🔐 Secrets access"
+  ui_detail "  Reading Secrets lets kwatch name these causes:"
+  ui_detail "    · TLS certificate expiring or expired"
+  ui_detail "    · a missing image pull Secret"
+  ui_detail "    · a workload pointing at a Secret or key that does not exist"
+  ui_detail "    · a rotated Secret that broke a rollout"
+  ui_detail "  Values are never stored: kwatch keeps a keyed hash to see that a Secret changed."
+  ui_detail "Change it any time: run the installer again and answer differently."
+  if ! ui_interactive; then
+    ui_detail "Choosing No installs deploy-no-secrets.yaml: the same permissions without Secrets."
+  fi
+}
+
+# Decides SECRETS_ACCESS before the manifest is downloaded. Returns 1 on Back.
+choose_secrets_access() {
+  local version="$1" existing_deployment="$2" default=y answer rc=0 previous
+  SECRETS_RECORD=false
+  case "${KWATCH_SECRETS:-}" in
+    yes|no|"") ;;
+    *) die "KWATCH_SECRETS must be yes or no, not '$KWATCH_SECRETS'" ;;
+  esac
+  if ! release_has_secrets_variant "$version"; then
+    if [ "${KWATCH_SECRETS:-}" = no ]; then
+      ui_info "ℹ️ $version has no Secrets-free manifest; installing the standard one."
+    fi
+    SECRETS_ACCESS=true
+    return 0
+  fi
+  SECRETS_RECORD=true
+  deployment_overrides_read
+  if [ -n "$SECRETS_ACCESS" ]; then
+    return 0
+  fi
+  case "${KWATCH_SECRETS:-}" in
+    yes) SECRETS_ACCESS=true; return 0 ;;
+    no) SECRETS_ACCESS=false; ui_info "🔐 Secrets stay unread. Everything else is watched as usual."; return 0 ;;
+  esac
+  previous=$(current_secrets_access)
+  if [ -n "$existing_deployment" ]; then
+    SECRETS_ACCESS="$previous"
+    if [ "$previous" = true ]; then
+      ui_detail "🔐 Secrets access kept: read"
+    else
+      ui_detail "🔐 Secrets access kept: not read"
+    fi
+    return 0
+  fi
+  # A reinstall offers the old answer; a fresh install defaults to Yes.
+  if [ -n "$(deployment_override_get secrets || true)" ] && [ "$previous" = false ]; then
+    default=n
+  fi
+  if [ ! -t 0 ]; then
+    SECRETS_ACCESS=true
+    return 0
+  fi
+  secrets_prompt_block
+  answer=$(ask_yes_no_or_back "Let kwatch read Secrets in this cluster?" "$default") || rc=$?
+  [ "$rc" = 0 ] || return 1
+  SECRETS_ACCESS="$answer"
+  if [ "$answer" = false ]; then
+    ui_info "🔐 Secrets stay unread. Everything else is watched as usual."
+  fi
+  return 0
+}
+
+# Edit settings entry: change the answer on a running install. The other
+# manifest is applied; the named Secrets kwatch owns (digest key, license
+# instance) are never pruned.
+secrets_access_flow() {
+  local deployment version current answer rc=0 default=y
+  deployment=$(deployment_name || true)
+  version=$(installed_version || true)
+  if [ -z "$deployment" ] || ! valid_release_version "${version:-}"; then
+    ui_warn "⚠️ No kwatch release was found to change."
+    return 0
+  fi
+  if ! release_has_secrets_variant "$version"; then
+    ui_info "ℹ️ $version has no Secrets-free manifest; upgrade kwatch to change this."
+    return 0
+  fi
+  deployment_overrides_read
+  current=$(current_secrets_access)
+  [ "$current" = true ] || default=n
+  secrets_prompt_block
+  answer=$(ask_yes_no_or_back "Let kwatch read Secrets in this cluster?" "$default") || rc=$?
+  [ "$rc" = 0 ] || return 0
+  if [ "$answer" = "$current" ]; then
+    ui_info "ℹ️ Nothing was changed."
+    return 0
+  fi
+  confirm_action "Apply kwatch $version with Secrets $([ "$answer" = true ] && echo read || echo "not read")" y ||
+    { ui_info "↩️ Nothing was changed."; return 0; }
+  SECRETS_ACCESS="$answer"
+  if apply_manifests "$version"; then
+    CONFIG_FLOW_CHANGED=true
+    if [ "$answer" = false ]; then
+      ui_info "🔐 Secrets stay unread. Everything else is watched as usual."
+    fi
+    ui_success "✅ 🔐 Secrets: $(secrets_access_label "$answer")"
+  else
+    ui_error "❌ Could not apply the change." \
+      "$(compact_reason "${LAST_COMMAND_ERROR:-no diagnostic was returned}")"
+  fi
+  SECRETS_ACCESS=""
+  ui_pause
+  return 0
+}
+
+# One summary row: shown when the install is ready and in Status.
+secrets_summary_row() {
+  local state="${SECRETS_ACCESS:-}"
+  if [ -z "$state" ]; then
+    deployment_overrides_read
+    state=$(current_secrets_access)
+  fi
+  ui_detail "🔐 Secrets: $(secrets_access_label "$state")"
 }
 
 # Where the state lives, and whether the claim is bound: a Pending claim is
@@ -4004,10 +4200,11 @@ configure_flow() {
   fi
   ui_busy_done
   categories=("Alerts" "Scope" "Performance" "Incident memory" "Noise reduction"
-    "Monitors" "Operations" "Compatibility" "Product control" "Security")
+    "Monitors" "Operations" "Compatibility" "Product control" "Security"
+    "__secrets")
   category_labels=("🚨 Alerts" "🎯 Scope" "⚡ Performance" "🧠 Incident memory"
     "🔇 Noise reduction" "🔍 Monitors" "🛠️  Operations" "🔄 Compatibility"
-    "🎛️  Product control" "🔒 Security" "↩️  Back")
+    "🎛️  Product control" "🔒 Security" "🔐 Secrets access" "↩️  Back")
   while true; do
     ui_screen_clear
     ui_heading "⚙️  kwatch configuration"
@@ -4020,6 +4217,10 @@ configure_flow() {
     }
     [ "$choice" -lt "${#categories[@]}" ] || return 0
     category="${categories[$choice]}"
+    if [ "$category" = __secrets ]; then
+      secrets_access_flow
+      continue
+    fi
 
     entries=()
     paths=()
@@ -6081,7 +6282,7 @@ repair_self_check_rbac() {
 apply_manifests() {
   local version="$1" tmp crd_tmp deployment existing_deployment profile
   local rollout_error event_detail
-  local manifest_to_apply
+  local manifest_to_apply manifest_path=deploy/deploy.yaml
   valid_release_version "$version" || die "invalid kwatch release version: $version"
   existing_deployment=$(deployment_name || true)
   if [ -n "$existing_deployment" ]; then
@@ -6091,6 +6292,13 @@ apply_manifests() {
     LAST_COMMAND_ERROR="no state volume was chosen"
     return 1
   }
+  choose_secrets_access "$version" "$existing_deployment" || {
+    LAST_COMMAND_ERROR="Secret access was not chosen"
+    return 1
+  }
+  if [ "$SECRETS_ACCESS" = false ]; then
+    manifest_path=deploy/deploy-no-secrets.yaml
+  fi
   tmp=$(mktemp)
   crd_tmp=$(mktemp)
   trap 'rm -f "${tmp:-}" "${tmp:-}.bak" "${crd_tmp:-}" \
@@ -6109,8 +6317,8 @@ apply_manifests() {
   ensure_config_resource
   with_loading "Downloading deployment for $version" curl -fsSL --location \
     --retry 3 --retry-delay 2 --connect-timeout 10 \
-    "$BASE_URL/$version/deploy/deploy.yaml" -o "$tmp" || return 1
-  verify_release_file "$version" deploy/deploy.yaml "$tmp" || return 1
+    "$BASE_URL/$version/$manifest_path" -o "$tmp" || return 1
+  verify_release_file "$version" "$manifest_path" "$tmp" || return 1
   if ! grep -q '^kind: Deployment$' "$tmp"; then
     LAST_COMMAND_ERROR="Downloaded deployment manifest for $version does not contain a Deployment."
     return 1
@@ -6150,6 +6358,9 @@ apply_manifests() {
       ui_warn "⚠️ The recorded Deployment resources could not be fully applied to this"
       ui_warn "   release; the parts that did not apply use the release defaults."
     fi
+  fi
+  if [ "$SECRETS_RECORD" = true ]; then
+    secrets_overrides_set "$SECRETS_ACCESS"
   fi
   # Ask the cluster what it will do to this Pod, and put the answer into the
   # manifest before it is applied: the workload is then created already
@@ -6215,7 +6426,8 @@ apply_manifests() {
   # The sizing came from the surviving record, so this Deployment does not carry
   # the annotation yet. Mirror it back, so the values stay visible on the
   # workload rather than only in the record.
-  if [ "$DEPLOYMENT_OVERRIDES_SOURCE" = record ] && [ -n "$DEPLOYMENT_OVERRIDES" ]; then
+  if { [ "$DEPLOYMENT_OVERRIDES_SOURCE" = record ] || [ "$SECRETS_RECORD" = true ]; } &&
+    [ -n "$DEPLOYMENT_OVERRIDES" ]; then
     deployment_overrides_write "$deployment" "$DEPLOYMENT_OVERRIDES" >/dev/null 2>&1 || true
   fi
   if with_loading "Waiting for kwatch rollout" \
@@ -6554,7 +6766,7 @@ install_flow() {
   record_state complete "$version" "installation verified"
   FRESH_INSTALL=false
   ui_success "✅ kwatch is ready."
-  secrets_watch_notice
+  secrets_summary_row
   configure_after_install
 }
 
@@ -11904,6 +12116,8 @@ status_flow() {
     show_unready_pods "$selector" || true
     show_deployment_shape "$deployment"
     show_storage_status "$deployment"
+    deployment_overrides_read
+    ui_kv "🔐" "Secrets" "$(secrets_access_label "$(current_secrets_access)")"
   else
     ui_warn "⚠️ No kwatch Deployment was found."
   fi
@@ -12664,6 +12878,7 @@ overrides_without_license() {
   for entry in $DEPLOYMENT_OVERRIDES; do
     [ -n "$entry" ] || continue
     [ "$entry" = license=1 ] && continue
+    [ "${entry%%=*}" = secrets ] && continue
     kept="${kept:+$kept;}$entry"
   done
   printf '%s' "$kept"
@@ -12671,8 +12886,10 @@ overrides_without_license() {
 
 # Adds (on) or drops (off) the license marker in DEPLOYMENT_OVERRIDES.
 license_overrides_set() {
-  local state="$1" kept
+  local state="$1" kept secrets_entry=""
   kept=$(overrides_without_license)
+  secrets_entry=$(deployment_override_get secrets || true)
+  [ -z "$secrets_entry" ] || kept="${kept:+$kept;}secrets=$secrets_entry"
   if [ "$state" = on ]; then
     kept="${kept:+$kept;}license=1"
   fi
@@ -13773,7 +13990,7 @@ edit_placement_field() {
 
 apply_deployment_shape() {
   local deployment="$1" index="$2" requests_cpu="$3" requests_memory="$4"
-  local limits_cpu="$5" limits_memory="$6" node_spec="$7" details patch had_license
+  local limits_cpu="$5" limits_memory="$6" node_spec="$7" details patch had_license had_secrets
   # A Deployment that carries no resources at all leaves these empty, and an
   # empty quantity is not something to send: the API server rejects it, and
   # cpu_to_milli reads it as 0, so the request-vs-limit check below would not
@@ -13797,12 +14014,14 @@ apply_deployment_shape() {
     return 1
   fi
   had_license=$(deployment_override_get license || true)
+  had_secrets=$(deployment_override_get secrets || true)
   DEPLOYMENT_OVERRIDES="requests.cpu=$requests_cpu;requests.memory=$requests_memory"
   DEPLOYMENT_OVERRIDES="$DEPLOYMENT_OVERRIDES;limits.cpu=$limits_cpu;limits.memory=$limits_memory"
   [ -n "$node_spec" ] &&
     DEPLOYMENT_OVERRIDES="$DEPLOYMENT_OVERRIDES;nodeSelector=$node_spec"
   # The license marker shares this record; rewriting the sizing must not drop it.
   [ "$had_license" = 1 ] && DEPLOYMENT_OVERRIDES="$DEPLOYMENT_OVERRIDES;license=1"
+  [ -z "$had_secrets" ] || DEPLOYMENT_OVERRIDES="$DEPLOYMENT_OVERRIDES;secrets=$had_secrets"
 
   details="This replaces the kwatch container's resources with requests"
   details="$details $requests_cpu/$requests_memory and limits"

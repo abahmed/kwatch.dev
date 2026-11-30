@@ -5,7 +5,7 @@ import Cmd from '../components/Cmd.astro';
 type Cell = boolean | string;
 
 const groups: { name: string; rows: [string, Cell, Cell?][] }[] = [
-  { name: 'Price', rows: [
+  { name: '', rows: [
     ['Price', 'Free', 'Free now, then $49 per cluster per month'],
   ]},
   { name: 'Know what broke', rows: [
@@ -122,7 +122,7 @@ const faq: [string, string][] = [
         </thead>
         {groups.map((g) => (
           <tbody>
-            <tr class="group"><th scope="colgroup" colspan="3">{g.name}</th></tr>
+            {g.name && <tr class="group"><th scope="colgroup" colspan="3">{g.name}</th></tr>}
             {g.rows.map(([label, c, p = true]) => (
               <tr>
                 <th scope="row">{label}</th>

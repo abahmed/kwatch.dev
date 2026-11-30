@@ -48,13 +48,13 @@ const groups: { name: string; rows: [string, boolean][] }[] = [
 ];
 
 const faq: [string, string][] = [
-  ['What does Pro cost?', `Nothing. Pro is free during early access, and you never enter payment details.`],
-  ['Do I need to be a Kubernetes expert?', `No. Every alert says in plain words what broke, why, and the exact command to fix it. New terms link to the <a href="https://docs.kwatch.dev/glossary">glossary</a>.`],
+  ['What does Pro cost?', `Nothing. Pro is free during early access, and kwatch never asks for payment details.`],
+  ['Do I need to be a Kubernetes expert?', `No. Every alert says in plain words what broke, why, and what to run next. New terms link to the <a href="https://docs.kwatch.dev/glossary">glossary</a>.`],
   ['How long does it take to set up?', `A few minutes. Run one command, answer a few questions, and paste your key when the installer asks.`],
-  ['Where does my data go?', `Nowhere. kwatch runs inside your cluster, and your logs, events and resource names stay there. Pro only sends a small daily license check: the license ID, a hashed cluster ID, the kwatch version and the node count.`],
-  ["What if my cluster can't reach kwatch.dev for a while?", `Pro checks its license once a day and keeps working for 7 days without a check. If it still can't reach us after that, kwatch keeps alerting as Community until the connection is back.`],
-  ['Can I move my key to another cluster?', `Yes, 3 times every 30 days. Open the installer on the new cluster, choose License / Pro, and add your key. Removing a key from a cluster counts as one move.`],
-  ['How many clusters can I run Pro on?', `Up to 2 clusters per account. With a work email, the 2 clusters are shared across your company domain. Each cluster uses its own key.`],
+  ['Where does my data go?', `Your logs, events and resource names stay in your cluster. Pro sends one small license check a day: license ID, one-way hashed cluster ID, kwatch version and node count. <a href="https://docs.kwatch.dev/data-and-telemetry">See exactly what is sent</a>.`],
+  ["What if my cluster can't reach kwatch.dev for a while?", `Pro checks its license once a day and keeps working for 7 days without a check. After that, kwatch keeps alerting as Community until it can reach us again.`],
+  ['Can I move my key to another cluster?', `Yes, up to 3 moves every 30 days. Open the installer on the new cluster, choose License / Pro, and add your key. Removing a key counts as a move.`],
+  ['How many clusters can I run Pro on?', `Up to 2 clusters per account or company. With a work email, the 2 are shared across your company domain. One key runs one cluster.`],
   ['Can I go back to Community?', `Any time. Remove the key in the installer and kwatch keeps alerting as Community.`],
 ];
 ---
@@ -102,7 +102,7 @@ const faq: [string, string][] = [
       <li><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="18" cy="18" r="10"/><path d="M26 26l9 9"/></svg><h3>The real cause</h3><p>Proof and confidence, in the alert.</p></li>
       <li><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="12" r="6"/><path d="M8 35c1-8 6-12 12-12s11 4 12 12"/></svg><h3>Who changed it</h3><p>The change just before, and who made it.</p></li>
       <li><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 11l9 9-9 9"/><path d="M20 30h13"/></svg><h3>The fix to run</h3><p>One command, ready to copy.</p></li>
-      <li><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="9" cy="20" r="4"/><circle cx="31" cy="9" r="4"/><circle cx="31" cy="31" r="4"/><path d="M13 19l14-8M13 21l14 8"/></svg><h3>Alerts to the right team</h3><p>Every channel, routed your way.</p></li>
+      <li><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="9" cy="20" r="4"/><circle cx="31" cy="9" r="4"/><circle cx="31" cy="31" r="4"/><path d="M13 19l14-8M13 21l14 8"/></svg><h3>Alerts where your team looks</h3><p>All 50+ channels, routed by namespace and severity.</p></li>
       </ul>
     </div>
   </section>
@@ -241,7 +241,7 @@ const faq: [string, string][] = [
   /* Compare table on phones: label left, two compact value cells right, sticky mini header. */
   @media (max-width: 640px) {
     table, thead, tbody { display: block; }
-    tr { display: grid; grid-template-columns: minmax(0, 1fr) 52px 84px; column-gap: 6px; }
+    tr { display: grid; grid-template-columns: minmax(0, 1fr) 88px 64px; column-gap: 6px; }
     thead { position: sticky; top: 0; z-index: 2; background: var(--bg); }
     thead tr { border-bottom: 2px solid var(--text); }
     thead th, thead th:not(:first-child) { padding: 10px 0; font-size: 13px; width: auto; }

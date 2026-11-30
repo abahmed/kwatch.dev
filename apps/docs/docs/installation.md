@@ -26,6 +26,8 @@ For the normal lifecycle, use the manager:
 | Move from v0.10.x | [Upgrading to v1.0.0](/upgrading) |
 | Already use [Helm](/glossary#helm)? | [Already use Helm?](#already-use-helm) |
 
+The installer asks whether kwatch may read Secrets; see [Security and data](/security-and-data#secrets-the-installer-asks) for what each answer changes.
+
 ## 🚀 Before you begin
 
 You need:

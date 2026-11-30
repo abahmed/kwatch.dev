@@ -36,5 +36,6 @@ set `KWATCH_TELEMETRY=false`, or with Helm set `config.telemetry.enabled: false`
 
 ## More
 
+- [Security and data](/security-and-data) covers Secrets access, redaction, retention and network rules.
 - [License](/license) covers the Pro license check and its grace period.
 - [Privacy policy](https://kwatch.dev/privacy).

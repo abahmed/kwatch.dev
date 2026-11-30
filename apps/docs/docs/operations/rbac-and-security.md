@@ -26,3 +26,5 @@ kwatch serves only `/healthz`, `/readyz`, `/availabilityz`, `/health` and `/metr
 ## Network controls
 
 The chart includes an opt-in NetworkPolicy (off by default). With it on, the health port is reachable only from the release namespace, the node ranges in `networkPolicy.kubeletCIDRs` and the peers in `networkPolicy.healthIngressFrom`. Egress allows DNS, the API server and HTTPS providers, and the kubelet port (10250). Anything else kwatch dials, such as active probe targets, `app.proxyURL` or providers on a non-443 port, must be opened with `networkPolicy.extraEgressPorts` or `networkPolicy.egress`.
+
+See also [Security and data](/security-and-data).

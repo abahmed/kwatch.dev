@@ -6336,8 +6336,10 @@ apply_manifests() {
     LAST_COMMAND_ERROR="no state volume was chosen"
     return 1
   }
+  LAST_COMMAND_ERROR=""
   choose_secrets_access "$version" "$existing_deployment" || {
-    LAST_COMMAND_ERROR="Secret access was not chosen"
+    # Keep the specific reason the Secrets step gave, if any.
+    [ -n "$LAST_COMMAND_ERROR" ] || LAST_COMMAND_ERROR="Secret access was not chosen"
     return 1
   }
   if [ "$SECRETS_ACCESS" = false ]; then

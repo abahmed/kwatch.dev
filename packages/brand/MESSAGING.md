@@ -128,8 +128,10 @@ https://docs.kwatch.dev/glossary (anchors `#pod`, `#node`, `#namespace`,
 ## 8. Numbers and words to avoid
 
 - Channels: always "50+". Never an exact count.
-- Price: show it only as "Free during early access, then $49 per cluster per
-  month." (short form: "Free now, then $49 per cluster per month"). Monthly
+- Price: "$49 per cluster per month" (short: "$49/cluster/month"). Always pair
+  it with the early-access model: one license per cluster, each free for 3
+  months and renewable, up to 2 clusters per account or company, no credit card
+  or commitment. Monthly
   only. Never "yearly", "annual", a discount, a founding or early-user rate,
   a countdown or a date unless announced. Once per page, positive tone.
 - Never: "trial", "open source" (say "source available", ELv2), "free

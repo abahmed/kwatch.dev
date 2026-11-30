@@ -128,8 +128,12 @@ https://docs.kwatch.dev/glossary (anchors `#pod`, `#node`, `#namespace`,
 ## 8. Numbers and words to avoid
 
 - Channels: always "50+". Never an exact count.
-- Never: "trial", prices or a Price row, "open source" (say "source
-  available", ELv2), "free forever" for Pro.
+- Price: show it only as "Free during early access, then $49 per cluster per
+  month." (short form: "Free now, then $49 per cluster per month"). Monthly
+  only. Never "yearly", "annual", a discount, a founding or early-user rate,
+  a countdown or a date unless announced. Once per page, positive tone.
+- Never: "trial", "open source" (say "source available", ELv2), "free
+  forever" for Pro.
 - Do not promise anything not in the code; check with kwatch-core.
 
 ## 9. Blog posts (blog.kwatch.dev)
@@ -153,7 +157,8 @@ uses the same voice as the docs: calm, specific, cause first, then the fix.
   Never invent features or output kwatch does not produce; check claims with
   kwatch-core.
 - "Source available" (ELv2), never "open source". Pro is "free during early
-  access". No prices, no "trial", no "free forever" for Pro.
+  access, then $49 per cluster per month" (price once, at most). No "trial", no
+  "free forever" for Pro.
 - Install is installer-first: the command comes before Helm. Licenses only
   through the installer's License / Pro menu.
 - No emoji except the severity markers inside real kwatch output.
@@ -178,4 +183,4 @@ uses the same voice as the docs: calm, specific, cause first, then the fix.
 - Command: `bash <(curl -fsSL https://kwatch.dev/kwatch.sh)` with Copy.
 - Primary button: `Get a free Pro license` (https://app.kwatch.dev)
 - Link: `Install guide` (https://docs.kwatch.dev/install)
-- Posts about Pro swap nothing else. Never add a price or the word trial.
+- Posts about Pro swap nothing else. Add no price line to the CTA and never the word trial.

@@ -58,6 +58,8 @@ STORAGE_SIZE="${KWATCH_STORAGE_SIZE:-2Gi}"
 SECRETS_ACCESS=""
 # False when the release has no Secrets-free manifest: nothing new is recorded.
 SECRETS_RECORD=false
+# The last answer given to the question, so Back re-enters it with that answer.
+SECRETS_LAST_ANSWER=""
 # The first release that keeps its state in one file on the data volume
 # instead of in ConfigMaps. Upgrading across it rebuilds the state.
 VOLUME_STATE_VERSION="v1.0.0-rc.11"
@@ -2028,6 +2030,39 @@ secrets_prompt_block() {
   fi
 }
 
+# True when the current user can put a cluster-wide Secret rule in a
+# ClusterRole: they hold the read themselves, or may escalate or bind.
+can_grant_secrets_read() {
+  local out denied=0
+  out=$(kubectl auth can-i list secrets --all-namespaces 2>/dev/null | head -1 || true)
+  case "$out" in yes*) return 0 ;; no*) denied=$((denied + 1)) ;; *) return 0 ;; esac
+  out=$(kubectl auth can-i escalate clusterroles 2>/dev/null | head -1 || true)
+  case "$out" in yes*) return 0 ;; no*) denied=$((denied + 1)) ;; *) return 0 ;; esac
+  out=$(kubectl auth can-i bind clusterroles 2>/dev/null | head -1 || true)
+  case "$out" in yes*) return 0 ;; esac
+  # Only a definite denial blocks; an unanswerable check is left to the apply.
+  [ "$denied" -lt 2 ]
+}
+
+# Run after Yes is chosen. When the user cannot grant the read, offer to go on
+# without it (default No). Returns 1 to stop cleanly.
+secrets_grant_gate() {
+  can_grant_secrets_read && return 0
+  if [ ! -t 0 ]; then
+    LAST_COMMAND_ERROR="This cluster user cannot grant Secret read access. Set KWATCH_SECRETS=no to install without it."
+    return 1
+  fi
+  ui_warn "⚠️ This cluster user cannot grant kwatch read access to Secrets."
+  if confirm_action "Continue without Secrets access" n; then
+    SECRETS_ACCESS=false
+    SECRETS_LAST_ANSWER=false
+    ui_info "🔐 Secrets stay unread. Everything else is watched as usual."
+    return 0
+  fi
+  LAST_COMMAND_ERROR="Secret read access could not be granted, and you chose not to continue without it. Nothing was changed."
+  return 1
+}
+
 # Decides SECRETS_ACCESS before the manifest is downloaded. Returns 1 on Back.
 choose_secrets_access() {
   local version="$1" existing_deployment="$2" default=y answer rc=0 previous
@@ -2046,10 +2081,11 @@ choose_secrets_access() {
   SECRETS_RECORD=true
   deployment_overrides_read
   if [ -n "$SECRETS_ACCESS" ]; then
-    return 0
+    [ "$SECRETS_ACCESS" = false ] || secrets_grant_gate
+    return
   fi
   case "${KWATCH_SECRETS:-}" in
-    yes) SECRETS_ACCESS=true; return 0 ;;
+    yes) SECRETS_ACCESS=true; secrets_grant_gate; return ;;
     no) SECRETS_ACCESS=false; ui_info "🔐 Secrets stay unread. Everything else is watched as usual."; return 0 ;;
   esac
   previous=$(current_secrets_access)
@@ -2066,18 +2102,26 @@ choose_secrets_access() {
   if [ -n "$(deployment_override_get secrets || true)" ] && [ "$previous" = false ]; then
     default=n
   fi
+  # Back from a later step comes here again: the earlier answer is the default.
+  case "$SECRETS_LAST_ANSWER" in
+    true) default=y ;;
+    false) default=n ;;
+  esac
   if [ ! -t 0 ]; then
     SECRETS_ACCESS=true
-    return 0
+    secrets_grant_gate
+    return
   fi
   secrets_prompt_block
   answer=$(ask_yes_no_or_back "Let kwatch read Secrets in this cluster?" "$default") || rc=$?
   [ "$rc" = 0 ] || return 1
   SECRETS_ACCESS="$answer"
+  SECRETS_LAST_ANSWER="$answer"
   if [ "$answer" = false ]; then
     ui_info "🔐 Secrets stay unread. Everything else is watched as usual."
+    return 0
   fi
-  return 0
+  secrets_grant_gate
 }
 
 # Edit settings entry: change the answer on a running install. The other

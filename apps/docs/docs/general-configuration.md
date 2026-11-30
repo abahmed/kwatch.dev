@@ -211,13 +211,13 @@ SNS and Splunk HEC receive them as informational.
 | Parameter | What it does |
 |:---|---|
 | `kubelet.insecureSkipVerify` | 🔓 Skip kubelet serving certificate verification for direct node stats reads (default: false). Set it only when kubelet serving certificates are self-signed rather than signed by the cluster CA. **Risk:** kwatch sends its ServiceAccount token to every kubelet it reads, so with verification off a compromised or impersonated node could capture that token. kwatch logs a warning at startup when this is on. Mounted configuration only; a KwatchConfig cannot set it |
-| `watch.secrets` | 🔐 Watch Secrets (values are hashed, never stored; default: true). `false` stops the Secret watch, lists Secret as `disabled_by_config` in `/health` coverage and makes checks that need Secrets report that they cannot verify. The Helm value `watch.secrets` also removes Secret RBAC |
+| `watch.secrets` | 🔐 Watch Secrets (values are replaced by keyed digests before caching; default: true). `false` stops the Secret watch, lists Secret as `disabled_by_config` in `/health` coverage and makes checks that need Secrets report that they cannot verify. The Helm value `watch.secrets` also removes Secret RBAC |
 
 kwatch reads node stats directly from each kubelet over HTTPS (node
 `InternalIP`, kubelet port, default 10250), so the kwatch Pod must reach
 every node on that port. It needs `get` on `nodes/stats` and `nodes/metrics`;
 `nodes/proxy` is not used or granted. If you use a NetworkPolicy, allow egress
-to TCP 10250 on the nodes (the chart's opt-in policy does this through
+to TCP 10250 on the nodes (the chart's default policy does this through
 `networkPolicy.kubeletPort` and `networkPolicy.kubeletCIDRs`).
 
 ## 💓 Health checks
@@ -249,7 +249,7 @@ Endpoints kwatch serves so you can see it's alive and grab Prometheus metrics (P
   webhooks) to anyone who can reach the health port, so keep that port
   inside the cluster and read it through
   `kubectl port-forward deploy/kwatch 8060:8060`. The chart's optional
-  NetworkPolicy (off by default) limits the port to the release namespace,
+  NetworkPolicy (on by default) limits the port to the release namespace,
   `networkPolicy.kubeletCIDRs` and `networkPolicy.healthIngressFrom`. It never shows
   Secret values.
 - `GET /metrics` — 📊 <span className="kw-pro">Pro</span> Prometheus-format metrics. In Community it answers `404` and kwatch logs once that it is part of Pro. It does not require Prometheus to be
@@ -463,8 +463,8 @@ kwatch never needs write access to monitored workloads. The chart value
 
 | Mode | What it grants |
 |:---|---|
-| `full` (the raw `deploy.yaml`; opt in with `--set rbac.mode=full`) | `list` and `watch` on every resource in every API group, so any built-in kind and any CRD, including ones installed later, can be watched |
-| `least-privilege` (chart default) | An explicit `list`/`watch` set for the kinds kwatch understands. Kinds outside it are reported as `permission_denied` in `/health` coverage, detectors that need them stay silent, and custom resources are not covered |
+| `full` (opt in with `--set rbac.mode=full`) | `list` and `watch` on every resource in every API group, so any built-in kind and any CRD, including ones installed later, can be watched |
+| `least-privilege` (chart default, and the list in the installer's `deploy.yaml`; `deploy-no-secrets.yaml` is the same without Secrets) | An explicit `list`/`watch` set for the kinds kwatch understands. Kinds outside it are reported as `permission_denied` in `/health` coverage, detectors that need them stay silent, and custom resources are not covered |
 
 In both modes:
 
@@ -487,20 +487,20 @@ In both modes:
 - `create` on `selfsubjectaccessreviews` lets kwatch audit its own
   permissions.
 - Secrets are covered by the grant but their values are hashed in the
-  informer transform and never stored.
+  informer transform: each value is replaced by a keyed digest before the object is cached, and the key is kept in the Secret `kwatch-digest-key`.
 
 **Secrets: the trade-off.** Watching Secrets is on by default, so by
 default kwatch's ServiceAccount can read every Secret in the cluster. The
 chart prints a warning after install and kwatch logs one INFO line at
 startup while Secrets are watched. `rbac.mode: least-privilege` (the chart default) alone does
-not remove the access; only `watch.secrets: false` does. It lets kwatch
+not remove the access; only `watch.secrets: false` (or No to the installer's Secrets question) does. It lets kwatch
 notice that a Pod references a missing Secret, that a changed Secret
 (by value hash, never by value) may explain a restart, and that a
 certificate Secret has expired. The cost is RBAC: the default Secret
 grant lets the kwatch ServiceAccount `list` and `watch` Secrets in every
 namespace, so anyone who can run code as that account, or who can read its
 token, can read Secret values through the API. kwatch itself keeps only
-hashes, but the permission exists. Helm release Secrets (type
+keyed digests, but the permission exists. Helm release Secrets (type
 `helm.sh/release.v1`) are large and often hold rendered values; a field
 selector `type!=helm.sh/release.v1` keeps them out of the watch where the
 Secret informer supports it. To opt out entirely, set `watch.secrets: false`
@@ -705,8 +705,8 @@ inventory, so it adds no API requests.
 > ⚠️ **Outbound NetworkPolicy.** Probes, `autoServices`, `autoDependencies`,
 > `app.proxyURL` and providers on a port other than 443 all make kwatch dial
 > addresses the Helm chart's default egress policy does not open. With
-> `networkPolicy.enabled=true` they fail until you open them
-> (`networkPolicy.extraEgressPorts`, `networkPolicy.egress`, or
+> the default `networkPolicy.enabled=true` they fail until you open them
+> (`networkPolicy.extraEgressPorts`, `networkPolicy.extraEgress`, or
 > `networkPolicy.allowProbeEgressAll`); see the chart README. The default
 > policy does open the cluster DNS metrics port (9153) in `kube-system`.
 

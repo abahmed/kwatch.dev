@@ -12,8 +12,13 @@ keywords: [kwatch security, kubernetes secrets access, kwatch redaction, kwatch 
 
 kwatch is source available under ELv2. This page lists what it reads in your
 cluster, what it keeps, what it hides, and what leaves the cluster, so you can
-decide what to grant. Every setting below can be changed from the installer's
-**Edit settings** menu.
+decide what to grant.
+
+In the installer, **Edit settings** lists the settings of your release by
+category (Scope, Security, Operations and more) and has a **Secrets access**
+entry. Settings that are not in the installer's list, and Helm installs, use
+the config file keys or Helm values named in each section (Helm sets
+`config.<key>`, for example `config.state.maxSizeMiB`).
 
 ## What kwatch reads
 
@@ -150,7 +155,7 @@ kwatch serves HTTP on port 8060:
 
 To require a bearer token on `/metrics`, set `healthCheck.metricsToken` to a
 `${file:/path}` reference (or `KWATCH_METRICS_TOKEN`). With Helm, point
-`metrics.tokenSecret` at a Secret you created. Scrapers then send
+`metrics.tokenSecret.name` and `metrics.tokenSecret.key` at a Secret you created. Scrapers then send
 `Authorization: Bearer <token>`; `/healthz` and `/readyz` stay open.
 
 ## What kwatch sends to kwatch.dev
@@ -166,8 +171,8 @@ Never sent: cluster names, namespaces, pod names, logs or events.
 }
 ```
 
-`cluster_uuid` is derived from your cluster by a one-way hash. To turn usage
-stats off, set `telemetry.enabled: false` under **Edit settings**, or set
+`cluster_uuid` is a one-way hash of your kube-system namespace UID. To turn usage
+stats off, set `telemetry.enabled: false` (with Helm, `config.telemetry.enabled`), or set
 `KWATCH_TELEMETRY=false`. They are also off when `CI` is set.
 
 **Pro license check** <span className="kw-pro">Pro</span>, about once a day and after an upgrade. Pro is

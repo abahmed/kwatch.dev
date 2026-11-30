@@ -68,7 +68,7 @@ For production installations, review:
 - the state volume: `ReadWriteOnce` block storage, never NFS or `ReadWriteMany`;
 - a 60-second termination grace period, probes, and resource requests and limits;
 - non-root execution, read-only root filesystem, dropped capabilities and the `RuntimeDefault` seccomp profile (the shipped manifests set these);
-- the optional NetworkPolicy: allow egress to the kubelet port (10250), and open any probe, proxy or non-443 provider port you use;
+- the NetworkPolicy (on by default): allow egress to the kubelet port (10250), and open any probe, proxy or non-443 provider port you use;
 - release image digests rather than mutable tags.
 
 Verify the service account with `kubectl auth can-i` in the target cluster. The `kwatch.sh` installer applies release resources with the documented lock, security, probe, persistence and shutdown settings.

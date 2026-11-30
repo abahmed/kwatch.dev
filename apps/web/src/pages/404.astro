@@ -7,9 +7,11 @@ import Base from '../layouts/Base.astro';
       <div>
         <p class="eyebrow">404 · page</p>
         <h1>This page isn't scheduled anywhere.</h1>
+        <p class="lede">An old or mistyped link. Start from the home page, or head to the docs or support.</p>
         <div class="actions">
           <a class="btn btn-solid" href="/">Go home</a>
-          <a class="link" href="https://docs.kwatch.dev/">Search the docs</a>
+          <a class="btn btn-line" href="https://docs.kwatch.dev/">Search the docs</a>
+          <a class="btn btn-line" href="/support">Get help</a>
         </div>
       </div>
       <div class="card on-ink ink-panel" role="group" aria-label="Why this happened">
@@ -25,17 +27,19 @@ import Base from '../layouts/Base.astro';
 
 <style>
   .nf { border-top: 8px solid var(--text); background: var(--surface); }
-  .inner { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 56px; align-items: center; padding-block: 110px; }
+  .inner { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 56px; align-items: center; padding-block: 96px; }
   h1 { margin-top: 16px; font-family: var(--font-display); font-weight: 800; font-size: clamp(44px, 4vw + 24px, 76px); line-height: .95; letter-spacing: -0.045em; }
-  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; align-items: center; }
-  .actions .btn { padding: 14px 24px; }
-  .link { font-weight: 600; padding: 14px 10px; }
+  .lede { margin-top: 24px; font-size: clamp(18px, .6vw + 15px, 20px); color: var(--text-soft); max-width: 520px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px 16px; margin-top: 32px; align-items: center; }
   .card { background: var(--ink); color: var(--ink-text); border-radius: 14px; padding: 24px; font-size: 15px; }
   .top { font-family: var(--font-mono); font-size: 12px; color: var(--ink-text); }
   dl { margin-top: 12px; display: grid; grid-template-columns: 70px 1fr; gap: 6px 12px; }
   dt { color: var(--ink-muted); }
   dd { margin: 0; }
-  @media (max-width: 800px) {
+  @media (max-width: 960px) {
     .inner { grid-template-columns: 1fr; gap: 36px; padding-block: 56px; }
+  }
+  @media (max-width: 480px) {
+    .actions .btn { flex: 1 1 100%; text-align: center; }
   }
 </style>

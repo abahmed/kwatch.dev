@@ -9,6 +9,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 16px; }
+section[id] { scroll-margin-top: 16px; }
 body {
   margin: 0;
   background: var(--bg);
@@ -143,12 +144,18 @@ img, svg { max-width: 100%; }
 .cmd-prompt { color: var(--cmd-muted); font-family: var(--font-mono); font-size: 15px; user-select: none; -webkit-user-select: none; }
 .cmd code { flex: 1; min-width: 0; font-size: 15px; white-space: pre; overflow-x: auto; padding-block: 6px; color: var(--cmd-fg); }
 .copy {
-  flex: none; font: inherit; font-size: 14px; font-weight: 600; min-width: 7ch; min-height: 36px; padding: 6px 14px;
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; padding: 0;
   border: 1px solid var(--cmd-btn-border); border-radius: 6px; background: var(--cmd-btn-bg); color: var(--cmd-btn-fg);
-  cursor: pointer; white-space: nowrap;
+  cursor: pointer;
 }
 .copy[hidden] { display: none; }
-.copy:hover { background: var(--cmd-fg); color: var(--cmd-bg); border-color: var(--cmd-fg); }
+.copy svg { display: block; }
+.copy .i-check { display: none; }
+.copy.is-copied .i-copy { display: none; }
+.copy.is-copied .i-check { display: block; }
+.copy.is-failed { border-style: dashed; }
+.copy:hover, .copy.is-copied { background: var(--cmd-fg); color: var(--cmd-bg); border-color: var(--cmd-fg); }
 .copy:focus-visible, .cmd code:focus-visible { outline: var(--focus-width) solid var(--cmd-fg); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) {
   .copy, a, .btn { transition: background-color var(--motion-fast), color var(--motion-fast), text-decoration-thickness var(--motion-fast); }
@@ -164,7 +171,12 @@ a:not(.btn) { text-decoration-thickness: 1px; }
 a:not(.btn):hover { text-decoration-thickness: 2px; }
 
 @media (max-width: 480px) {
-  .cmd { flex-wrap: wrap; padding: 12px; }
-  .cmd code { flex: 1 1 calc(100% - 28px); font-size: 14px; }
-  .cmd .copy { flex: 1 1 100%; min-height: 44px; }
+  .cmd { padding: 8px 8px 8px 12px; gap: 8px; }
+  .cmd code { font-size: 14px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); padding-right: 12px; }
 }
+
+/* Sample tag (label chip on sample output, e.g. the hero card). */
+.sample-tag { font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-muted); }
+
+/* Disclosure summaries: visible hover and focus. */
+summary:focus-visible { outline: var(--focus-width) solid var(--text); outline-offset: var(--focus-offset); }

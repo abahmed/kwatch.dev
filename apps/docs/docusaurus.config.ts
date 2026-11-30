@@ -119,13 +119,15 @@ const config: Config = {
     footer: {
       style: 'light',
       copyright:
-        'kwatch · source available under ELv2' +
-        ' <a href="/">Docs</a>' +
+        '<div class="site-footer"><span>kwatch · source available under ELv2</span>' +
+        '<nav aria-label="Footer">' +
+        '<a href="/">Docs</a>' +
         ' <a href="https://blog.kwatch.dev">Blog</a>' +
         ' <a href="https://github.com/abahmed/kwatch">GitHub</a>' +
         ' <a href="https://kwatch.dev/support">Get help</a>' +
         ' <a href="https://kwatch.dev/privacy">Privacy</a>' +
-        ' <a href="https://kwatch.dev/terms">Terms</a>',
+        ' <a href="https://kwatch.dev/terms">Terms</a>' +
+        '</nav></div>',
     },
     prism: {
       theme: kwatchPrismTheme,

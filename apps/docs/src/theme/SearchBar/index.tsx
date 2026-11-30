@@ -45,6 +45,7 @@ export default function SearchBar(): ReactElement {
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
+  const [bar, setBar] = useState(false);
 
   // Load the index on first focus so pages stay light.
   const load = () => {
@@ -84,10 +85,28 @@ export default function SearchBar(): ReactElement {
 
   return (
     <div
-      className={styles.search}
+      className={`${styles.search} ${bar ? styles.barOpen : ''}`}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setOpen(false);
+          setBar(false);
+        }
       }}>
+      <button
+        type="button"
+        className={styles.iconBtn}
+        aria-label="Search the docs"
+        onClick={() => {
+          setBar(true);
+          load();
+          setTimeout(() => inputRef.current?.focus(), 0);
+        }}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+      </button>
       <label className={styles.label} htmlFor={`${listId}-input`}>
         Search the docs
       </label>
@@ -112,6 +131,7 @@ export default function SearchBar(): ReactElement {
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
             setOpen(false);
+            setBar(false);
             inputRef.current?.blur();
           }
         }}

@@ -1,22 +1,26 @@
 ---
 import Base from '../layouts/Base.astro';
 ---
-<Base title="This post isn't here | kwatch blog" description="The page you asked for is not on the kwatch blog." noindex>
-  <div class="wrap">
-    <section class="not-found">
+<Base title="Page not found | kwatch blog" description="This page isn't scheduled anywhere. Start from the kwatch blog home page." noindex>
+  <section class="nf">
+    <div class="wrap not-found">
       <div>
-        <p class="eyebrow">404</p>
-        <h1 class="display">This post isn't here.</h1>
-        <p>The link may have moved. The latest posts are one click away, or search for the symptom you are chasing.</p>
+        <p class="eyebrow">404 · page</p>
+        <h1 class="display">This page isn't scheduled anywhere.</h1>
+        <p class="lede">An old or mistyped link. Start from the home page, or head to the docs or support.</p>
         <div class="actions">
-          <a class="btn btn-solid" href="/">Latest posts</a>
-          <button type="button" class="btn btn-line" data-search-open aria-haspopup="dialog">Search the blog</button>
+          <a class="btn btn-solid" href="/">Go home</a>
+          <a class="btn btn-line" href="https://docs.kwatch.dev/">Search the docs</a>
+          <a class="btn btn-line" href="https://kwatch.dev/support">Get help</a>
         </div>
       </div>
-      <pre class="output on-ink" tabindex="0" aria-label="Request details">Address   blog.kwatch.dev
-Result    no post at this address
-Next      open the latest posts, or
-          search for the symptom</pre>
-    </section>
-  </div>
+      <div class="output on-ink" role="group" aria-label="Why this happened">
+        <p class="cause">ROOT CAUSE FOUND</p>
+        <dl>
+          <dt>Why</dt><dd>An old or mistyped link</dd>
+          <dt>Next</dt><dd>Start from the home page</dd>
+        </dl>
+      </div>
+    </div>
+  </section>
 </Base>

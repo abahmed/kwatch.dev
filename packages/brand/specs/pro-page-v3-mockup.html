@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>kwatch Pro mockup v3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Geist+Mono:wght@400;600&family=Instrument+Sans:wght@400;600&display=swap">
+<style>
+:root{--bg:#fff;--surface:#F2F3F0;--line:#DADDE2;--text:#0E1116;--text-soft:#3A404B;--text-muted:#5B6270;--signal:#C8F542;--on-signal:#0E1116;--ink:#0E1116;--ink-text:#ECEDEA;--ink-muted:#9AA0AA;--ink-line:#2A2E35;--control-border:#7C828E;--failing:#B42318;--failing-bg:#FDECEC;--success:#1E6B3A;--success-bg:#E6F4EA;
+--font-display:'Bricolage Grotesque',sans-serif;--font-body:'Instrument Sans',sans-serif;--font-mono:'Geist Mono',ui-monospace,monospace;--gutter:24px}
+@media(prefers-color-scheme:dark){:root{--bg:#15171B;--surface:#1E2126;--line:#2A2E35;--text:#ECEDEA;--text-soft:#C3C7CE;--text-muted:#9AA0AA;--signal:#B5DE3C;--control-border:#6B7280;--failing:#FF9B8F;--failing-bg:#3A1F1E;--success:#7FD99A;--success-bg:#1A3326}}
+@media(max-width:700px){:root{--gutter:16px}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.55 var(--font-body);overflow-x:hidden}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0}
+.wrap{max-width:1280px;margin:0 auto;padding-inline:var(--gutter)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:3px solid var(--text);outline-offset:3px;border-radius:4px}
+.display{font-family:var(--font-display);font-weight:800;line-height:1;letter-spacing:-.035em}
+h2{font-size:clamp(30px,1.6vw + 24px,44px);letter-spacing:-.03em}
+.sec{padding-block:80px}
+.btn{display:inline-block;font-weight:600;text-decoration:none;padding:11px 22px;min-height:44px;border-radius:999px;border:1.5px solid var(--text);background:var(--text);color:var(--bg)}
+.btn:hover{background:var(--bg);color:var(--text)}
+.btn.big{padding:18px 32px;font-size:18px}
+/* nav stub */
+nav{display:flex;justify-content:space-between;align-items:center;padding-block:20px;font-family:var(--font-display);font-weight:800;font-size:22px}
+nav span{font:400 14px var(--font-mono);color:var(--text-muted)}
+/* hero */
+.hero{padding-block:40px 64px;display:grid;gap:40px;align-items:center}
+.badge{display:inline-block;border:1px solid var(--control-border);background:var(--surface);padding:4px 12px;border-radius:999px;font-size:14px;font-weight:600}
+h1{margin-top:20px;font-size:clamp(48px,4vw + 32px,92px);line-height:.95;letter-spacing:-.045em}
+.lede{margin-top:20px;font-size:20px;color:var(--text-soft);max-width:30ch}
+.hero .btn{margin-top:28px}
+@media(min-width:961px){.hero{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:64px;padding-block:64px 88px}}
+/* alerts */
+.alerts{display:grid;gap:16px}
+@media(min-width:561px){.alerts{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.al{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;font-size:14px}
+.al.pro{background:var(--ink);color:var(--ink-text);border-color:var(--ink-line)}
+.tag{font:600 12px var(--font-mono);color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em}
+.pro .tag{color:var(--ink-muted)}
+.al h3{font:700 18px/1.25 var(--font-display);margin:6px 0 12px;display:flex;gap:8px;align-items:flex-start}
+.dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--failing);margin-top:7px}
+.ln{display:grid;grid-template-columns:76px 1fr;gap:8px;padding:6px 0 6px 10px;border-left:2px solid transparent}
+.ln dt{color:var(--text-muted)} .pro .ln dt{color:var(--ink-muted)}
+.ln dd{overflow-wrap:anywhere}
+.ln code{font-family:var(--font-mono);font-size:12px}
+.pro .ln.x{border-left-color:var(--ink-text)}
+.plus{display:inline-block;font:600 11px var(--font-mono);border:1px solid var(--ink-text);border-radius:4px;padding:0 5px;margin-left:6px}
+/* tiles */
+.band{background:var(--surface)}
+.tiles{list-style:none;padding:0;margin:36px 0 0;display:grid;gap:16px}
+@media(min-width:561px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1000px){.tiles{grid-template-columns:1.3fr 1fr 1fr 1.3fr}}
+.tiles li{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:24px}
+.tiles svg{width:40px;height:40px;stroke:var(--text);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tiles h3{font:700 22px/1.15 var(--font-display);letter-spacing:-.02em;margin-top:18px}
+.tiles p{margin-top:8px;color:var(--text-soft);font-size:16px}
+/* compare */
+.cmp{max-width:none;margin-top:32px}
+table{width:100%;border-collapse:collapse}
+thead th{text-align:center;padding:12px;font:600 14px var(--font-mono);border-bottom:2px solid var(--text);width:25%}
+thead th:first-child{text-align:left;width:auto}
+thead th.p{background:var(--ink);color:var(--ink-text)}
+tbody th{text-align:left;font-weight:400;padding:13px 12px 13px 0}
+td{text-align:center;padding:13px 12px}
+td.p{background:var(--surface)}
+tr{border-bottom:1px solid var(--line)}
+.t{font-weight:700;color:var(--success)} .d{color:var(--text-muted)}
+tr.g th{padding:28px 0 8px;font:700 18px var(--font-display);border-bottom:2px solid var(--text)}
+details.all{margin-top:20px}
+details summary{cursor:pointer;font-weight:600;list-style:none;display:inline-flex;gap:10px;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:4px}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:'+';font-family:var(--font-mono)}
+details[open]>summary::after{content:'\2212'}
+/* steps */
+.steps{list-style:none;padding:0;margin:36px 0 0;display:grid;gap:0}
+.steps li{position:relative;padding:0 0 28px 64px;min-height:56px}
+.steps li::before{content:'';position:absolute;left:21px;top:44px;bottom:0;border-left:2px dashed var(--control-border)}
+.steps li:last-child::before{display:none}
+.n{position:absolute;left:0;top:0;width:44px;height:44px;border-radius:50%;background:var(--ink);color:var(--ink-text);display:grid;place-items:center;font:600 18px var(--font-mono)}
+.steps h3{font:700 24px/1.2 var(--font-display);letter-spacing:-.02em;padding-top:6px}
+.steps p{color:var(--text-soft);margin-top:4px}
+.cmd{margin-top:10px;display:block;background:var(--ink);color:var(--ink-text);font:13px var(--font-mono);padding:12px 14px;border-radius:8px;overflow-x:auto;white-space:nowrap;max-width:max-content}
+@media(prefers-color-scheme:dark){.cmd{background:var(--surface)}.n{background:var(--text);color:var(--bg)}}
+@media(min-width:861px){.steps{grid-template-columns:repeat(3,1fr);gap:32px}.steps li{padding:68px 0 0}.steps li::before{left:44px;right:-32px;top:21px;bottom:auto;border-left:0;border-top:2px dashed var(--control-border)}.steps li:last-child::before{display:none}}
+/* faq */
+.faq{max-width:none;margin-top:28px}
+.faq details{border-top:1px solid var(--line);padding:16px 0}
+.faq details:last-child{border-bottom:1px solid var(--line)}
+.faq summary{text-decoration:none;display:flex;justify-content:space-between;width:100%;font-size:19px}
+.faq p{margin-top:8px;color:var(--text-soft)}
+/* cta */
+.cta{background:var(--signal);color:var(--on-signal)}
+.cta .wrap{padding-block:80px;display:flex;flex-wrap:wrap;gap:28px;align-items:end;justify-content:space-between}
+.cta h2{font-size:clamp(44px,4.4vw + 24px,80px);line-height:.95;letter-spacing:-.05em}
+.cta .btn{background:var(--ink);color:var(--ink-text);border-color:var(--ink)}
+.cta .btn:hover{background:var(--ink-line)}
+@media(max-width:700px){.sec{padding-block:56px}.cta .wrap{padding-block:56px}}
+.cmdbox{margin-top:12px;display:flex;align-items:center;gap:8px;background:var(--ink);color:var(--ink-text);border:1px solid var(--control-border);border-radius:10px;padding:6px 6px 6px 16px;max-width:100%}
+.cmdbox code{flex:1;min-width:0;font:14px var(--font-mono);overflow-x:auto;white-space:nowrap;padding:8px 0}
+.cmdbox code::before{content:'$ ';opacity:.6}
+.copy{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:transparent;color:inherit;cursor:pointer}
+.copy:hover{background:rgba(255,255,255,.08)}
+.copy svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+@media(prefers-color-scheme:dark){.cmdbox{background:var(--surface)}}
+@media(min-width:861px){.steps{grid-template-columns:1fr 1.7fr 1fr !important}}
+.faq p a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.faq p{max-width:72ch}
+</style>
+</head>
+<body>
+<div class="wrap"><nav>kwatch <span>Pro page v3 mockup</span></nav></div>
+<main>
+<section class="wrap hero">
+ <div>
+  <p class="badge">Free during early access. No payment details.</p>
+  <h1 class="display">See why<br>it broke.</h1>
+  <p class="lede">Pro adds the cause, the change behind it and the fix.</p>
+  <a class="btn" href="https://app.kwatch.dev">Get a free Pro license</a>
+ </div>
+ <div class="alerts" role="group" aria-label="Same failure, Community alert and Pro alert">
+  <figure class="al">
+   <p class="tag">Community</p>
+   <h3><span class="dot" aria-hidden="true"></span>checkout is down in prod</h3>
+   <dl>
+    <div class="ln"><dt>What</dt><dd>3 of 3 checkout-api pods fail health checks.</dd></div>
+    <div class="ln"><dt>Cause</dt><dd>A config problem.</dd></div>
+   </dl>
+  </figure>
+  <figure class="al pro">
+   <p class="tag">Pro <span class="plus">Pro adds</span></p>
+   <h3><span class="dot" aria-hidden="true"></span>checkout is down in prod</h3>
+   <dl>
+    <div class="ln"><dt>What</dt><dd>3 of 3 checkout-api pods fail health checks.</dd></div>
+    <div class="ln"><dt>Cause</dt><dd>A config problem.</dd></div>
+    <div class="ln x"><dt>Why</dt><dd>ConfigMap checkout-config lost <code>DB_HOST</code> at 03:03.</dd></div>
+    <div class="ln x"><dt>Who</dt><dd>dana@shop.io, 4 minutes before it broke.</dd></div>
+    <div class="ln x"><dt>Also hit</dt><dd>cart and payments, 2 more services.</dd></div>
+    <div class="ln x"><dt>Proof</dt><dd>Logs: <code>DB_HOST is not set</code> on every restart.</dd></div>
+    <div class="ln x"><dt>Fix</dt><dd>Put <code>DB_HOST</code> back, then <code>kubectl rollout restart deploy/checkout-api -n prod</code></dd></div>
+   </dl>
+  </figure>
+ </div>
+</section>
+
+<section class="band"><div class="wrap sec">
+ <h2 class="display">What Pro adds</h2>
+ <ul class="tiles">
+  <li><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="18" cy="18" r="10"/><path d="M26 26l9 9"/></svg><h3>The real cause</h3><p>Proof and confidence, in the alert.</p></li>
+  <li><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="12" r="6"/><path d="M8 35c1-8 6-12 12-12s11 4 12 12"/></svg><h3>Who changed it</h3><p>The change just before, and who made it.</p></li>
+  <li><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 11l9 9-9 9"/><path d="M20 30h13"/></svg><h3>The fix to run</h3><p>One command, ready to copy.</p></li>
+  <li><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="9" cy="20" r="4"/><circle cx="31" cy="9" r="4"/><circle cx="31" cy="31" r="4"/><path d="M13 19l14-8M13 21l14 8"/></svg><h3>Alerts to the right team</h3><p>Every channel, routed your way.</p></li>
+ </ul>
+</div></section>
+
+<section id="compare" class="wrap sec">
+ <h2 class="display">Community and Pro</h2>
+ <div class="cmp">
+   <table><thead><tr><th scope="col"><span class="sr">What you get</span></th><th scope="col">Community</th><th scope="col" class="p">Pro</th></tr></thead>
+   <tbody><tr class="g"><th colspan="3" scope="colgroup">Know what broke</th></tr><tr><th scope="row">Crashes, memory kills, image and config errors</th><td><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">Pods that never start or get removed</th><td><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">Failed health checks</th><td><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">Not ready for traffic</th><td><span class="d" aria-hidden="true">—</span><span class="sr">Not included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">Machines that go down</th><td><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">Preemption and refused pods</th><td><span class="d" aria-hidden="true">—</span><span class="sr">Not included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">Failed rollouts, Jobs and CronJobs</th><td><span class="d" aria-hidden="true">—</span><span class="sr">Not included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">Disk, network, certificate and quota problems</th><td><span class="d" aria-hidden="true">—</span><span class="sr">Not included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">Control plane and custom resources</th><td><span class="d" aria-hidden="true">—</span><span class="sr">Not included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr class="g"><th colspan="3" scope="colgroup">Know why</th></tr><tr><th scope="row">Type of cause</th><td><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">Full proof and confidence</th><td><span class="d" aria-hidden="true">—</span><span class="sr">Not included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">One machine behind many failures</th><td><span class="d" aria-hidden="true">—</span><span class="sr">Not included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">Recent changes and who made them</th><td><span class="d" aria-hidden="true">—</span><span class="sr">Not included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">Affected services and logs</th><td><span class="d" aria-hidden="true">—</span><span class="sr">Not included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr class="g"><th colspan="3" scope="colgroup">Know what to do</th></tr><tr><th scope="row">Fix commands</th><td><span class="d" aria-hidden="true">—</span><span class="sr">Not included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr class="g"><th colspan="3" scope="colgroup">Fewer, better alerts</th></tr><tr><th scope="row">One incident per cause</th><td><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">Noise control and silences</th><td><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">Flapping control and maintenance windows</th><td><span class="d" aria-hidden="true">—</span><span class="sr">Not included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr class="g"><th colspan="3" scope="colgroup">Send it on</th></tr><tr><th scope="row">One alert channel</th><td><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">All channels</th><td><span class="d" aria-hidden="true">—</span><span class="sr">Not included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">Routing by namespace and severity</th><td><span class="d" aria-hidden="true">—</span><span class="sr">Not included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr class="g"><th colspan="3" scope="colgroup">Look back</th></tr><tr><th scope="row">Incident history</th><td><span class="d" aria-hidden="true">—</span><span class="sr">Not included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">Read-only dashboard</th><td><span class="d" aria-hidden="true">—</span><span class="sr">Not included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">Prometheus metrics</th><td><span class="d" aria-hidden="true">—</span><span class="sr">Not included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">Status page and heartbeat</th><td><span class="d" aria-hidden="true">—</span><span class="sr">Not included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">Audit log and runbooks</th><td><span class="d" aria-hidden="true">—</span><span class="sr">Not included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr class="g"><th colspan="3" scope="colgroup">Support</th></tr><tr><th scope="row">GitHub issues and Discussions</th><td><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr><tr><th scope="row">Dedicated support</th><td><span class="d" aria-hidden="true">—</span><span class="sr">Not included</span></td><td class="p"><span class="t" aria-hidden="true">✓</span><span class="sr">Included</span></td></tr></tbody></table>
+ </div>
+</section>
+
+<section id="get-pro" class="band"><div class="wrap sec">
+ <h2 class="display">Get Pro in 3 steps</h2>
+ <ol class="steps">
+  <li><span class="n" aria-hidden="true">1</span><h3>Get a key</h3><p>Sign in at app.kwatch.dev.</p></li>
+  <li><span class="n" aria-hidden="true">2</span><h3>Run the installer</h3><div class="cmdbox"><code>bash &lt;(curl -fsSL https://kwatch.dev/kwatch.sh)</code><button type="button" class="copy" aria-label="Copy install command" data-copy="bash <(curl -fsSL https://kwatch.dev/kwatch.sh)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div></li>
+  <li><span class="n" aria-hidden="true">3</span><h3>Add the key</h3><p>Choose License / Pro.</p></li>
+ </ol>
+</div></section>
+
+<section class="wrap sec">
+ <h2 class="display">Questions</h2>
+ <div class="faq">
+  <details><summary>What does Pro cost?</summary><p>Nothing. Pro is free during early access, and you never enter payment details.</p></details>
+  <details><summary>Do I need to be a Kubernetes expert?</summary><p>No. Every alert says in plain words what broke, why, and the exact command to fix it. New terms link to the <a href="https://docs.kwatch.dev/glossary">glossary</a>.</p></details>
+  <details><summary>How long does it take to set up?</summary><p>A few minutes. Run one command, answer a few questions, and paste your key when the installer asks.</p></details>
+  <details><summary>Where does my data go?</summary><p>Nowhere. kwatch runs inside your cluster, and your logs, events and resource names stay there. Pro only sends a small daily license check: the license ID, a hashed cluster ID, the kwatch version and the node count.</p></details>
+  <details><summary>What if my cluster can't reach kwatch.dev for a while?</summary><p>Pro checks its license once a day and keeps working for 7 days without a check. If it still can't reach us after that, kwatch keeps alerting as Community until the connection is back.</p></details>
+  <details><summary>Can I move my key to another cluster?</summary><p>Yes, 3 times every 30 days. Open the installer on the new cluster, choose License / Pro, and add your key. Removing a key from a cluster counts as one move.</p></details>
+  <details><summary>How many clusters can I run Pro on?</summary><p>Up to 2 clusters per account. With a work email, the 2 clusters are shared across your company domain. Each cluster uses its own key.</p></details>
+  <details><summary>Can I go back to Community?</summary><p>Any time. Remove the key in the installer and kwatch keeps alerting as Community.</p></details>
+ </div>
+</section>
+
+<section class="cta"><div class="wrap">
+ <h2 class="display">Get your free Pro license.</h2>
+ <a class="btn big" href="https://app.kwatch.dev">Get a free Pro license</a>
+</div></section>
+</main>
+<script>document.querySelectorAll('.copy').forEach(b=>(b.dataset.icon=b.innerHTML,b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';b.setAttribute('aria-label','Copied');const o=b.dataset.icon;setTimeout(()=>{b.innerHTML=o;b.setAttribute('aria-label','Copy install command')},1500)}catch(e){}})))</script></body>
+</html>

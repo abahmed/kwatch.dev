@@ -111,7 +111,7 @@ Never "open source". `/kwatch.sh` must serve plain text (`Content-Type: text/pla
 ## 8. /pro and Pro panel on the landing (item 9)
 
 ### 8.1 Landing Pro panel, outcome-first
-Panel title `Pro`, sub `Free during early access. No credit card required.` Body replaces the feature list with outcomes:
+Panel title `Pro`, sub `Free during early access. No payment details.` Body replaces the feature list with outcomes:
 - `Know who changed it. Every alert names the change, the person or pipeline behind it, and when.`
 - `Fix it faster. Each message ends with the command to run.`
 - `Hear it where you work. Unlimited channels with routing and threads.`

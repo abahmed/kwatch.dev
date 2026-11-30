@@ -118,17 +118,23 @@ looked random. Redaction is pattern and entropy based, so add an
 
 The installer's manifest and the Helm chart include a NetworkPolicy, on by
 default. It admits the health port to pods in kwatch's own namespace (plus any
-scrapers you list) and limits outbound traffic to:
+scrapers you list). Outbound traffic is allowed to:
 
+- pods in any namespace, on any port, so alert receivers and probe targets
+  that run in your cluster work out of the box
 - DNS, and the cluster DNS metrics port
 - the Kubernetes API server
 - kubelets, for node statistics
-- HTTPS (443) for `api.kwatch.dev` (license and telemetry), `api.github.com`
-  (update notices) and HTTPS alert providers
+- HTTPS (443) outside the cluster, for `api.kwatch.dev` (license and
+  telemetry), `api.github.com` (update notices) and HTTPS alert providers
 
-A provider on another port, such as SMTP for email, or a probe target needs a
-rule of its own. With Helm, add full rules under `networkPolicy.extraEgress`
-and extra ports under `networkPolicy.extraEgressPorts`. To opt out, set
+Outside the cluster, a provider on another port (such as SMTP for email), a
+probe target or a proxy needs a rule of its own. With Helm, add full rules
+under `networkPolicy.extraEgress` and extra ports under
+`networkPolicy.extraEgressPorts`. For a stricter policy, set
+`networkPolicy.allowClusterEgress: false` and list the in-cluster peers kwatch
+should reach in `networkPolicy.extraEgress`. The in-cluster rule renders only
+while `networkPolicy.allowDefaults` is true. To opt out of the policy, set
 `networkPolicy.enabled: false`.
 
 ### Where kwatch connects

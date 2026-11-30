@@ -704,8 +704,10 @@ inventory, so it adds no API requests.
 
 > ⚠️ **Outbound NetworkPolicy.** Probes, `autoServices`, `autoDependencies`,
 > `app.proxyURL` and providers on a port other than 443 all make kwatch dial
-> addresses the Helm chart's default egress policy does not open. With
-> the default `networkPolicy.enabled=true` they fail until you open them
+> addresses outside the cluster that the Helm chart's default egress policy
+> does not open (pods in the cluster are open on any port by default,
+> `networkPolicy.allowClusterEgress`). With the default
+> `networkPolicy.enabled=true` the external ones fail until you open them
 > (`networkPolicy.extraEgressPorts`, `networkPolicy.extraEgress`, or
 > `networkPolicy.allowProbeEgressAll`); see the chart README. The default
 > policy does open the cluster DNS metrics port (9153) in `kube-system`.

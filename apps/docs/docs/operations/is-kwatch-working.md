@@ -55,7 +55,8 @@ own. See [Heartbeat monitor](/heartbeat-monitor-configuration).
   for. Check the namespace settings if one workload never alerts.
 - **A NetworkPolicy blocks traffic.** kwatch needs outbound access to your
   provider (and to `api.kwatch.dev` for Pro), and to port 10250 on the nodes
-  for node stats.
+  for node stats. The default policy opens pods in the cluster on any port and
+  external HTTPS (443); anything else outside the cluster needs `networkPolicy.extraEgressPorts` or `networkPolicy.extraEgress`.
 - **The startup baseline.** After a start kwatch learns what is already
   failing and sends one summary instead of announcing every old problem. Only
   new or worsening problems alert.

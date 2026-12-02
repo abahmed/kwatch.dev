@@ -27,6 +27,7 @@ generated: true
 | `watch.secrets` | boolean | `true` | active | Watch Secrets (values hashed, never stored); false removes Secret RBAC and Secret-based checks report that they cannot verify. |
 | `investigation.logs` | boolean | `true` | active | Read container logs for Pro evidence (redacted, bounded); false reads no log and shows the log section as turned off. |
 | `investigation.sampleLogs` | boolean | `true` | active | Sample a bounded slice of the logs of Running and Ready pods for a burst of errors (redacted); false reads none. |
+| `watch.configmaps` | boolean | `true` | active | Watch ConfigMaps (values hashed; host and endpoint values kept); false removes ConfigMap RBAC and ConfigMap-based checks report that they cannot verify. |
 
 ## Alerts
 
@@ -81,6 +82,13 @@ generated: true
 | `app.disableSelfAlerts` | boolean | `false` | active | Stop kwatch from sending a message when one of its own parts is degraded. |
 | `app.gitOpsLinks` | json | `&#123;&#125;` | active | Pro. JSON map of GitOps tool (argocd, flux or helm) to the web address of one application, with &#123;app&#125; where its name goes; messages and the dashboard then link a change to the application that deployed it. |
 | `dashboard.signInHelp` | string | `empty` | active | Plain text the sign-in page shows above the link on getting the password (escaped, at most 500 characters). |
+| `state.retention.incidents` | string | `empty` | active | How long a resolved incident is kept, as a duration between 1h and 2160h; empty keeps 168h. Needs a restart. |
+| `state.retention.changes` | string | `empty` | active | How long change records are kept, between 24h and 720h; empty keeps 168h. Needs a restart. |
+| `state.retention.evidence` | string | `empty` | active | How long log excerpts and termination messages are kept, between 1h and 2160h; empty keeps 720h. Needs a restart. |
+| `state.retention.recording` | string | `empty` | active | How long the flight recording is kept, between 1h and 336h; empty keeps 48h. Needs a restart. |
+| `state.maxSizeMiB` | integer | `0` | active | Size in MiB the state file is kept under, between 256 and 16384; 0 keeps 512. Keep it at or under a quarter of the volume. Needs a restart. |
+| `upgrader.notifyProviders` | list | `null` | active | Configured alert provider names that receive the update notice; empty sends it to every provider. |
+| `state.encryption.enabled` | boolean | `false` | active | Encrypt the state file at rest with AES-256-GCM. The key lives in the Secret kwatch-state-key in kwatch's namespace. Turning it on encrypts the existing file during the next compaction pass; turning it off writes it back plain. kwatch refuses to start if the key Secret cannot be used. Needs a restart. |
 
 ## Security
 
@@ -95,6 +103,10 @@ generated: true
 | `dashboard.tlsKeyFile` | string | `empty` | active | Key file for dashboard.tlsCertFile. |
 | `dashboard.trustedProxies` | list | `null` | active | CIDRs or addresses of the proxies that terminate TLS in front of the dashboard; X-Forwarded-For and X-Forwarded-Proto count only from them, and any entry makes the dashboard https only. |
 | `dashboard.sessionLifetime` | string | `empty` | active | How long a dashboard sign-in lasts, as a duration between 15m and 168h (7 days); empty keeps 12h. |
+| `healthCheck.metricsToken` | string | `empty` | active | Bearer token /metrics requires on the health port; use a $&#123;file:/path&#125; reference. Empty leaves /metrics open; /healthz and /readyz stay open. |
+| `redact.entropy` | boolean | `true` | active | Redact tokens that look random, such as keys in formats no pattern knows; on in every edition. KWATCH_REDACT_ENTROPY overrides it. |
+| `redact.allow` | list | `null` | active | Patterns (whole-token match) whose tokens the entropy rule keeps; never overrides a key or format rule. |
+| `redact.extraPatterns` | list | `null` | active | Your own redaction patterns as name and pattern pairs (at most 20, 200 characters each); every match is redacted and group 1 stays visible. A bad pattern stops startup. |
 
 ## Noise reduction
 

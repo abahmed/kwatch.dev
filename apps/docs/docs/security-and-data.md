@@ -180,10 +180,13 @@ kwatch serves HTTP on port 8060:
 | `/metrics` <span className="kw-pro">Pro</span> | Prometheus metrics |
 | `/status` <span className="kw-pro">Pro</span> | Text status page, only when `healthCheck.statusEndpoint` is on |
 
-To require a bearer token on `/metrics`, set `healthCheck.metricsToken` to a
-`${file:/path}` reference (or `KWATCH_METRICS_TOKEN`). With Helm, point
-`metrics.tokenSecret.name` and `metrics.tokenSecret.key` at a Secret you created. Scrapers then send
-`Authorization: Bearer <token>`; `/healthz` and `/readyz` stay open.
+`/metrics` is part of <span className="kw-pro">Pro</span>, free during early
+access. In Community it answers `404`. With Pro, you can require a bearer token
+on it: set `healthCheck.metricsToken` to a `${file:/path}` reference (or
+`KWATCH_METRICS_TOKEN`). With Helm, point `metrics.tokenSecret.name` and
+`metrics.tokenSecret.key` at a Secret you created. Scrapers then send
+`Authorization: Bearer <token>`; `/healthz`, `/readyz`, `/availabilityz` and
+`/health` stay open.
 
 ## What kwatch sends to kwatch.dev
 

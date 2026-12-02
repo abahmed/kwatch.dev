@@ -2910,7 +2910,7 @@ download_verified_catalog() {
   download_catalog_artifact "$BASE_URL/$version/deploy/$name" "$destination" \
     || return 1
   verify_release_file "$version" "deploy/$name" "$destination" optional \
-    || { ui_warn "⚠️ ${LAST_COMMAND_ERROR:-$name did not verify.}"; return 1; }
+    || { ui_warn "⚠️ $name for $version did not verify against SHA256SUMS, so it was not used."; return 1; }
 }
 
 load_catalog_for_version() {
@@ -4529,7 +4529,7 @@ verify_release_file() {
     404)
       rm -f "$sums" "$bundle"
       if [ "$optional" = optional ]; then
-        ui_detail "ℹ️ $version publishes no SHA256SUMS; $repo_path was not checked."
+        ui_detail "ℹ️ $version publishes no SHA256SUMS, so $repo_path was not checked."
         return 0
       fi
       ui_warn "⚠️ $version publishes no SHA256SUMS, so $repo_path cannot be verified."
@@ -4555,7 +4555,7 @@ verify_release_file() {
     '$2 == path || $2 == "*" path { print $1; exit }' "$sums")
   if [ -z "$expected" ] && [ "$optional" = optional ]; then
     rm -f "$sums" "$bundle"
-    ui_detail "ℹ️ $version does not list $repo_path in SHA256SUMS; it was not checked."
+    ui_detail "ℹ️ SHA256SUMS for $version does not list $repo_path, so it was not checked."
     return 0
   fi
   if [[ ! "$expected" =~ ^[0-9a-fA-F]{64}$ ]]; then
@@ -4580,7 +4580,7 @@ verify_release_file() {
     elif [ "$(compare_release_versions "$version" v1.0.0-rc.20)" != -1 ] \
       && [ "${KWATCH_ALLOW_UNVERIFIED:-}" != "1" ]; then
       rm -f "$sums" "$bundle"
-      LAST_COMMAND_ERROR="$version should carry a cosign signature for SHA256SUMS but none was published, so $repo_path was not applied. Set KWATCH_ALLOW_UNVERIFIED=1 to continue on SHA-256 only."
+      LAST_COMMAND_ERROR="$version has no cosign signature for SHA256SUMS, so $repo_path was not applied. Set KWATCH_ALLOW_UNVERIFIED=1 to continue on SHA-256 only."
       return 1
     else
       ui_warn "⚠️ No signature was published for SHA256SUMS of $version; checking SHA-256 only."

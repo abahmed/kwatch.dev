@@ -2902,13 +2902,24 @@ download_catalog_artifact() {
     "$url" -o "$destination" 2>/dev/null
 }
 
+# Downloads deploy/<name> from a release and checks it against SHA256SUMS.
+# Releases that do not list the file are accepted; a listed file that does
+# not match is rejected.
+download_verified_catalog() {
+  local version="$1" name="$2" destination="$3"
+  download_catalog_artifact "$BASE_URL/$version/deploy/$name" "$destination" \
+    || return 1
+  verify_release_file "$version" "deploy/$name" "$destination" optional \
+    || { ui_warn "⚠️ ${LAST_COMMAND_ERROR:-$name did not verify.}"; return 1; }
+}
+
 load_catalog_for_version() {
   local version="${1:-}" tmp cached cached_source
   tmp=$(mktemp)
   trap 'if [ -n "${tmp:-}" ]; then rm -f "$tmp"; fi' RETURN
   if [ -n "$version" ] && with_loading "Loading settings catalog" \
-      download_catalog_artifact \
-      "$BASE_URL/$version/deploy/config-catalog.tsv" "$tmp" \
+      download_verified_catalog \
+      "$version" config-catalog.tsv "$tmp" \
       && load_catalog_file "$tmp"; then
     CATALOG_SOURCE="release:$version"
     cache_catalog "$tmp"
@@ -2978,8 +2989,8 @@ load_feature_catalog_for_version() {
   tmp=$(mktemp)
   trap 'if [ -n "${tmp:-}" ]; then rm -f "$tmp"; fi' RETURN
   if [ -n "$version" ] && with_loading "Loading capability catalog" \
-      download_catalog_artifact \
-      "$BASE_URL/$version/deploy/feature-catalog.tsv" "$tmp" \
+      download_verified_catalog \
+      "$version" feature-catalog.tsv "$tmp" \
       && load_feature_catalog_file "$tmp"; then
     FEATURE_CATALOG_SOURCE="release:$version"
     cache_feature_catalog "$tmp"
@@ -3067,8 +3078,8 @@ load_provider_catalog_for_version() {
   tmp=$(mktemp)
   trap 'if [ -n "${tmp:-}" ]; then rm -f "$tmp"; fi' RETURN
   if [ -n "$version" ] && with_loading "Loading provider catalog" \
-      download_catalog_artifact \
-      "$BASE_URL/$version/deploy/provider-catalog.tsv" "$tmp" \
+      download_verified_catalog \
+      "$version" provider-catalog.tsv "$tmp" \
       && load_provider_catalog_file "$tmp"; then
     PROVIDER_CATALOG_SOURCE="release:$version"
     cache_provider_catalog "$tmp"
@@ -4506,7 +4517,7 @@ sha256_of_file() {
 # or when the checksums cannot be fetched: those are never skipped. A release
 # without SHA256SUMS fails when non-interactive unless KWATCH_ALLOW_UNVERIFIED=1.
 verify_release_file() {
-  local version="$1" repo_path="$2" file="$3"
+  local version="$1" repo_path="$2" file="$3" optional="${4:-}"
   local sums bundle code expected actual
   sums=$(mktemp) || return 1
   bundle=$(mktemp) || { rm -f "$sums"; return 1; }
@@ -4517,6 +4528,10 @@ verify_release_file() {
     200) ;;
     404)
       rm -f "$sums" "$bundle"
+      if [ "$optional" = optional ]; then
+        ui_detail "ℹ️ $version publishes no SHA256SUMS; $repo_path was not checked."
+        return 0
+      fi
       ui_warn "⚠️ $version publishes no SHA256SUMS, so $repo_path cannot be verified."
       ui_detail "   Releases from v1.0.0-rc.20 on are checksummed; older ones are not."
       if [ -t 0 ]; then
@@ -4538,6 +4553,11 @@ verify_release_file() {
   esac
   expected=$(awk -v path="$repo_path" \
     '$2 == path || $2 == "*" path { print $1; exit }' "$sums")
+  if [ -z "$expected" ] && [ "$optional" = optional ]; then
+    rm -f "$sums" "$bundle"
+    ui_detail "ℹ️ $version does not list $repo_path in SHA256SUMS; it was not checked."
+    return 0
+  fi
   if [[ ! "$expected" =~ ^[0-9a-fA-F]{64}$ ]]; then
     rm -f "$sums" "$bundle"
     LAST_COMMAND_ERROR="SHA256SUMS for $version has no valid entry for $repo_path"
@@ -4557,6 +4577,11 @@ verify_release_file() {
         LAST_COMMAND_ERROR="the cosign signature on SHA256SUMS for $version did not verify"
         return 1
       fi
+    elif [ "$(compare_release_versions "$version" v1.0.0-rc.20)" != -1 ] \
+      && [ "${KWATCH_ALLOW_UNVERIFIED:-}" != "1" ]; then
+      rm -f "$sums" "$bundle"
+      LAST_COMMAND_ERROR="$version should carry a cosign signature for SHA256SUMS but none was published, so $repo_path was not applied. Set KWATCH_ALLOW_UNVERIFIED=1 to continue on SHA-256 only."
+      return 1
     else
       ui_warn "⚠️ No signature was published for SHA256SUMS of $version; checking SHA-256 only."
     fi

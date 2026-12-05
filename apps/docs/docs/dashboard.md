@@ -63,7 +63,7 @@ from the main menu; the dashboard needs v1.2 or newer.
 ## Pages
 
 - **Overview**: a status line (how many issues are happening now, by level), the issues to look at first, bad releases of the last 24 hours and what changed behind active issues, and the week in numbers.
-- **Issues**: every issue in one table with search, filters and saved views. An issue page shows its cause, proof, impact, who was alerted and a timeline.
+- **Issues**: every issue in one filterable list with search, quick views and saved views. An issue page shows its cause, proof, impact, who was alerted and a timeline.
 - **Activity**: what changed recently, newest first.
 - **kwatch**: whether kwatch itself is working, what it watches and where its alerts go.
 
@@ -72,9 +72,30 @@ when kwatch first saw them are only counted, in one quiet line on Overview. A
 cluster with `app.environment: non-production` shows "Non-production" and never
 pages.
 
+## Views
+
+The Issues list is one list. With the default sort, active issues sit under the
+headings Urgent, Needs attention and Low. Each row shows the title and one plain
+line of why. Narrow the list with search and filters, or with a quick view:
+
+- **Ongoing**: open for over a day and unchanged since.
+- **Cleanup**: leftovers that are not urgent, such as objects a removed
+  controller left behind or unused Services.
+- **Not acknowledged**: Urgent and Needs attention issues nobody has
+  acknowledged.
+
+A saved view keeps filters, search, order and columns. The page shows at most
+three quick views, those with issues first and each with its count, and at most
+three saved views: the default, then the ones used most recently. The
+**Views** menu lists every quick view and saved view, with "Save current view…"
+and "Edit views".
+
 ## Browser notifications
 
-**Browser alerts** in the side bar turns on browser notifications. kwatch sends
+**Browser alerts** are on by default for Urgent and Needs attention issues. A
+browser that already allows notifications for the dashboard gets them at once;
+otherwise one prompt asks, since a browser allows them only after a click.
+"No thanks", or turning them off in Settings, is kept. kwatch sends
 each change at the level you pick through the browser's push service (Web Push,
 encrypted for that browser), so they arrive with every dashboard tab closed.
 They cover confirmed issues only. **Send a test notification** checks the path.

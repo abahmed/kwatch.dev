@@ -54,7 +54,12 @@ The default memory limit is 512Mi (the Go soft limit is set to 90% of it) and th
 | 10,000 | `768Mi` |
 | 20,000 | `1Gi` |
 
-Raise `resources.requests.memory` and `resources.limits.memory` together, and measure with the `self-health` log line rather than trusting the table at the edges.
+Raise `resources.requests.memory` and `resources.limits.memory` together, and measure with the `self-health` log line rather than trusting the table at the edges. Two fields of that line help:
+
+- `goHeldMiB` is the memory the Go runtime holds from the system and has not given back (heap, stacks and its own structures). It is at most what kwatch adds to the container's memory.
+- `goReservedMiB` is the address space the runtime ever reserved. It includes heap already returned to the system, never shrinks, and does not show how close the container is to its limit.
+
+The container's working set also counts the pages of the state file that were read. Earlier versions logged `goMemoryMiB`; it is replaced by these two.
 
 ## Delivery, queues, and outages
 

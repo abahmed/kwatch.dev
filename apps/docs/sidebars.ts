@@ -88,6 +88,7 @@ const sidebars: SidebarsConfig = {
           'operations/persistence-recovery',
           'operations/rbac-and-security',
           'operations/troubleshooting',
+          'operations/air-gapped',
         ],
       },
       ],

@@ -25,8 +25,7 @@ compare what you downloaded with the repository.
 
 ## What the installer checks itself
 
-For each manifest it applies from a release (`deploy/deploy.yaml` and
-`deploy/crd.yaml`), the installer:
+For each file it fetches from a release, the installer:
 
 1. Downloads `SHA256SUMS` from that release on GitHub.
 2. Compares the SHA-256 of the downloaded manifest with its entry in
@@ -37,9 +36,22 @@ For each manifest it applies from a release (`deploy/deploy.yaml` and
    come from the kwatch `publish.yml` GitHub Actions workflow. A failed
    signature stops the install.
 
-Without `cosign`, only the SHA-256 check runs and the installer says so. A
-release that publishes no `SHA256SUMS` asks you to confirm; non-interactive
-runs stop unless you set `KWATCH_ALLOW_UNVERIFIED=1`.
+`SHA256SUMS` covers six files: `deploy/deploy.yaml`,
+`deploy/deploy-no-secrets.yaml`, `deploy/crd.yaml` and the configuration,
+feature and provider catalogs (`deploy/*-catalog.tsv`).
+
+What happens depends on `cosign` and the bundle:
+
+| Case | Result |
+| --- | --- |
+| `cosign` installed, bundle published, signature valid | Continues |
+| `cosign` installed, bundle invalid | Always stops |
+| `cosign` installed, bundle missing, release `v1.0.0-rc.20` or newer | Stops, interactive or not, unless `KWATCH_ALLOW_UNVERIFIED=1` (then a warning and SHA-256 only) |
+| `cosign` not installed | A notice, then SHA-256 only. It does not stop |
+| Release has no `SHA256SUMS` | Interactive: asks, default No. Non-interactive: stops unless `KWATCH_ALLOW_UNVERIFIED=1`. The catalogs are skipped |
+
+Other HTTP errors fetching `SHA256SUMS`, a missing entry and a mismatch always
+stop the install.
 
 ## Verify a release by hand
 

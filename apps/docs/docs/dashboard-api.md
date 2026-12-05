@@ -88,6 +88,8 @@ Lists incidents, newest first.
 | `q` | Search text, up to 200 characters |
 | `since` | A duration back from now, like `24h`, or an RFC 3339 time. For resolved issues it is when they resolved; for active ones, when they were last seen |
 | `limit` | How many to return. Default `100`, largest `500` |
+| `presetCounts` | `true` adds `presetCounts` to the response: how many issues each quick view would show. Without it the field is left out |
+| `todayStart` | With `presetCounts`: how long ago the reader's day began, a Go duration such as `14h30m`. Midnight UTC without it |
 
 Different parameters combine with AND. Several values of one parameter combine
 with OR.
@@ -123,6 +125,8 @@ curl -s -H "Authorization: Bearer $TOKEN" \
   the response size left some out, so ask for a narrower list.
 - `counts` is how many incidents of the requested list there are by severity,
   before the other filters and the limit.
+- `why` is one plain line on why the issue is listed, never internal cause text. It appears when kwatch has one.
+- `presetCounts` maps each quick view (such as `ongoing`, `cleanup` and `unacked`) to its count, only when asked with `presetCounts=true`.
 - `ackedBy` (who acknowledged it, when anyone did) and `resolvedAt` appear when they apply.
 - `state` values show in the dashboard as: `settling` Looking into it, `open` Happening now, `recovering` Looks better, `flapping` Keeps coming back, `resolved` Resolved.
 

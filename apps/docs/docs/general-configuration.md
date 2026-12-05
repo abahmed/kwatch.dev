@@ -229,6 +229,7 @@ Endpoints kwatch serves so you can see it's alive and grab Prometheus metrics (P
 |:---|---|
 | `healthCheck.enabled` | ✅ Health endpoints (default: true) |
 | `healthCheck.port` | Port to serve health on (default: 8060) |
+| `healthCheck.metricsToken` | Bearer token `/metrics` requires on the health port. Use a `${file:/path}` reference. Empty leaves `/metrics` open; `/healthz` and `/readyz` stay open. `KWATCH_METRICS_TOKEN` overrides it. The chart reads it from `metrics.tokenSecret` |
 | `healthCheck.statusEndpoint` | Serve the read-only `/status` view (default: false; `/status` is 404 otherwise). Needs `healthCheck.enabled`. Not available in `KwatchConfig` |
 
 **Endpoints:**
@@ -304,7 +305,9 @@ Endpoints kwatch serves so you can see it's alive and grab Prometheus metrics (P
 | `kwatch_telemetry_attempts_total`, `kwatch_telemetry_successes_total`, `kwatch_telemetry_retries_total` | counter | none | Adoption telemetry |
 | `kwatch_telemetry_failures_total` | counter | `reason` = `state_read`, `invalid_identity`, `network`, `http_status`, `state_write` | Adoption telemetry failures |
 | `kwatch_rendered_details_omitted_total` | counter | none | Provider detail sections omitted by bounds |
+| `kwatch_leadership_rejoins_total` | counter | `result` = `success`, `failed` | In-process rejoins of leader election after the Lease was lost: success once the new generation serves, failed when the rejoin gave up and the process exits |
 | `kwatch_redacted_values_total` | counter | none | Sensitive values redacted before rendering |
+| `kwatch_redacted_entropy_total` | counter | none | Values redacted because they look random (`redact.entropy`) |
 
 The process also exposes the standard Go runtime and process collectors.
 
@@ -555,6 +558,9 @@ letter case; an empty value counts as unset, and any other text fails startup
 | `CONFIG_FILE` | Path of the mounted `config.yaml`. Unset runs on the built-in defaults; set to a missing file stops startup |
 | `KWATCH_WATCH_SECRETS` | `false` stops the Secret watch (see Kubernetes permissions); `true` leaves the file's setting alone |
 | `KWATCH_CRD_ENABLED` | Overrides `crd.enabled` in both directions; the chart sets it from `config.crd.enabled` |
+| `KWATCH_WATCH_CONFIGMAPS` | `false` stops the ConfigMap watch and removes ConfigMap access; `true` leaves the file's setting alone. The chart sets it from `watch.configmaps` |
+| `KWATCH_METRICS_TOKEN` | Bearer token `/metrics` requires. Wins over `healthCheck.metricsToken` |
+| `KWATCH_REDACT_ENTROPY` | Turns entropy redaction on or off. Wins over `redact.entropy` |
 | `KWATCH_TELEMETRY` | `false` turns adoption telemetry off |
 | `KWATCH_LICENSE_KEY` | The kwatch Pro license key. Wins over `license.key`; the chart fills it from a Secret |
 | `SKIP_UPGRADE_CHECK` | A true value turns the update check off, like `upgrader.disableUpdateCheck` |
@@ -603,6 +609,7 @@ you manage updates yourself (e.g. you pin images).
 | Parameter | What it does |
 |:---|---|
 | `upgrader.disableUpdateCheck` | 🔕 Don't check for new kwatch versions |
+| `upgrader.notifyProviders` | Names of configured alert providers that receive the update notice. Empty sends it to every provider. An unknown name fails validation |
 
 ## 📡 Minimal adoption telemetry
 
@@ -971,6 +978,17 @@ through another message: `delivery` is `digest`, `roll-up` or `startup
 summary` when the decision was held for that message, `paging` when only
 paging tools and issue trackers receive it, and absent for a message of its
 own.
+
+Audit entries also carry these fields when they apply:
+
+| Field | What it holds |
+|:---|---|
+| `routedReasons` | The reasons the message was routed with |
+| `into` | On a resolved incident: the incident it moved into (superseded by it, handed over to it or merged into it) |
+| `open` | On the daily open-incidents line: the IDs of open incidents, sorted and bounded |
+| `openCount` | How many incidents are open, on the same line |
+
+The daily open-incidents line lets you rebuild what was open from the log alone.
 
 The audit log is not kept in the state file, so it has no retention period of
 its own. On `stdout`, retention is whatever your log collector keeps. A file

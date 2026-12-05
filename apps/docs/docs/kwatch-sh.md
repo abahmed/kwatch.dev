@@ -151,16 +151,26 @@ pattern (`vX.Y.Z` or `vX.Y.Z-rc.N`), and it fetches the manifests, such as
 `deploy/deploy.yaml` and the CRD, from the GitHub tag of that release.
 
 From `v1.0.0-rc.20` on, every release publishes a `SHA256SUMS` file with the
-checksums of `deploy/deploy.yaml` and `deploy/crd.yaml`. Before it applies
-either file, the installer downloads `SHA256SUMS` for the selected tag and
+checksums of six files: `deploy/deploy.yaml`, `deploy/deploy-no-secrets.yaml`,
+`deploy/crd.yaml` and the three catalogs (`deploy/config-catalog.tsv`,
+`deploy/feature-catalog.tsv` and `deploy/provider-catalog.tsv`). Before it
+applies a file, the installer downloads `SHA256SUMS` for the selected tag and
 compares it with the file it fetched (using `sha256sum` or `shasum -a 256`).
 A mismatch, a missing entry, or a failed download of `SHA256SUMS` stops the
 install with a message, and nothing is applied.
 
-If `cosign` is installed and the release publishes `SHA256SUMS.sigstore.json`,
-the installer also verifies the signature against the release workflow's
-identity. Without `cosign` it prints a notice and checks the SHA-256 only. You
-can run the same check by hand:
+The signature check depends on `cosign`:
+
+- **`cosign` installed and the signature bundle (`SHA256SUMS.sigstore.json`)
+  published.** The installer verifies the signature against the release
+  workflow's identity. If it does not verify, the installer always stops.
+- **`cosign` installed and no bundle, on `v1.0.0-rc.20` or newer.** The
+  installer stops, interactive or not. Set `KWATCH_ALLOW_UNVERIFIED=1` to
+  continue on the SHA-256 check alone; it prints a warning.
+- **`cosign` not installed.** The installer prints a notice and checks the
+  SHA-256 only. It does not stop.
+
+You can run the same check by hand:
 
 ```bash
 cosign verify-blob --bundle SHA256SUMS.sigstore.json \
@@ -171,12 +181,12 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
 
 Releases older than `v1.0.0-rc.20`, including `v0.10.5`, have no `SHA256SUMS`.
 For those the installer warns that the files cannot be verified and asks you
-to confirm in an interactive terminal; without a terminal it warns and
-continues. The `deploy.yaml` image is pinned by tag, not by digest. To check the
+to confirm in an interactive terminal (the default is No). Without a terminal
+it stops unless you set `KWATCH_ALLOW_UNVERIFIED=1`. The catalogs are optional:
+without `SHA256SUMS` the installer skips them. The `deploy.yaml` image is pinned by tag, not by digest. To check the
 image yourself, run `cosign verify ghcr.io/abahmed/kwatch:<tag>`; see
 [Release integrity](/release-integrity) for the checksums, SBOMs and
-provenance. The release catalogs the manager reads (configuration, feature and
-provider) are not covered by `SHA256SUMS`.
+provenance.
 
 Installs made by the installer use `deploy.yaml`, or `deploy-no-secrets.yaml`
 when you answer No to the Secrets question. Both carry the same

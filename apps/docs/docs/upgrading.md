@@ -1,7 +1,7 @@
 ---
 sidebar_position: 3
 title: Upgrade kwatch to v1.0.0 from v0.10.x
-sidebar_label: Upgrading to v1.0.0
+sidebar_label: Upgrading
 description: Upgrade a running kwatch v0.10.x install to v1.0.0 with the kwatch.sh installer, and what changes on the first start.
 keywords: [kwatch upgrade, kwatch v1.0.0, v0.10.5, kwatch.sh, kubectl apply, helm upgrade, migration]
 ---
@@ -11,6 +11,44 @@ keywords: [kwatch upgrade, kwatch v1.0.0, v0.10.5, kwatch.sh, kubectl apply, hel
 `v1.0.0` is a major release; the previous stable release is `v0.10.5`. This page
 tells you what to expect when you move to it. The upgrade runs through the
 [`kwatch.sh` installer](/kwatch-sh), like every other lifecycle action.
+
+## Upgrading to v1.4
+
+Run **Upgrade** in the [installer](/kwatch-sh) as usual. These changes can
+affect an existing install:
+
+- **Outside the cluster, kwatch reaches port 443 only.** The NetworkPolicy
+  allows DNS, the API server, the kubelets and HTTPS (443). Traffic to pods in
+  the cluster works on any port (`networkPolicy.allowClusterEgress`, default
+  `true`). A provider, probe target or proxy outside the cluster on another
+  port needs `networkPolicy.extraEgressPorts` or `networkPolicy.extraEgress`.
+  Opt out with `networkPolicy.enabled: false`. See
+  [RBAC and deployment security](/operations/rbac-and-security).
+- **The installer manifest no longer grants `*/*`.** `deploy.yaml` carries the
+  same least-privilege list as the Helm chart. `deploy-no-secrets.yaml` is the
+  same install with no Secret access at all; the installer picks it when you
+  answer No to the Secrets question.
+- **The digest key moves to the Secret `kwatch-digest-key`.** It no longer sits
+  on the state volume, so a copy of the volume holds no key. kwatch moves an
+  existing key on first start.
+- **Redaction catches random-looking tokens and base64 log lines.** Tokens in
+  unusual formats are redacted (`redact.entropy`, on by default; the
+  `KWATCH_REDACT_ENTROPY` variable overrides it). Whole-line base64 log lines
+  show `[redacted]`. Keep a harmless value readable with `redact.allow`, and
+  add your own patterns with `redact.extraPatterns`. Init container arguments
+  and connection strings in environment variables are redacted before they are
+  cached. See [Security and data](/security-and-data).
+- **`goMemoryMiB` in the `self-health` log is replaced by `goHeldMiB` and
+  `goReservedMiB`.** Update any log query that reads `goMemoryMiB`. See
+  [Production readiness](/operations/production-readiness).
+- **Retention and size are configurable.** `state.retention.*` and
+  `state.maxSizeMiB` replace the fixed values; the defaults are unchanged. See
+  [State persistence](/operations/persistence-recovery).
+
+Also new, all optional: `healthCheck.metricsToken` protects `/metrics`,
+`state.encryption.enabled` encrypts the state file, `watch.configmaps: false`
+removes ConfigMap access, and `upgrader.notifyProviders` picks who gets the
+update notice. See [General configuration](/general-configuration).
 
 ## How the installer handles it
 

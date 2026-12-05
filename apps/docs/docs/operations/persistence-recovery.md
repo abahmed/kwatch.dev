@@ -17,18 +17,26 @@ Without a license (Community), kwatch keeps state in memory. After a restart it 
 
 ## Retention
 
+Retention and the size cap are configurable. Set them under `state` in your configuration; they need a restart. See the [configuration reference](/reference/generated/configuration) for the allowed ranges.
+
+| Data | Setting | Default |
+| --- | --- | --- |
+| Resolved incidents | `state.retention.incidents` | 168h (7 days) |
+| Changes | `state.retention.changes` | 168h (7 days) |
+| Evidence | `state.retention.evidence` | 720h (30 days) |
+| Flight recording | `state.retention.recording` | 48h |
+| Store size cap | `state.maxSizeMiB` | 512 MiB |
+
+Other data has fixed rules:
+
 | Data | Retention |
 | --- | --- |
-| Changes | 7 days, at most 8 MiB |
 | Timeline | 7 days, at most 32 MiB |
-| Flight recording | 48 hours, at most 64 MiB |
-| Evidence | 30 days, at most 128 MiB |
-| Resolved incidents | 7 days after resolution |
 | Baselines | Dropped 7 days after their workload is gone |
 | Delivery outbox | Until a provider accepts the job; at most 2048 jobs, none older than 24 hours at restore |
 | Open incidents, fingerprints, state, threads | No expiry |
 
-The logical size of the store is capped at 512 MiB by default. Over the cap, the oldest entries are deleted first across evidence, timeline, changes and resolved incidents. Open incidents, baselines, fingerprints, state, threads and the outbox are never evicted; if they alone keep the store over the cap, `/health` shows `state-store-size` as degraded with `storage_over_cap`. Retention and caps are fixed in this release.
+An empty setting keeps the default. Keep `state.maxSizeMiB` at or under a quarter of the volume. Over the cap, the oldest entries are deleted first across evidence, timeline, changes and resolved incidents. Open incidents, baselines, fingerprints, state, threads and the outbox are never evicted; if they alone keep the store over the cap, `/health` shows `state-store-size` as degraded with `storage_over_cap`.
 
 ## Schema changes reset the store
 

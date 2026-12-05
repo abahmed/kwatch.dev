@@ -123,8 +123,8 @@ Every resource the cluster serves that supports list and watch is discovered at
 start and again when CRDs or APIServices change. A watch mode bounds memory per
 kind: `full` (pods, nodes, workloads, services, storage, policy), `status`
 (custom resources and other kinds with status), `metadata` (Leases,
-ControllerRevisions, RBAC) and `hashed` (Secrets and ConfigMaps: a hash only,
-never the values). Custom resources are watched for failure-shaped `Ready=False`,
+ControllerRevisions, RBAC) and `hashed` (Secrets and ConfigMaps: keyed digests
+instead of the values; ConfigMaps also keep host and endpoint values). Custom resources are watched for failure-shaped `Ready=False`,
 `Available=False`, `Degraded=True` and `Progressing=False` conditions
 (<span className="kw-pro">Pro</span>), with reasons and messages kept as
 evidence.

@@ -12,6 +12,7 @@ const sidebars: SidebarsConfig = {
         {type: 'doc', id: 'getting-started', label: 'What is kwatch'},
         'installation',
         'data-and-telemetry',
+        'security-and-data',
         'accuracy',
         'glossary',
         'kwatch-manager',

@@ -73,7 +73,7 @@ To be told when kwatch stops, use your own
 
 Anonymous usage stats are separate and optional. Turn them off with
 `telemetry.enabled: false` or `KWATCH_TELEMETRY=false`. See
-[General configuration](/general-configuration#-minimal-adoption-telemetry).
+[General configuration](/general-configuration#-anonymous-usage-stats).
 
 ## When a license expires
 

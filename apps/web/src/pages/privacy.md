@@ -3,7 +3,7 @@ layout: ../layouts/Legal.astro
 page: privacy
 title: Privacy policy
 description: What data kwatch collects for accounts and Pro licenses, how telemetry works, how long data is kept and how to delete it.
-updated: Oct 21, 2026
+updated: Dec 5, 2026
 lead: kwatch runs in your cluster. The free Community edition needs no account and never contacts us about licensing.
 ---
 
@@ -46,7 +46,7 @@ In Community, kwatch counts what its Pro checks find (by category, such as readi
 
 ## Telemetry
 
-Telemetry is on by default. kwatch sends an anonymous adoption ping, at most
+Telemetry is on by default. kwatch sends an anonymous usage stats ping, at most
 once every 7 days, containing an anonymous ID derived from your cluster (a one-way hash that
 can't be traced back to the cluster or linked to your license) and the kwatch
 version, so we can see which versions are in use. It is separate from licensing, works in the

@@ -142,7 +142,7 @@ Only optional anonymous usage stats and Pro license checks reach kwatch.dev. Nev
 
 kwatch also redacts credentials and random-looking tokens from logs and messages;
 [Security and data](/security-and-data) has the details. To turn usage stats off, see
-[Minimal adoption telemetry](/general-configuration#-minimal-adoption-telemetry).
+[Anonymous usage stats](/general-configuration#-anonymous-usage-stats).
 
 ## What next
 

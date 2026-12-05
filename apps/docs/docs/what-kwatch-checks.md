@@ -50,6 +50,29 @@ Credentials are hidden in log lines.
 
 When the evidence proves the cause, the message says it is confirmed and why.
 
+## Application errors
+
+kwatch recognises application error text from common databases, caches,
+queues, gRPC, TLS and runtimes: PostgreSQL, MySQL and MariaDB, Redis, Kafka,
+gRPC, TLS and x509, and Java, .NET, Python, Node and Go parse errors. That
+sharpens the root cause. Rejected credentials point to a changed Secret, and a
+missing table after a new image points to that rollout.
+
+When the cause is not found yet, the message names the kind of error:
+
+> Cause not found yet: its registry is healthy and unchanged. It fails with a
+> missing database table or column: "relation "users" does not exist".
+
+The kinds kwatch names:
+
+- Rejected credentials
+- A missing database table or column
+- No disk space or a read-only filesystem
+- An expired certificate
+- An untrusted or invalid certificate
+- A forbidden request
+- An invalid setting
+
 ## Settings
 
 | Setting | Default | What it does |

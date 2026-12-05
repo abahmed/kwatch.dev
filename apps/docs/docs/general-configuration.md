@@ -641,7 +641,7 @@ monitoring.
 
 | Parameter | What it does |
 |:---|---|
-| `telemetry.enabled` | ✅ Send adoption heartbeats (default: `true`) |
+| `telemetry.enabled` | ✅ Send anonymous usage stats (default: `true`) |
 
 **How to disable it.** Set `telemetry.enabled: false` in the configuration, or
 set the environment variable `KWATCH_TELEMETRY` to `false`, `0`, `off` or `no`.

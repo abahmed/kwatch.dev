@@ -46,8 +46,8 @@ In Community, kwatch counts what its Pro checks find (by category, such as readi
 
 ## Telemetry
 
-Telemetry is on by default. kwatch sends an anonymous usage stats ping, at most
-once every 7 days, containing an anonymous ID derived from your cluster (a one-way hash that
+Telemetry is on by default. kwatch sends anonymous usage stats at most
+once every 7 days: an ID derived from your cluster (a one-way hash that
 can't be traced back to the cluster or linked to your license) and the kwatch
 version, so we can see which versions are in use. It is separate from licensing, works in the
 Community edition too, and contains no personal data. Turn it off with

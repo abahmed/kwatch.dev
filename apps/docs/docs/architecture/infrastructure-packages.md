@@ -112,9 +112,9 @@ sent. Drops are counted by `kwatch_delivery_outbox_dropped_total` and
 
 ## Telemetry, update check and heartbeat
 
-- **Adoption telemetry** sends an anonymous ID (a one-way hash of the cluster) and the version to
+- **Anonymous usage stats** send an anonymous ID (a one-way hash of the cluster) and the version to
   `https://api.kwatch.dev` at most every 7 days. Disable it with
-  `telemetry.enabled: false`. See [General configuration](/general-configuration#-minimal-adoption-telemetry).
+  `telemetry.enabled: false`. See [General configuration](/general-configuration#-anonymous-usage-stats).
 - **License client** (Pro) activates a key against `https://api.kwatch.dev`,
   checks daily, and keeps Pro up to 7 days after the last successful check.
 - **Heartbeat monitor** (Pro) pings an external URL while monitoring is ready;

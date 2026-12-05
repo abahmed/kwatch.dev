@@ -302,8 +302,8 @@ Endpoints kwatch serves so you can see it's alive and grab Prometheus metrics (P
 | `kwatch_shutdown_timeouts_total` | counter | none | Component shutdown timeouts |
 | `kwatch_source_unavailable_total` | counter | none | Required monitor sources unavailable |
 | `kwatch_leadership_acquisitions_total`, `kwatch_leadership_losses_total`, `kwatch_leader_takeovers_total` | counter | none | State lock transitions |
-| `kwatch_telemetry_attempts_total`, `kwatch_telemetry_successes_total`, `kwatch_telemetry_retries_total` | counter | none | Adoption telemetry |
-| `kwatch_telemetry_failures_total` | counter | `reason` = `state_read`, `invalid_identity`, `network`, `http_status`, `state_write` | Adoption telemetry failures |
+| `kwatch_telemetry_attempts_total`, `kwatch_telemetry_successes_total`, `kwatch_telemetry_retries_total` | counter | none | Usage stats |
+| `kwatch_telemetry_failures_total` | counter | `reason` = `state_read`, `invalid_identity`, `network`, `http_status`, `state_write` | Usage stats failures |
 | `kwatch_rendered_details_omitted_total` | counter | none | Provider detail sections omitted by bounds |
 | `kwatch_leadership_rejoins_total` | counter | `result` = `success`, `failed` | In-process rejoins of leader election after the Lease was lost: success once the new generation serves, failed when the rejoin gave up and the process exits |
 | `kwatch_redacted_values_total` | counter | none | Sensitive values redacted before rendering |
@@ -561,7 +561,7 @@ letter case; an empty value counts as unset, and any other text fails startup
 | `KWATCH_WATCH_CONFIGMAPS` | `false` stops the ConfigMap watch and removes ConfigMap access; `true` leaves the file's setting alone. The chart sets it from `watch.configmaps` |
 | `KWATCH_METRICS_TOKEN` | Bearer token `/metrics` requires. Wins over `healthCheck.metricsToken` |
 | `KWATCH_REDACT_ENTROPY` | Turns entropy redaction on or off. Wins over `redact.entropy` |
-| `KWATCH_TELEMETRY` | `false` turns adoption telemetry off |
+| `KWATCH_TELEMETRY` | `false` turns anonymous usage stats off |
 | `KWATCH_LICENSE_KEY` | The kwatch Pro license key. Wins over `license.key`; the chart fills it from a Secret |
 | `SKIP_UPGRADE_CHECK` | A true value turns the update check off, like `upgrader.disableUpdateCheck` |
 | `CI` | Any value except empty, `false`, `0`, `no` or `off` marks a CI environment: telemetry is never sent |
@@ -611,7 +611,7 @@ you manage updates yourself (e.g. you pin images).
 | `upgrader.disableUpdateCheck` | 🔕 Don't check for new kwatch versions |
 | `upgrader.notifyProviders` | Names of configured alert providers that receive the update notice. Empty sends it to every provider. An unknown name fails validation |
 
-## 📡 Minimal adoption telemetry
+## 📡 Anonymous usage stats
 
 Telemetry is **on by default** in official builds. kwatch sends a small
 pseudonymous heartbeat so the project can estimate adoption.
@@ -641,7 +641,7 @@ monitoring.
 
 | Parameter | What it does |
 |:---|---|
-| `telemetry.enabled` | ✅ Send adoption heartbeats (default: `true`) |
+| `telemetry.enabled` | ✅ Send anonymous usage stats (default: `true`) |
 
 **How to disable it.** Set `telemetry.enabled: false` in the configuration, or
 set the environment variable `KWATCH_TELEMETRY` to `false`, `0`, `off` or `no`.

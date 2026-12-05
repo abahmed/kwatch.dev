@@ -94,7 +94,7 @@ Other things to know:
 - `alert.line` (LINE Notify) is ignored; the service was shut down.
 - Telemetry is on by default and can be turned off with `telemetry.enabled: false`
   under **Edit settings**. The update check is controlled by
-  `upgrader.disableUpdateCheck`. See [General configuration](/general-configuration#-minimal-adoption-telemetry).
+  `upgrader.disableUpdateCheck`. See [General configuration](/general-configuration#-anonymous-usage-stats).
 - **Annotation prefix migration.** Since v1.1.0, kwatch reads annotations and
   labels under `kwatch.dev/` instead of `kwatch.io/`. Existing objects annotated
   with `kwatch.io/maintenance`, `kwatch.io/maintenance-until`, `kwatch.io/ack`,

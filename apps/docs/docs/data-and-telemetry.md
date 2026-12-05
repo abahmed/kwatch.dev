@@ -32,7 +32,7 @@ The kwatch.dev website counts three things, as totals only: clicks on the instal
 
 Change the `telemetry.enabled` setting in the installer under **Edit settings**,
 set `KWATCH_TELEMETRY=false`, or with Helm set `config.telemetry.enabled: false`. See
-[General configuration](/general-configuration#-minimal-adoption-telemetry).
+[General configuration](/general-configuration#-anonymous-usage-stats).
 
 ## More
 

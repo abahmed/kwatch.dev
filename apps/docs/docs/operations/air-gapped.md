@@ -16,7 +16,7 @@ private registry, and why Pro needs the license server.
 - **Community works fully offline, with no time limit.** Without a license key
   kwatch makes no license call. Turn off the two checks that are on by default
   (telemetry and the update check), pick an alert provider you can reach
-  inside your network, and nothing leaves the cluster except your alerts.
+  inside your network, and kwatch sends only your alerts outside the cluster.
 - **Pro needs to reach the license server.** The first activation and the
   daily renewal go to `https://api.kwatch.dev`. There is no offline license
   mode and no license file to renew by hand. A cluster that cannot reach the
@@ -160,10 +160,9 @@ NetworkPolicy on (`networkPolicy.enabled`), open a provider port other than
 
 ## Pro without internet access
 
-Pro cannot run in a fully air-gapped cluster, and this is by design. The
-license server binds each license to one cluster, and the regular check is
-how it knows the same key is not running on another cluster at the same
-time. A license that worked offline could not be checked that way. This is
+Pro needs the license server. The server binds each license to one cluster,
+and the regular check is how it knows the same key is not running on another
+cluster. A license that worked offline could not be checked that way. This is
 how licensing behaves:
 
 - **Verification is offline, activation is not.** kwatch checks the license
@@ -191,8 +190,7 @@ how licensing behaves:
 - **Pro comes back on its own.** kwatch keeps retrying the server. The
   first renewal that succeeds after the network returns restores Pro, and
   your providers get "kwatch Pro is enabled."
-- **No offline key change.** Each license runs for a fixed period (see [Community vs Pro](/editions)). Activating a new
-  key also needs the license server; there is no license file to carry
+- **No offline key change.** Activating a new key needs the license server. There is no license file to carry
   in.
 
 ### Restricted egress instead of none

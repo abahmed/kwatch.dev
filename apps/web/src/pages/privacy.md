@@ -25,7 +25,7 @@ exception is the anonymous telemetry ping described below.
 | License usage: license ID, hashed cluster ID, cluster proof hash, instance public key, kwatch version, node count, last renewal time | A licensed kwatch activates, or checks its license once a day | To bind one license to one cluster, prevent key sharing and show the cluster on your account page |
 | License event log: activations, moves, renewals that failed, emails sent | License changes | To enforce transfer and free-license limits and investigate abuse |
 | Free-license records: a one-way hash of your email and, for work email domains, the domain name (for example `acme.com`) | You get a free Pro license | To limit free Pro licenses to 2 clusters per account or per company domain |
-| IP address | Any request to `api.kwatch.dev` | Abuse prevention only. Never stored with your account or licenses. |
+| IP address | Any request to `api.kwatch.dev` | Abuse prevention only. Kept as a one-way scramble, deleted within 9 days, never stored with your account or licenses. |
 
 We never receive workload names, logs, secrets, alerts or any other content
 from your cluster. The cluster ID is a one-way hash of the `kube-system`
@@ -33,8 +33,10 @@ namespace UID, and the raw UID never leaves your cluster.
 
 ### IP addresses
 
-We use your IP address only to prevent abuse. It is never stored with your
-account or licenses.
+We use your IP address only to prevent abuse. To limit request rates, the API
+keeps a scrambled, one-way version of it, never the address itself. These
+records are deleted within 9 days, and most within 2. They are never stored
+with your account or licenses.
 
 ### Anonymous counts
 

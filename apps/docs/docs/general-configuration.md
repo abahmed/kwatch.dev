@@ -189,7 +189,7 @@ talks to the outside world.
 
 The startup message and the upgrade notice are each a single plain sentence
 with one status emoji and no links, for example `🟡 kwatch v1.2.0 started.` and
-`🟡 kwatch v1.3.0 is available; this cluster runs v1.2.0.`. A restart after an
+`🟡 kwatch v1.4.0 is available; this cluster runs v1.3.0.`. A restart after an
 internal failure, after a gap in monitoring, or after a state reset uses 🟠 and says which period
 went unwatched. When there are problems that were already there at startup,
 one startup summary lists them, page-tier problems included; the paging

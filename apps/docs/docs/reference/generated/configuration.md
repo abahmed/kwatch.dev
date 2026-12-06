@@ -58,7 +58,7 @@ generated: true
 | Field | Type | Default | Status | Description |
 | --- | --- | --- | --- | --- |
 | `upgrader.disableUpdateCheck` | boolean | `false` | active | Disable the update notification. |
-| `telemetry.enabled` | boolean | `true` | active | Send the weekly adoption heartbeat. |
+| `telemetry.enabled` | boolean | `true` | active | Send anonymous usage stats (at most weekly). |
 | `maintenance.enabled` | boolean | `true` | active | Pro only. Honor maintenance annotations while preserving cluster-level alerts. |
 | `maintenance.annotation` | string | `kwatch.dev/maintenance` | active | Pro only. Annotation that marks deliberate maintenance on a resource. |
 | `maintenance.untilAnnotation` | string | `kwatch.dev/maintenance-until` | active | Pro only. Optional annotation containing the maintenance expiry timestamp. |

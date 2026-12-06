@@ -72,7 +72,7 @@
 }
 
 /* Docusaurus sets data-theme from the OS; keep both modes on the tokens. */
-[data-theme='dark'] {
+html[data-theme='dark'] {
   --ifm-color-primary: var(--text);
   --ifm-background-color: var(--bg);
   --ifm-background-surface-color: var(--bg);
@@ -82,6 +82,10 @@
   --ifm-color-emphasis-300: var(--line);
   --ifm-footer-background-color: var(--surface);
   --docusaurus-highlighted-code-line-bg: var(--surface);
+}
+
+html {
+  background: var(--bg);
 }
 
 body {

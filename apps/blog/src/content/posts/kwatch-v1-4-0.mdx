@@ -1,0 +1,90 @@
+---
+title: 'kwatch v1.4.0: secure by default, and incidents that stay put'
+description: 'kwatch v1.4.0 ships with NetworkPolicy and least-privilege access on, optional state encryption, and incidents that survive a restart and close only when fixed.'
+date: 2026-12-06
+author: abdelrahman
+tags: ['Releases', 'Security', 'Alert noise']
+draft: false
+---
+
+kwatch v1.4.0 asks for less access out of the box, keeps incidents steady across restarts, and names more kinds of application error. It follows v1.3.0.
+
+## Update in one command
+
+The installer walks you through the upgrade. Choose Upgrade from its menu.
+
+```bash
+bash <(curl -fsSL https://kwatch.dev/kwatch.sh)
+```
+
+Already use Helm? The chart ships with v1.4.0 too.
+
+```bash
+helm repo update
+helm upgrade kwatch kwatch/kwatch \
+  --namespace kwatch \
+  --values values.yaml
+```
+
+## Secure by default
+
+A fresh install now asks for only what kwatch needs.
+
+- NetworkPolicy is on by default. Traffic inside the cluster works on any port. Outside the cluster, kwatch reaches DNS, the API server, kubelets and HTTPS (443). Add more with `networkPolicy.extraEgress` or `extraEgressPorts`.
+- The installer manifest carries the chart's least-privilege list instead of list and watch on everything. The installer asks one question about Secret access and installs the matching manifest, including `deploy-no-secrets.yaml`, which has no Secret access at all.
+- The key behind Secret and ConfigMap hashes lives in the `kwatch-digest-key` Secret, so a copy of the state volume holds no key. An existing key moves on first start.
+- `watch.configmaps: false` removes all ConfigMap access.
+- `/metrics` can require a bearer token with `healthCheck.metricsToken`, and `/health` no longer shows which pod leads.
+
+## Control over what is kept
+
+`state.retention.*` sets how long resolved incidents, changes, evidence and the flight recording stay, and `state.maxSizeMiB` sets how large the state file may grow (default 512).
+
+Turn on `state.encryption.enabled` to encrypt the state file at rest with AES-256-GCM. The key lives in the `kwatch-state-key` Secret, and you can switch it on or off at any time.
+
+## Better secret redaction
+
+- High-entropy tokens in unusual formats are caught with `redact.entropy`, on by default.
+- `redact.allow` keeps harmless values readable, and `redact.extraPatterns` adds your own.
+- Init container arguments and connection strings in environment variables are redacted before they are cached.
+
+## Incidents that stay put
+
+- After a restart, incidents rejoin where they were, saved changes keep their causes, a due digest still goes out on time, and the restart message names only problems people heard about.
+- A restart of five minutes or less no longer restarts detection waits.
+- A closed incident that is still unhealthy starts with a grey marker, not a green tick, so it never looks fixed.
+- An object deleted while failing is reported as "deleted while failing", never "healthy again".
+- A failure that keeps coming back slowly stays one incident. In the every-45-minutes OOM scenario, 10 messages become 4.
+- A service with no endpoints, and the apps that wait on or call the failing app, join that app's incident.
+- A page whose failure has not changed for 7 days moves to Needs attention with one short update, then weekly reminders.
+
+## Clearer causes
+
+kwatch understands more application errors: PostgreSQL, MySQL/MariaDB, Redis, Kafka, gRPC, TLS and common parse errors. Rejected credentials point at the changed Secret, and a missing table after a new image points at that rollout.
+
+When no cause is found, the alert names the kind of error: rejected credentials, a missing database table or column, no disk space, a read-only filesystem, an expired or untrusted certificate, a forbidden request or an invalid setting.
+
+Logs of failed containers that never restarted, such as a Job pod deleted soon after failing, are kept, redacted, and survive a restart.
+
+## A calmer dashboard (Pro)
+
+Pro is free during early access. The Issues page is one filterable list grouped as Urgent, Needs attention and Low, with a plain "why" line on every row. Quick views (Ongoing, Cleanup, Not acknowledged) and a Views menu with saved views get you to the right issues fast. Browser alerts are on by default for Urgent and Needs attention.
+
+## Also in v1.4.0
+
+- Release `SHA256SUMS` and its cosign signature now cover six files, so the installer verifies its settings, feature and provider lists too.
+- `upgrader.notifyProviders` sends the update notice to the providers you choose.
+- Clusters without internet no longer log a telemetry error every hour.
+- A new guide covers air-gapped clusters.
+
+The full list is in the [v1.4.0 release notes](https://github.com/abahmed/kwatch/releases/tag/v1.4.0).
+
+## Upgrade
+
+Run the installer and choose "Upgrade kwatch".
+
+```bash
+bash <(curl -fsSL https://kwatch.dev/kwatch.sh)
+```
+
+kwatch is source available under ELv2.

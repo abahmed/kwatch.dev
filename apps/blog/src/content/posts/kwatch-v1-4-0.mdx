@@ -7,7 +7,7 @@ tags: ['Releases', 'Security', 'Alert noise']
 draft: false
 ---
 
-kwatch v1.4.0 asks for less access out of the box, keeps incidents steady across restarts, and names more kinds of application error. It follows v1.3.0.
+kwatch v1.4.0 asks for less access out of the box, keeps incidents steady across restarts, and names more kinds of application error.
 
 ## Update in one command
 
@@ -38,7 +38,7 @@ A fresh install now asks for only what kwatch needs.
 
 ## Control over what is kept
 
-`state.retention.*` sets how long resolved incidents, changes, evidence and the flight recording stay, and `state.maxSizeMiB` sets how large the state file may grow (default 512).
+`state.retention.*` sets how long resolved incidents, changes, evidence and the flight recording stay, and `state.maxSizeMiB` sets the size of the state file.
 
 Turn on `state.encryption.enabled` to encrypt the state file at rest with AES-256-GCM. The key lives in the `kwatch-state-key` Secret, and you can switch it on or off at any time.
 

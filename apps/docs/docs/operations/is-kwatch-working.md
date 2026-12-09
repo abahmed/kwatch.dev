@@ -8,7 +8,7 @@ keywords: [kwatch status, test alert, last seen, silent, heartbeat, troubleshoot
 
 # Is kwatch working?
 
-kwatch runs as **one pod** by default and can run a [standby replica](/operations/replication-and-failover). It is worth
+kwatch runs as **one pod**. If that pod is down, kwatch is not watching until Kubernetes restarts it, and it resumes from its state volume (see [Replication and failover](/operations/replication-and-failover)). It is worth
 knowing how to check that it is alive, and that its alerts can reach you.
 
 ## Check it yourself

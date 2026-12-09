@@ -2113,7 +2113,7 @@ choose_secrets_access() {
     return
   fi
   secrets_prompt_block
-  answer=$(ask_yes_no_or_back "Let kwatch read Secrets in this cluster?" "$default") || rc=$?
+  answer=$(ask_yes_no_or_back "Let kwatch read Secret metadata to catch missing keys and Secret changes?" "$default") || rc=$?
   [ "$rc" = 0 ] || return 1
   SECRETS_ACCESS="$answer"
   SECRETS_LAST_ANSWER="$answer"
@@ -2143,7 +2143,7 @@ secrets_access_flow() {
   current=$(current_secrets_access)
   [ "$current" = true ] || default=n
   secrets_prompt_block
-  answer=$(ask_yes_no_or_back "Let kwatch read Secrets in this cluster?" "$default") || rc=$?
+  answer=$(ask_yes_no_or_back "Let kwatch read Secret metadata to catch missing keys and Secret changes?" "$default") || rc=$?
   [ "$rc" = 0 ] || return 0
   if [ "$answer" = "$current" ]; then
     ui_info "ℹ️ Nothing was changed."

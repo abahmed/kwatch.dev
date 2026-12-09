@@ -11791,6 +11791,41 @@ dash_off_flow() {
   return 0
 }
 
+dash_mcp_flow() {
+  local url
+  if [ "$DASH_STATE" = off ]; then
+    ui_info "The dashboard is off. MCP is served by the dashboard, so turn it on first."
+    [ "$(ask_yes_no "Turn on the dashboard and share it with your team now?" "y")" = true ] || return 0
+    dash_share_flow
+    return 0
+  fi
+  if [ "$DASH_STATE" = shared ]; then
+    dash_record_load
+    if [ "$DASH_REC_WAY" = service ]; then
+      url="http://localhost:8080"
+    else
+      url="${DASH_REC_LINK:-https://$DASH_REC_ADDR}"
+    fi
+  else
+    url="http://localhost:8080"
+  fi
+  url="${url%/}/mcp"
+  {
+    printf '\nkwatch serves a read-only MCP endpoint on the dashboard: %s\n' "$url"
+    [ "$url" = "http://localhost:8080/mcp" ] && printf '(it works while "Open the dashboard" is running)\n'
+    printf '\nSet KWATCH_TOKEN from the dashboard token:\n\n'
+    printf "  export KWATCH_TOKEN=\$(kubectl -n %s get secret %s -o jsonpath='{.data.token}' | base64 -d)\n" "$NAMESPACE" "$(dash_name)"
+    printf '\nClaude Code:\n\n'
+    printf '  claude mcp add --transport http kwatch %s \\\n' "$url"
+    printf '    --header "Authorization: Bearer ${KWATCH_TOKEN}"\n'
+    printf '\nCursor, in .cursor/mcp.json:\n\n'
+    printf '  {\n    "mcpServers": {\n      "kwatch": {\n        "url": "%s",\n' "$url"
+    printf '        "headers": { "Authorization": "Bearer ${KWATCH_TOKEN}" }\n      }\n    }\n  }\n\n'
+  } >&2
+  ui_detail "Keep the token to yourself: it reads everything the dashboard shows."
+  return 0
+}
+
 dash_change_flow() {
   local idx
   dash_record_load
@@ -11824,11 +11859,11 @@ dashboard_flow() {
     printf '\n  Dashboard: %s\n\n' "$(dash_state_text)" >&2
     local -a acts=() labels=()
     case "$DASH_STATE" in
-      off) acts=(local share back); labels=("Turn on, local only" "Share with my team" "Back") ;;
-      local) acts=(open share show reset off back)
-        labels=("Open the dashboard" "Share with my team" "Show my access link and password" "Reset password" "Turn off" "Back") ;;
-      shared) acts=(open show reset change tolocal off back)
-        labels=("Open the dashboard" "Show my access link and password" "Reset password" "Change how it's shared" "Switch to local only" "Turn off" "Back") ;;
+      off) acts=(local share mcp back); labels=("Turn on, local only" "Share with my team" "Connect an AI assistant (MCP)" "Back") ;;
+      local) acts=(open share show reset mcp off back)
+        labels=("Open the dashboard" "Share with my team" "Show my access link and password" "Reset password" "Connect an AI assistant (MCP)" "Turn off" "Back") ;;
+      shared) acts=(open show reset mcp change tolocal off back)
+        labels=("Open the dashboard" "Show my access link and password" "Reset password" "Connect an AI assistant (MCP)" "Change how it's shared" "Switch to local only" "Turn off" "Back") ;;
       *) ui_error "I can't reach your cluster."
          ui_detail "Check that kubectl works: kubectl get nodes"
          ui_pause; break ;;
@@ -11841,6 +11876,7 @@ dashboard_flow() {
       open) dash_open_flow ;;
       show) dash_show_flow; ui_pause ;;
       reset) dash_reset_flow; ui_pause ;;
+      mcp) dash_mcp_flow; ui_pause ;;
       change) dash_change_flow ;;
       tolocal) dash_switch_local_flow; ui_pause ;;
       off) dash_off_flow; ui_pause ;;

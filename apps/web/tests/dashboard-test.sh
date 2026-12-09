@@ -338,6 +338,18 @@ eq "emoji dropped without UTF-8 under NO_COLOR" "$out" "Ingress"
 out=$(TERM=xterm dash_e 🌐 Ingress)
 has "emoji kept normally" "$out" "🌐"
 
+# ---- MCP connect ----------------------------------------------------------------
+NAMESPACE=kwatch; RELEASE=kwatch
+DASH_STATE=local
+out=$(dash_mcp_flow 2>&1 </dev/null)
+has "mcp url" "$out" "http://localhost:8080/mcp"
+has "mcp token command" "$out" "get secret kwatch-dashboard -o jsonpath='{.data.token}'"
+has "mcp claude" "$out" "claude mcp add --transport http kwatch"
+has "mcp cursor" "$out" '"headers": { "Authorization": "Bearer ${KWATCH_TOKEN}" }'
+DASH_STATE=off
+out=$(dash_mcp_flow 2>&1 </dev/null)
+has "mcp off says turn on" "$out" "turn it on first"
+
 # ---- version gate: v1.2.0-rc.N and newer only ---------------------------------------------
 license_is_community() { return 1; }
 for v in v1.1.0 v1.1.0-rc.4 v1.1.9 v1.0.0 v0.10.5 "" garbage; do

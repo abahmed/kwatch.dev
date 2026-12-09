@@ -36,9 +36,17 @@ Credentials are hidden in log lines.
 | Service or Ingress not answering | Ingress, Service, endpoints, backing pods |
 | Admission webhook rejects a change | Webhooks that touch the object, events |
 | Bad rollout | Rollout status, the diff against the last healthy revision |
+| Failed rollout (Deployment, StatefulSet, DaemonSet) | New and previous image, cause, whether the previous version still serves |
 | Expiring or invalid certificate | Certificates |
 | Autoscaling or Job stuck | HPA, Job, quota |
 | Node or control plane trouble | Node, pods on the node, control plane `/readyz` |
+
+## Evidence after the pod is gone
+
+When a pod is deleted, replaced or evicted, kwatch keeps what it saw: the last
+log lines of a crashed container, the containers from the last snapshot (shown
+with an "as of" time) and the warning events of the deleted pod. The incident
+still shows its evidence.
 
 ## How kwatch correlates
 

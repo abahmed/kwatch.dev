@@ -35,6 +35,10 @@ const sidebars: SidebarsConfig = {
       items: [
       'dashboard',
       'dashboard-setup',
+      'incident-lifecycle',
+      'alertmanager',
+      'who-changed-what',
+      'mcp',
       {
         type: 'category',
         label: 'Alerts and channels',
@@ -97,7 +101,7 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Pro',
       collapsible: false,
-      items: ['editions', 'what-kwatch-checks', 'license', 'getting-help'],
+      items: ['editions', 'what-kwatch-checks', 'license', 'runbooks', 'maintenance-holds', 'audit-log', 'getting-help'],
     },
     {
       type: 'category',

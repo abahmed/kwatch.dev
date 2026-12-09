@@ -88,6 +88,16 @@ when Pro turns off.
 To renew, sign in at [app.kwatch.dev](https://app.kwatch.dev), then run the
 installer, open **License / Pro** and choose **Add or replace key**.
 
+## Pro paused
+
+If the license server rate limits a check, kwatch tells you once:
+
+```text
+Pro paused: license check rate limited until 14:30 UTC. kwatch runs as Community until then.
+```
+
+Pro comes back on its own after the time shown.
+
 ## Moving to another cluster
 
 A key is bound to one cluster at a time. There are two ways to move it, and

@@ -1,0 +1,67 @@
+---
+sidebar_position: 7
+title: "Incident lifecycle: how kwatch groups, updates and resolves"
+sidebar_label: Incident lifecycle
+description: How kwatch turns symptoms into one incident, when you hear again, how flapping stays in one thread, and when it resolves.
+keywords: [kwatch incident, incident lifecycle, flapping, reminders, resolve]
+---
+
+# 🎯 Incident lifecycle
+
+Symptoms join one incident. You hear again only when something material
+changes, and once more when it is resolved.
+
+## The four states
+
+| State | What it means |
+|---|---|
+| Settling | Symptoms are still arriving. kwatch waits and merges them. |
+| Open | One message: what broke, why, who changed it, what to do. |
+| Recovering | Pods are healthy again. kwatch confirms it holds. |
+| Resolved | One closing message. |
+
+## The stages, in order
+
+1. **Settle.** Findings wait briefly, about 75 seconds (15 for pages), so one
+   failure becomes one message.
+2. **Announce.** The first message names the cause and the fix.
+3. **Update.** An open incident speaks again on a new cause, a wider impact or a
+   change in replicas, at most once every 10 minutes.
+4. **Recover and hold.** When the last failure is gone, kwatch waits 3 minutes
+   before it resolves.
+5. **Resolve.** One closing message.
+
+## Flapping
+
+A failure that comes back inside the hold returns the incident to Open without
+a message. After 3 recoveries in 30 minutes the incident becomes Flapping and
+sends one update. Flapping gets one thread, not fifty alerts. A failure that
+returns within an hour reopens the same incident.
+
+## Reminders
+
+A still-open page is said again after 6 hours, then weekly. Other incidents are
+reminded weekly. A problem with no news for 7 days is lowered from urgent to
+needs attention.
+
+## The resolve message
+
+```text
+✅ checkout in shop is healthy again. Prometheus alert HighErrorRate resolved at 14:41. It was failing for 36 minutes.
+```
+
+## Threads
+
+With <span className="kw-pro">Pro</span>, updates arrive in one thread on Slack.
+In Community they arrive as short follow-up messages.
+
+## Seen before
+
+A message says when a failure repeats: `Seen 3 times in the last 30 days.`
+Community shows the count. With Pro, it adds `Last fixed by alice, rollback to
+revision 13 (2d ago).` Only past facts are shown.
+
+## Related
+
+- [Maintenance holds](/maintenance-holds)
+- [Who changed what](/who-changed-what)

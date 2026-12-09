@@ -7,8 +7,16 @@ sidebar_position: 2
 
 # Replication and failover
 
-:::note No high availability in v1
-kwatch runs as one pod, in Community and in Pro. There is no second replica to take over. If the pod is down, kwatch is not watching until Kubernetes restarts it.
+A standby replica takes over automatically. kwatch holds a Kubernetes Lease named `kwatch-leader` (an installation-specific name, set with `KWATCH_LEADER_ELECTION_NAME`, when `POD_NAME` is set). The holder renews it every 5 seconds and has 20 seconds to renew; the lease lasts 30 seconds. If the holder stops, a standby takes over within about 30 seconds.
+
+```bash
+kubectl -n kwatch get lease
+```
+
+The `HOLDER` column shows which pod leads. During a rolling update the new pod waits for the Lease and takes over once the old one lets go, so a rolling update is invisible when two replicas run.
+
+:::note One pod by default
+kwatch runs one replica by default, in Community and in Pro. The state volume is `ReadWriteOnce`, so a standby needs to reach the same volume. If the only pod is down, kwatch is not watching until Kubernetes restarts it.
 :::
 
 By default kwatch runs **one replica** with the `Recreate` strategy. Its state lives in a file on a PersistentVolumeClaim mounted at `/var/lib/kwatch`. A Kubernetes Lease is used only as a **lock**: it stops two processes from writing the volume at once. There is no second Pod by default and no kwatch self-failover. If the Pod or its node fails, Kubernetes restarts the Pod and kwatch resumes from the volume.

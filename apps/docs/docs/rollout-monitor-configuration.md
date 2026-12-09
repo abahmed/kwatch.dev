@@ -23,6 +23,23 @@ the exact cause still depends on the new Pods and their Events.
 
 There is no on/off switch for this detector: kwatch always watches every supported resource. To silence a known, intentional case use `silences` or a maintenance annotation (see [General configuration](/general-configuration)).
 
+## What the report says
+
+A failed rollout of a Deployment, StatefulSet or DaemonSet gets one report. It
+names the workload, the new image, the previous image and the cause. When the
+previous version is still serving, it says so.
+
+```text
+🟠 queue in streaming (prod-eu-1): the new version (queue:5) keeps failing; the previous version (queue:4) is still serving. Fix: change the image of container app in statefulset/queue.
+```
+
+When the new pods run but never pass their readiness check, the report says
+its new pods run but never become ready:
+
+```text
+🟠 ledger is failing in shop (prod-eu-1) after the 10:05 UTC release of registry.example.com/ledger:10, and its new pods run but never become ready. The previous image was registry.example.com/ledger:9.
+```
+
 ## Investigate a stuck rollout
 
 Start with the Deployment and its rollout status:

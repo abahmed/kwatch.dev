@@ -117,7 +117,8 @@ dashboard an address without a DNS step.
 Pick this when your cluster uses Gateways (the newer kind of front door) or Istio
 rather than Ingress. The
 installer adds an HTTPRoute (Gateway API) or a VirtualService (Istio) to a
-Gateway you choose. It never edits the Gateway itself.
+Gateway you choose. It never edits the Gateway itself. With an HTTPRoute, your
+alerts include the dashboard link built from the route's hostname and path.
 
 ### OpenShift Route
 

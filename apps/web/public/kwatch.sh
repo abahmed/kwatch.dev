@@ -11802,7 +11802,7 @@ dash_mcp_flow() {
   if [ "$DASH_STATE" = shared ]; then
     dash_record_load
     if [ "$DASH_REC_WAY" = service ]; then
-      url="http://localhost:8080"
+      url="https://localhost:8080"
     else
       url="${DASH_REC_LINK:-https://$DASH_REC_ADDR}"
     fi
@@ -11812,7 +11812,11 @@ dash_mcp_flow() {
   url="${url%/}/mcp"
   {
     printf '\nkwatch serves a read-only MCP endpoint on the dashboard: %s\n' "$url"
-    [ "$url" = "http://localhost:8080/mcp" ] && printf '(it works while "Open the dashboard" is running)\n'
+    if [ "$url" = "http://localhost:8080/mcp" ]; then
+      printf '(or the port "Open the dashboard" shows), while it is running\n'
+    elif [ "$url" = "https://localhost:8080/mcp" ]; then
+      printf '\nThe Service is not public. Port-forward it first and keep this running:\n\n  kubectl -n %s port-forward svc/%s 8080:%s\n' "$NAMESPACE" "$(dash_name)" "$DASH_PORT"
+    fi
     printf '\nSet KWATCH_TOKEN from the dashboard token:\n\n'
     printf "  export KWATCH_TOKEN=\$(kubectl -n %s get secret %s -o jsonpath='{.data.token}' | base64 -d)\n" "$NAMESPACE" "$(dash_name)"
     printf '\nClaude Code:\n\n'

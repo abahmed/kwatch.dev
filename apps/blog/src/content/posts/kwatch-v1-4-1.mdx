@@ -1,0 +1,43 @@
+---
+title: 'kwatch v1.4.1: dashboard links for HTTPRoute'
+description: 'kwatch v1.4.1 gives a dashboard exposed through a Gateway API HTTPRoute its link in alerts, incident messages and dashboard pages.'
+date: 2026-12-09
+author: abdelrahman
+tags: ['Releases']
+draft: false
+---
+
+kwatch v1.4.1 shows the public address of a dashboard exposed through a Gateway API HTTPRoute.
+
+## Update in one command
+
+The installer walks you through the upgrade. Choose Upgrade from its menu.
+
+```bash
+bash <(curl -fsSL https://kwatch.dev/kwatch.sh)
+```
+
+Already use Helm? The chart ships with v1.4.1 too.
+
+```bash
+helm repo update
+helm upgrade kwatch kwatch/kwatch \
+  --namespace kwatch \
+  --values values.yaml
+```
+
+## Your HTTPRoute address, wherever it shows up
+
+kwatch now keeps an HTTPRoute's hostnames and match paths, and a Gateway's listener protocol and hostname. The route's public address is known, so:
+
+- A dashboard exposed through an HTTPRoute gets its link in alert messages and incident messages.
+- Dashboard pages show the route's public address.
+- A hostname edit on a route is reported as a change.
+
+## Thank you
+
+This improvement comes from augustasvilc, who reported [#644](https://github.com/abahmed/kwatch/issues/644) and contributed [#645](https://github.com/abahmed/kwatch/pull/645). Thank you.
+
+The full list is in the [v1.4.1 release notes](https://github.com/abahmed/kwatch/releases/tag/v1.4.1). The [upgrade page](https://docs.kwatch.dev/upgrading) in the docs has more.
+
+kwatch is source available under ELv2.

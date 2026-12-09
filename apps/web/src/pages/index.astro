@@ -87,7 +87,7 @@ const faq: [string, string, [string, string]?][] = [
   ['Will it work on my cluster?', 'kwatch runs on any conformant Kubernetes cluster. The installer checks your cluster before it changes anything.'],
   ['Does it replace Prometheus?', 'No. Keep your metrics. kwatch answers a different question: when something breaks, what caused it and what to do.'],
   ['What permissions does it need?', 'Read access to the resources it watches, through Kubernetes permissions (RBAC) that decide what kwatch may read. It writes only its own lock and license record in its own namespace, and never changes your workloads.'],
-  ['What if the kwatch pod restarts?', 'A standby replica takes over within seconds, so watching never pauses. Run two replicas and a rolling update is invisible.'],
+  ['What if the kwatch pod restarts?', 'Run two replicas and a standby takes over within about 30 seconds, picking up where the first left off.'],
   ['How do I know kwatch itself is working?', 'kwatch has a health page and alerts you about itself. With Pro, it also pings an outside service on a schedule, so you hear when it goes quiet.'],
   ['Why is Pro free?', "We want kwatch proven on real clusters first. During early access, each cluster gets Pro free for 3 months. After early access, Pro is $49 per cluster per month, announced in advance."],
 ];

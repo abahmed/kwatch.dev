@@ -345,7 +345,7 @@ out=$(dash_mcp_flow 2>&1 </dev/null)
 has "mcp url" "$out" "http://localhost:8080/mcp"
 has "mcp token command" "$out" "get secret kwatch-dashboard -o jsonpath='{.data.token}'"
 has "mcp claude" "$out" "claude mcp add --transport http kwatch"
-has "mcp cursor" "$out" '"headers": { "Authorization": "Bearer ${KWATCH_TOKEN}" }'
+has "mcp cursor" "$out" '"headers": { "Authorization": "Bearer ${env:KWATCH_TOKEN}" }'
 DASH_STATE=off
 out=$(dash_mcp_flow 2>&1 </dev/null)
 has "mcp off says turn on" "$out" "turn it on first"

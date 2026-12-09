@@ -48,7 +48,7 @@ Cursor, in `.cursor/mcp.json`:
   "mcpServers": {
     "kwatch": {
       "url": "https://kwatch.example.com/mcp",
-      "headers": { "Authorization": "Bearer ${KWATCH_TOKEN}" }
+      "headers": { "Authorization": "Bearer ${env:KWATCH_TOKEN}" }
     }
   }
 }

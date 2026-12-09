@@ -11820,7 +11820,7 @@ dash_mcp_flow() {
     printf '    --header "Authorization: Bearer ${KWATCH_TOKEN}"\n'
     printf '\nCursor, in .cursor/mcp.json:\n\n'
     printf '  {\n    "mcpServers": {\n      "kwatch": {\n        "url": "%s",\n' "$url"
-    printf '        "headers": { "Authorization": "Bearer ${KWATCH_TOKEN}" }\n      }\n    }\n  }\n\n'
+    printf '        "headers": { "Authorization": "Bearer ${env:KWATCH_TOKEN}" }\n      }\n    }\n  }\n\n'
   } >&2
   ui_detail "Keep the token to yourself: it reads everything the dashboard shows."
   return 0

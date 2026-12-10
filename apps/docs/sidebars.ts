@@ -19,6 +19,7 @@ const sidebars: SidebarsConfig = {
         'kwatch-sh',
         'verify-installer',
         'update',
+        'upgrade-from-0-10',
         'upgrading',
       ],
     },

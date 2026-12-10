@@ -146,6 +146,7 @@ kwatch also redacts credentials and random-looking tokens from logs and messages
 
 ## What next
 
+- Running kwatch v0.10.x? Follow [Upgrade from v0.10.x](/upgrade-from-0-10).
 - Need the full lifecycle and troubleshooting guide? Read [Installation](/installation).
 - Want Slack, Discord, email, or PagerDuty? Open [Channels](/channels).
 - See the [incident lifecycle](/incident-lifecycle).

@@ -79,6 +79,12 @@ log lines of a crashed container, the containers from the last snapshot (shown
 with an "as of" time) and the warning events of the deleted pod. The incident
 still shows its evidence.
 
+## 🧪 How kwatch handles the hard cases
+
+- **Cause not found yet.** In the dashboard, when kwatch has no cause it says so and lists what it checked, instead of guessing.
+- **Secrets stay out of the evidence.** Values in logs and messages are redacted before anything is sent. See [what kwatch redacts](/security-and-data#what-kwatch-redacts).
+- **Termination reasons.** kwatch names grace-period kills, preemption and admission rejections apart, each with the reason Kubernetes recorded.
+
 ## How kwatch correlates
 
 - **Log signature to cluster object.** A line such as a refused connection is

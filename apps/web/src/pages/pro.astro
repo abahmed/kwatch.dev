@@ -38,13 +38,15 @@ const groups: { name: string; rows: [string, Cell, Cell?][] }[] = [
     ['Maintenance holds: annotate a workload and kwatch stays quiet until the window ends.', false],
   ]},
   { name: 'Send it on', rows: [
-    ['One alert channel', true],
-    ['All channels', false],
+    ['One channel', true],
+    ['50+ channels', false],
     ['Routing by namespace and severity', false],
   ]},
   { name: 'Look back', rows: [
     ['Incident history', false],
     ['Read-only dashboard', false],
+    ['Releases and weekly summary in the dashboard', false],
+    ['MCP endpoint', false],
     ['Prometheus metrics', false],
     ['Status page and heartbeat', false],
     ['Audit log: one JSON line for every decision kwatch makes, ready for your log pipeline.', false],
@@ -116,7 +118,14 @@ const faq: [string, string][] = [
       <li><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="18" cy="18" r="10"/><path d="M26 26l9 9"/></svg><h3>The real cause</h3><p>Proof and confidence, in the alert.</p></li>
       <li><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="12" r="6"/><path d="M8 35c1-8 6-12 12-12s11 4 12 12"/></svg><h3>Who changed it</h3><p>The change just before, and who made it.</p></li>
       <li><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 11l9 9-9 9"/><path d="M20 30h13"/></svg><h3>The fix to run</h3><p>One command, ready to copy.</p></li>
-      <li><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="9" cy="20" r="4"/><circle cx="31" cy="9" r="4"/><circle cx="31" cy="31" r="4"/><path d="M13 19l14-8M13 21l14 8"/></svg><h3>Alerts where your team looks</h3><p>All 50+ channels, routed by namespace and severity.</p></li>
+      <li><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="9" cy="20" r="4"/><circle cx="31" cy="9" r="4"/><circle cx="31" cy="31" r="4"/><path d="M13 19l14-8M13 21l14 8"/></svg><h3>Alerts where your team looks</h3><p>50+ channels on Pro, routed by namespace and severity.</p></li>
+      </ul>
+      <ul id="after-the-alert" class="tiles tiles-more">
+      <li><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 12l15 8-15 8"/><path d="M20 20h15"/></svg><h3>Closed where it opened.</h3><p>Causes reach PagerDuty, Opsgenie, incident.io, Jira and ServiceNow, and the incident closes there when kwatch resolves it.</p></li>
+      <li><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 8h28v24H6z"/><path d="M6 16h28M16 16v16"/></svg><h3>Releases at a glance.</h3><p>The dashboard lists the last 24 hours of releases, how many went wrong, and the undo command.</p></li>
+      <li><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="14"/><path d="M20 20h14"/></svg><h3>The week in one line.</h3><p>Median time to resolve and how the week went.</p></li>
+      <li><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 20h10M15 20l10-10h10M15 20h20M15 20l10 10h10"/></svg><h3>Keep Prometheus.</h3><p>Point Alertmanager at kwatch and each alert arrives with its cause.</p></li>
+      <li><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 20h10M15 20l10-10h10M15 20l10 10h10"/></svg><h3>Read by your tools.</h3><p>Claude Code, Cursor and other MCP clients read incidents through the dashboard.</p></li>
       </ul>
     </div>
   </section>
@@ -212,6 +221,8 @@ const faq: [string, string][] = [
   .tiles { list-style: none; padding: 0; margin: 36px 0 0; display: grid; gap: 16px; }
   @media (min-width: 561px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (min-width: 1000px) { .tiles { grid-template-columns: 1.3fr 1fr 1fr 1.3fr; } }
+  .tiles-more { margin-top: 16px; }
+  @media (min-width: 1000px) { .tiles-more { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .tiles li { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 24px; min-width: 0; }
   .tiles svg { width: 40px; height: 40px; stroke: var(--text); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .tiles h3 { font: 700 22px/1.15 var(--font-display); letter-spacing: -0.02em; margin-top: 18px; }

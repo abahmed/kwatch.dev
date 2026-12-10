@@ -38,6 +38,7 @@ const sidebars: SidebarsConfig = {
       'dashboard-setup',
       'incident-lifecycle',
       'alertmanager',
+      'incident-tools',
       'who-changed-what',
       'mcp',
       {

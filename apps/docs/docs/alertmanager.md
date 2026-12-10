@@ -8,14 +8,42 @@ keywords: [kwatch Alertmanager, Prometheus alerts, webhook receiver, /api/alerts
 
 # 📣 Alertmanager <span className="kw-pro">Pro</span>
 
-Keep Prometheus. kwatch tells you why. Alertmanager keeps routing as it does
+Keep Prometheus. kwatch explains why. Alertmanager keeps routing as it does
 today; kwatch receives the same alert and sends the cause to the channels you
 already set up. Alertmanager reaches kwatch over the cluster network, and kwatch
 calls nothing outside.
 
-The alert is evidence on the incident of the workload it names. kwatch never
-opens an incident from an alert label alone. Alertmanager is part of Pro, which
-is free during early access.
+Each alert joins the incident of the workload it names. Alertmanager is part of
+Pro, which is free during early access.
+
+## How it flows
+
+1. Alertmanager sends the alert to kwatch.
+2. kwatch attaches it as evidence to the workload's incident.
+3. The cause goes to your channels. When the alert resolves, the
+   [incident resolves](/incident-lifecycle#the-resolve-message) too.
+
+## In short
+
+In kwatch, turn the receiver on:
+
+```yaml
+alertmanager:
+  enabled: true
+  port: 8062
+  token: ${file:/var/run/secrets/kwatch/alertmanager-token}
+```
+
+In Alertmanager, add the receiver (the full block with authorization is under
+[Alertmanager config](#alertmanager-config)):
+
+```yaml
+receivers:
+  - name: kwatch
+    webhook_configs:
+      - url: http://kwatch-alertmanager.kwatch.svc:8062/api/alerts/alertmanager
+        send_resolved: true
+```
 
 ## Before you start
 

@@ -148,6 +148,7 @@ kwatch also redacts credentials and random-looking tokens from logs and messages
 
 - Need the full lifecycle and troubleshooting guide? Read [Installation](/installation).
 - Want Slack, Discord, email, or PagerDuty? Open [Channels](/channels).
+- See the [incident lifecycle](/incident-lifecycle).
 - Want to change thresholds or silence known noise? Read [Configuration](/general-configuration).
 - Want to understand the installer? Read [kwatch.sh manager](/kwatch-manager).
 - Want the Pro features? Read [Community vs Pro](/editions) and [License](/license).

@@ -8,8 +8,7 @@ keywords: [kwatch status, test alert, last seen, silent, heartbeat, troubleshoot
 
 # Is kwatch working?
 
-kwatch runs as **one pod**. There is no high availability in v1: if that pod is
-down, kwatch is not watching until Kubernetes restarts it. So it is worth
+kwatch runs as **one pod**. If that pod is down, kwatch is not watching until Kubernetes restarts it, and it resumes from its state volume (see [Replication and failover](/operations/replication-and-failover)). It is worth
 knowing how to check that it is alive, and that its alerts can reach you.
 
 ## Check it yourself
@@ -30,6 +29,24 @@ knowing how to check that it is alive, and that its alerts can reach you.
 If the test does not arrive, see the [silent failures](#common-silent-failures)
 below.
 
+## What you hear from kwatch itself
+
+When one of its own parts stays degraded for 10 minutes, kwatch sends a
+low-priority message about itself. It never pages and is capped at 6 a day. Set
+`app.disableSelfAlerts: true` to turn it off. Route it with the reason
+`kwatch_degraded`.
+
+## Where to look
+
+kwatch serves a health page on port 8060:
+
+| Path | Shows |
+|---|---|
+| `/healthz` | The process is alive |
+| `/readyz` | Monitoring is ready |
+| `/health` | Degraded parts, as short reason codes |
+| `/status` | Open incidents and what kwatch cannot see (Pro, opt-in with `healthCheck.statusEndpoint`) |
+
 ## Last seen in the app
 
 With an active Pro license, kwatch makes a daily license check.
@@ -43,7 +60,7 @@ below (<span className="kw-pro">Pro</span>).
 ## Your own heartbeat URL <span className="kw-pro">Pro</span>
 
 If you want a message when kwatch goes quiet, point kwatch at a monitor you
-own. See [Heartbeat monitor](/heartbeat-monitor-configuration).
+choose. kwatch pings it on a schedule, so silence is noticed. See [Heartbeat monitor](/heartbeat-monitor-configuration).
 
 ## Common silent failures
 

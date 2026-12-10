@@ -39,6 +39,7 @@ const catches = [
   ['Services nobody can reach', 'A service with nothing behind it, or traffic rules that block it', 'No endpoints, Ingress, NetworkPolicy'],
   ['Certificates about to expire', 'Security certificates that are close to expiring or already invalid', 'TLS certificates'],
   ['The cluster itself', 'The parts that run Kubernetes, DNS, and the checks that approve or reject changes', 'API server, etcd, DNS, admission webhooks'],
+  ['Failed rollouts', 'A rollout that stalls or rolls back comes with a report: which version, which pods, and why.', 'Deployment, StatefulSet'],
   ['Custom add-ons', 'Failing conditions on resources that other tools add to your cluster', 'Custom resources (CRDs)'],
 ];
 
@@ -73,10 +74,10 @@ const benefits = [
 ];
 
 const timeline = [
-  ['03:07', 'Opened: checkout-api crash-looping, cause found'],
-  ['03:11', 'Update: cart-svc now affected too'],
-  ['03:16', 'Fix detected: checkout-config rolled back'],
-  ['03:21', 'Resolved after 14 minutes'],
+  ['03:05', 'Settling · Symptoms are still arriving. kwatch waits and merges them.'],
+  ['03:07', 'Open · One message: what broke, why, who changed it, what to do.'],
+  ['03:16', 'Recovering · Pods are healthy again. kwatch confirms it holds.'],
+  ['03:21', 'Resolved · One closing message. Flapping gets one thread, not fifty alerts.'],
 ];
 
 const faq: [string, string, [string, string]?][] = [
@@ -86,6 +87,8 @@ const faq: [string, string, [string, string]?][] = [
   ['Will it work on my cluster?', 'kwatch runs on any conformant Kubernetes cluster. The installer checks your cluster before it changes anything.'],
   ['Does it replace Prometheus?', 'No. Keep your metrics. kwatch answers a different question: when something breaks, what caused it and what to do.'],
   ['What permissions does it need?', 'Read access to the resources it watches, through Kubernetes permissions (RBAC) that decide what kwatch may read. It writes only its own lock and license record in its own namespace, and never changes your workloads.'],
+  ['What if the kwatch pod restarts?', 'Open incidents are saved on a volume, so after a restart kwatch resumes them and tells you only what is new.'],
+  ['How do I know kwatch itself is working?', 'kwatch has a health page and alerts you about itself. With Pro, it also pings an outside monitor you choose on a schedule, so you hear when it goes quiet.'],
   ['Why is Pro free?', "We want kwatch proven on real clusters first. During early access, each cluster gets Pro free for 3 months. After early access, Pro is $49 per cluster per month, announced in advance."],
 ];
 
@@ -194,7 +197,7 @@ const jsonLd = [
       <li>
         <p class="eyebrow">1 — watch</p>
         <h3>Keeps a live map of your cluster</h3>
-        <p>Pods, workloads, nodes, volumes, configs, services and certificates, how they connect, and every change made to them, with who made it.</p>
+        <p>Pods, workloads, nodes, volumes, configs, services and certificates, how they connect, and every change made to them: configs, secrets, permissions, images, replicas, taints, labels, network rules, quotas and disruption budgets, with who made it.</p>
       </li>
       <li>
         <p class="eyebrow">2 — trace</p>
@@ -210,7 +213,7 @@ const jsonLd = [
       <li>
         <p class="eyebrow">3 — tell</p>
         <h3>Sends one message, then stays quiet</h3>
-        <p>Symptoms join one incident. You hear again only when something material changes, and once more when it's resolved.</p>
+        <p>Symptoms join one incident. You hear again only when something material changes, and once more when it's resolved. The evidence is kept after the pod is gone.</p>
       </li>
     </ol>
   </section>
@@ -245,7 +248,7 @@ const jsonLd = [
       <h2 class="display h2-md">Quiet by default.</h2>
       <p class="quiet-lede">No repeats every five minutes, no flapping storms. kwatch waits for failures to settle, merges what belongs together and speaks when there is news.</p>
       <p class="quiet-note">Updates arrive in one thread on Slack with Pro; in Community they arrive as short follow-up messages.</p>
-      <p class="quiet-note">Maintenance windows and routing are part of Pro.</p>
+      <p class="quiet-note">Planned work stays quiet too. With Pro, annotate a workload with <code>kwatch.dev/maintenance</code> and kwatch holds its alerts until the window ends.</p>
     </div>
     <ol class="timeline">
       {timeline.map(([t, text]) => (
@@ -298,7 +301,7 @@ const jsonLd = [
           <li><strong>Know who changed it.</strong> Alerts show who changed what, and when.</li>
           <li><strong>Fix it faster.</strong> Each message ends with the command to run.</li>
           <li><strong>Hear it where you work.</strong> All providers, with routing and threads.</li>
-          <li><strong>See the whole picture.</strong> A read-only dashboard with browser notifications, plus an audit log, maintenance holds and runbook links.</li>
+          <li><strong>See the whole picture.</strong> A read-only dashboard with browser notifications and a live incidents API, plus an audit log, maintenance holds and a runbook link on every cause.</li>
         </ul>
         <dl class="rows"><div><dt>Support</dt><dd>Dedicated support.</dd></div></dl>
         <Fragment slot="footer">
@@ -443,6 +446,7 @@ const jsonLd = [
   .catches-sub { color: var(--text-soft); font-size: 18px; }
   .grid { list-style: none; padding: 0; margin-top: 48px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
   .grid li { background: var(--bg); padding: 22px; }
+  .grid li:last-child:nth-child(4n + 1) { grid-column: 1 / -1; }
   .cell-name { font-weight: 600; }
   .cell-text { margin-top: 6px; font-size: 14px; color: var(--text-muted); }
 
@@ -505,6 +509,7 @@ const jsonLd = [
     .steps > li, .steps > li:first-child, .steps > li:last-child { padding: 28px 0; border-right: 0; border-bottom: 1px solid var(--line); }
     .catches-head, .quiet { grid-template-columns: 1fr; gap: 28px; }
     .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid li:last-child:nth-child(4n + 1) { grid-column: 1 / -1; }
     .quick-steps { grid-template-columns: 1fr; gap: 24px; }
     .benefits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .cta-inner { padding-block: 64px; justify-content: flex-start; }

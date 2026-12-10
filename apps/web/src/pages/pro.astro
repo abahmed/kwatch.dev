@@ -24,6 +24,8 @@ const groups: { name: string; rows: [string, Cell, Cell?][] }[] = [
     ['Full proof and confidence', false],
     ['One machine behind many failures', false],
     ['Recent changes and who made them', false],
+    ['Who changed it: changes to configs, secrets, permissions, images, replicas, taints, labels, network rules, quotas and disruption budgets, with the author and a link to the commit in your GitOps setup.', false],
+    ['Runbook per cause: each cause links to your own runbook.', false],
     ['Affected services and logs', false],
   ]},
   { name: 'Know what to do', rows: [
@@ -32,7 +34,8 @@ const groups: { name: string; rows: [string, Cell, Cell?][] }[] = [
   { name: 'Fewer, better alerts', rows: [
     ['One incident per cause', true],
     ['Noise control and silences', true],
-    ['Flapping control and maintenance windows', false],
+    ['Flapping control', false],
+    ['Maintenance holds: annotate a workload and kwatch stays quiet until the window ends.', false],
   ]},
   { name: 'Send it on', rows: [
     ['One alert channel', true],
@@ -44,7 +47,9 @@ const groups: { name: string; rows: [string, Cell, Cell?][] }[] = [
     ['Read-only dashboard', false],
     ['Prometheus metrics', false],
     ['Status page and heartbeat', false],
-    ['Audit log and runbooks', false],
+    ['Audit log: one JSON line for every decision kwatch makes, ready for your log pipeline.', false],
+    ['Incidents API: read-only incidents and a live event stream for your own tools.', false],
+    ['Outside heartbeat: kwatch pings a monitor you choose on a schedule, so silence is noticed.', false],
   ]},
   { name: 'Support', rows: [
     ['GitHub issues and Discussions', true],

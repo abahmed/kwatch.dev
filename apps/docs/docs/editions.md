@@ -28,6 +28,8 @@ access, Pro is $49 per cluster per month, announced in advance.
 | Delivery | 1 provider, namespace filters and silences | All providers, routing by scope, threads, text templates, audit log |
 | Operations | RBAC audit, secret redaction, health | Prometheus `/metrics`, `/status` (text and JSON), severity overrides, maintenance holds, runbook links, heartbeat, flight recorder and `replay-export` |
 | Dashboard | None | Read-only web dashboard, with browser notifications (Web Push) when it is closed |
+| Context | None | Who changed it (author and a link to the commit or GitOps application), a runbook link on every cause, maintenance holds for planned work |
+| Integrations | None | Incidents API with a live event stream, Alertmanager receiver, read-only MCP endpoint, audit log, outside heartbeat monitor |
 | Support | GitHub issues and Discussions | Dedicated support: installation help, feature requests and fixes first |
 
 The per-capability list is on the [Pro page](https://kwatch.dev/pro) and in the

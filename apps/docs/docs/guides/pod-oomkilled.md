@@ -32,6 +32,12 @@ kubectl get pod <pod> -n <namespace> -o yaml
 kubectl top pod -n <namespace>
 ```
 
+## 🗂️ The evidence is kept after the pod is gone
+
+If the pod is deleted or replaced, the incident keeps the last log lines, the
+containers from the last snapshot (with an "as of" time) and the warning events
+of the deleted pod. Read them in the dashboard's incident page.
+
 ## 🎯 What kwatch sends
 
 The message reads like this.

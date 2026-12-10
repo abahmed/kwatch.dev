@@ -103,3 +103,10 @@ Do not point kwatch at PagerDuty or Opsgenie directly. Opsgenie heartbeat pings 
 - [General configuration](/general-configuration) and the [generated configuration reference](/reference/generated/configuration)
 - [Community vs Pro](/editions)
 - [Troubleshoot missing or delayed alerts](/operations/troubleshooting)
+
+## What you hear, where to look
+
+Besides the outside ping, kwatch alerts you about itself when one of its own
+parts stays degraded for 10 minutes (low priority, never pages). Its health page
+lives on port 8060 at `/healthz`, `/readyz`, `/health` and `/status`. See
+[Is kwatch working?](/operations/is-kwatch-working).

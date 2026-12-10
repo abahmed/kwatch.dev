@@ -192,3 +192,17 @@ How kwatch is doing.
   token.
 
 The example values above are illustrative.
+
+## `GET /api/events`
+
+A server-sent event stream that says when incidents changed, so your own tools
+can follow along without polling. Read the stream, then refetch
+`/api/incidents`.
+
+```bash
+curl -N -H "Authorization: Bearer $TOKEN" http://localhost:8061/api/events
+```
+
+The stream is read-only like the rest of the API. kwatch also serves
+[MCP](/mcp) on `/mcp` for AI tools, and takes Prometheus alerts through the
+[Alertmanager receiver](/alertmanager) on its own port.

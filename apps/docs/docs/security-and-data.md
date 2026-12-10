@@ -31,9 +31,11 @@ more. It never needs write access to the workloads it watches.
 
 ### Secrets: the installer asks
 
-The installer asks one question: **Let kwatch read Secrets in this cluster?**
+The installer asks one question: **Let kwatch read Secrets to catch missing keys and Secret changes?** The default is Yes.
 
-- **Yes** installs the standard manifest.
+- **Yes** installs the standard manifest. kwatch reads Secret values only to
+  compare them: it keeps a keyed hash to see that a Secret changed and never
+  stores the values.
 - **No** installs the manifest without Secrets: the same permissions, minus
   Secrets. Everything else is watched as usual, and checks that need Secrets
   say they cannot verify instead of guessing.

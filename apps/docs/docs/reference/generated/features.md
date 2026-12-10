@@ -57,3 +57,5 @@ generated: true
 | `delivery.audit-log` | runtime | Write a JSON line for every incident decision | `none` |
 | `delivery.heartbeat` | runtime | Ping an external monitor so it notices when kwatch stops | `none` |
 | `security.rbac-audit` | runtime | Report missing permissions | `none` |
+| `alertmanager-receiver` | runtime | Receive Alertmanager alerts and attach them to the incident of the workload they name | `analysis.root-cause` |
+| `dashboard.mcp` | runtime | Serve read-only incident tools to MCP clients on the dashboard listener | `analysis.root-cause` |

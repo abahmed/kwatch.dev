@@ -351,5 +351,23 @@
     "description": "Report missing permissions",
     "deps": [],
     "tier": "community"
+  },
+  {
+    "id": "alertmanager-receiver",
+    "lifecycle": "runtime",
+    "description": "Receive Alertmanager alerts and attach them to the incident of the workload they name",
+    "deps": [
+      "analysis.root-cause"
+    ],
+    "tier": "pro"
+  },
+  {
+    "id": "dashboard.mcp",
+    "lifecycle": "runtime",
+    "description": "Serve read-only incident tools to MCP clients on the dashboard listener",
+    "deps": [
+      "analysis.root-cause"
+    ],
+    "tier": "pro"
   }
 ]

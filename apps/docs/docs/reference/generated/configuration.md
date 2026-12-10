@@ -28,6 +28,7 @@ generated: true
 | `investigation.logs` | boolean | `true` | active | Read container logs for Pro evidence (redacted, bounded); false reads no log and shows the log section as turned off. |
 | `investigation.sampleLogs` | boolean | `true` | active | Sample a bounded slice of the logs of Running and Ready pods for a burst of errors (redacted); false reads none. |
 | `watch.configmaps` | boolean | `true` | active | Watch ConfigMaps (values hashed; host and endpoint values kept); false removes ConfigMap RBAC and ConfigMap-based checks report that they cannot verify. |
+| `alertmanager.namespaces` | list | `null` | active | Namespaces the receiver accepts alerts for; empty means every namespace kwatch watches. |
 
 ## Alerts
 
@@ -89,6 +90,10 @@ generated: true
 | `state.maxSizeMiB` | integer | `0` | active | Size in MiB the state file is kept under, between 256 and 16384; 0 keeps 512. Keep it at or under a quarter of the volume. Needs a restart. |
 | `upgrader.notifyProviders` | list | `null` | active | Configured alert provider names that receive the update notice; empty sends it to every provider. |
 | `state.encryption.enabled` | boolean | `false` | active | Encrypt the state file at rest with AES-256-GCM. The key lives in the Secret kwatch-state-key in kwatch's namespace. Turning it on encrypts the existing file during the next compaction pass; turning it off writes it back plain. kwatch refuses to start if the key Secret cannot be used. Needs a restart. |
+| `alertmanager.enabled` | boolean | `false` | active | Receive Alertmanager alerts on a separate listener and attach each to the incident of the workload it names; Pro only, off by default. |
+| `alertmanager.port` | integer | `8062` | active | Port for the Alertmanager receiver; must not equal healthCheck.port or dashboard.port. |
+| `alertmanager.labels` | json | `null` | active | Maps a field (namespace, pod, container, deployment, statefulset, daemonset, job, cronjob, node, service) to the label names it is read from, replacing that field's defaults. |
+| `alertmanager.rateLimit.perMinute` | integer | `60` | active | Requests per minute the receiver accepts from one source address. |
 
 ## Security
 
@@ -107,6 +112,9 @@ generated: true
 | `redact.entropy` | boolean | `true` | active | Redact tokens that look random, such as keys in formats no pattern knows; on in every edition. KWATCH_REDACT_ENTROPY overrides it. |
 | `redact.allow` | list | `null` | active | Patterns (whole-token match) whose tokens the entropy rule keeps; never overrides a key or format rule. |
 | `redact.extraPatterns` | list | `null` | active | Your own redaction patterns as name and pattern pairs (at most 20, 200 characters each); every match is redacted and group 1 stays visible. A bad pattern stops startup. |
+| `alertmanager.token` | string | `empty` | active | Bearer token Alertmanager sends, at least 24 characters; required when the receiver is on. Use $&#123;file:/path&#125; to read it from a mounted Secret. |
+| `alertmanager.tls.certFile` | string | `empty` | active | Certificate file kwatch serves on the receiver port itself (with keyFile). |
+| `alertmanager.tls.keyFile` | string | `empty` | active | Key file for alertmanager.tls.certFile. |
 
 ## Noise reduction
 

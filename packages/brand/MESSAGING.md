@@ -111,8 +111,7 @@ https://docs.kwatch.dev/glossary (anchors `#pod`, `#node`, `#namespace`,
 ## 7. Editions
 
 - Community: free forever, no account, no key.
-- Pro: free during early access. One license runs one cluster; up
-  to 2 per account or company. Approved phrase: `No credit card or commitment to get early access.` Use at most once per page.
+- Pro: free during early access. One license runs one cluster; up to 5 clusters per company with a work email, 2 with a personal email. Need more? Ask from your account. (canonical cap line; use it once per page.) Approved phrase: `No credit card or commitment to get early access.` Use at most once per page.
 - Get a key at app.kwatch.dev, then installer > License / Pro > Add or
   replace key.
 - When a Pro license ends, kwatch falls back to Community. Alerts never stop.
@@ -130,7 +129,7 @@ https://docs.kwatch.dev/glossary (anchors `#pod`, `#node`, `#namespace`,
 - Channels: `50+ channels on Pro, one channel on Community.` Say "50+", never an exact count, and never "50+" alone: pair it with "on Pro" in the same sentence. The hero line stays short (`50+ other channels on Pro`); the Community/Pro comparison, /pro and the docs say `one channel on Community`.
 - Price: "$49 per cluster per month" (short: "$49/cluster/month"). Always pair
   it with the early-access model: free for 3 months per cluster (never
-  promise renewal; don't spell out "one license per cluster"), up to 2 clusters per account or company, no credit card
+  promise renewal; don't spell out "one license per cluster"), up to 5 clusters per company with a work email, 2 with a personal email (need more? ask from your account), no credit card
   or commitment. Monthly
   only. Never "yearly", "annual", a discount, a founding or early-user rate,
   a countdown or a date unless announced. Once per page, positive tone.

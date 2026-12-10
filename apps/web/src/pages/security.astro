@@ -4,8 +4,8 @@ import Base from '../layouts/Base.astro';
 const D = 'https://docs.kwatch.dev';
 const faq: [string, string][] = [
   ['What data does kwatch store?', `One state file on the volume you give it: incidents, change records, log excerpts used as evidence, hashed Secret and ConfigMap values, and queued alerts. Retention is yours to set. <a href="${D}/security-and-data#what-the-state-file-holds">See the state file settings</a>.`],
-  ['Is the state file encrypted?', `Yes, when you turn it on. Set <code>state.encryption.enabled: true</code> and every stored value is sealed with AES-256-GCM. The key lives in a Kubernetes Secret, never on the state volume, so a copy of the volume cannot be read. It is off by default, and an encrypted storage class works alongside it.`],
-  ['Does kwatch send telemetry?', `One small usage ping, at most once a week: a one-way hash of your kube-system namespace UID and the kwatch version. It never includes cluster names, namespaces, pod names, logs or events. Set <code>telemetry.enabled: false</code> to turn it off. <a href="${D}/data-and-telemetry">Details</a>.`],
+  ['Is the state file encrypted?', `Yes, when you turn it on. Set <code>state.encryption.enabled: true</code> and every stored value is sealed with AES-256-GCM. The key lives in a Kubernetes Secret, never on the state volume, so a copy of the volume cannot be read. An encrypted storage class works alongside it.`],
+  ['Does kwatch send telemetry?', `One small usage ping, at most once a week: an anonymous ID derived from your cluster (a one-way hash that can't be traced back to the cluster or linked to your license) and the kwatch version. It never includes cluster names, namespaces, pod names, logs or events. Set <code>telemetry.enabled: false</code> to turn it off. <a href="${D}/data-and-telemetry">Details</a>.`],
   ['What access does it need?', `Read access (<code>list</code> and <code>watch</code>) to the Kubernetes kinds it explains, and no write access to your workloads. Answer No to the installer's Secrets question and Secret read access is removed. <a href="${D}/operations/rbac-and-security">RBAC review checklist</a>.`],
   ['How do updates work?', `You choose when to upgrade. kwatch checks GitHub for a newer release at start and every 24 hours and posts one notice. Turn the check off with <code>upgrader.disableUpdateCheck: true</code>.`],
   ['How do I verify a release?', `Check the cosign signature and checksums, confirm the SBOM and provenance, or read the installer before you run it. <a href="${D}/release-integrity">Release integrity</a> and <a href="${D}/verify-installer">verify the installer</a> have the commands.`],
@@ -30,10 +30,10 @@ const jsonLd = [{
       <article class="card">
         <h2 class="display">Your data stays in your cluster</h2>
         <ul>
-          <li>Logs, events and conditions are redacted before they are stored, shown or sent as an alert. Patterns and an entropy check catch keys, tokens and credentials.</li>
+          <li>Logs, events and conditions are redacted before they are stored, shown or sent as an alert. Patterns and an entropy check look for keys, tokens and credentials.</li>
           <li>Secret and ConfigMap values are replaced by a keyed digest before they are cached. kwatch names the key that changed, never its content.</li>
-          <li>kwatch connects to the Kubernetes API, the alert channels and probe targets you configure, and a short list of services below.</li>
-          <li>The Pro license check, about once a day, sends the license ID, a hashed cluster ID, the kwatch version, the node count, a signed proof, a timestamp and a one-time nonce. The first activation also sends your license key and a public key. Community sends no license check.</li>
+          <li>Only optional anonymous usage stats and Pro license checks reach kwatch.dev. Never cluster names, pod names, logs or events. Alerts go only to the channels you set up.</li>
+          <li>The Pro license check, once a day, sends the license ID, a hashed cluster ID, the kwatch version and the node count. Community sends none.</li>
         </ul>
         <a class="more" href={`${D}/security-and-data`}>Security and data</a>
       </article>
@@ -65,8 +65,7 @@ const jsonLd = [{
         <h2 class="display">Report a vulnerability</h2>
         <ul>
           <li>Use GitHub's private <a href="https://github.com/abahmed/kwatch/security/advisories/new">Report a vulnerability</a> form.</li>
-          <li>Or write to <a href="mailto:hello@kwatch.dev">hello@kwatch.dev</a>.</li>
-          <li>Our <a href="https://github.com/abahmed/kwatch/security/policy">security policy</a> covers supported versions and how we handle reports. The contact file is <a href="/.well-known/security.txt">security.txt</a>.</li>
+                    <li>Our <a href="https://github.com/abahmed/kwatch/security/policy">security policy</a> covers supported versions and how we handle reports. The contact file is <a href="/.well-known/security.txt">security.txt</a>.</li>
         </ul>
       </article>
     </div>

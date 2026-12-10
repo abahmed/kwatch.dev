@@ -3,7 +3,7 @@ sidebar_position: 1
 title: "kwatch dashboard: see your issues in a browser"
 sidebar_label: Dashboard
 description: Turn on the kwatch dashboard from the installer, see active and resolved issues in your browser, share it with your team, and manage its password.
-keywords: [kwatch dashboard, Release line, Kubernetes dashboard, incident dashboard, kwatch Pro, kwatch.sh, share dashboard]
+keywords: [kwatch dashboard, release line, Kubernetes dashboard, incident dashboard, kwatch Pro, kwatch.sh, share dashboard]
 ---
 
 # 🖥️ Dashboard <span className="kw-pro">Pro</span>

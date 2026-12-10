@@ -21,7 +21,6 @@ part of Pro, which is free during early access.
 | Jira | An issue in your `projectKey` | A recovery comment, then the workflow transition named by `closeTransition` | [Jira](/channels/provider-guides/jira), keys `url`, `user`, `apiToken`, `projectKey` |
 | ServiceNow | A record in `table` (default `incident`) | The state set by `resolveState` (default `6`, Resolved) with `closeCode` | [ServiceNow](/reference/generated/providers#servicenow), keys `instanceURL`, `user`, `password` |
 
-Workflows differ per Jira project, so name your close step with
-`closeTransition`.
+Name your Jira close step with `closeTransition`.
 
 To see when an incident resolves, read [Incident lifecycle](/incident-lifecycle).

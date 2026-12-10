@@ -42,6 +42,12 @@ For a registry that rejects credentials:
 🟠 ledger in billing (prod-eu-1) cannot pull its image because registry registry.corp.example rejects the credentials. Its pods name no pull secret, so the registry sees anonymous pulls, and the registry answers "401 Unauthorized". Every error mentions it. Three failing workloads all depend on it. api and worker in shop are affected as well. To see why the container cannot start, run kubectl describe pod ledger-e005c2f7-c -n billing
 ```
 
+When the registry answers, the message names it:
+
+```text
+Its image cannot be pulled: ghcr.io answers "403 Forbidden".
+```
+
 ## ⭐ Which edition
 
 Community detects image pull failures. The parts of these messages that name the release ("after the 10:01 release") and the other affected workloads ("affected as well") are Pro-level analysis (recent changes and impact), so do not expect them in Community.

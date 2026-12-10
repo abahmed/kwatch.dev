@@ -1,6 +1,6 @@
 ---
 sidebar_position: 7
-title: "Pagers and tickets: the cause in PagerDuty, Opsgenie, incident.io, Jira and ServiceNow"
+title: "Pagers and tickets: PagerDuty, Opsgenie, incident.io, Jira, ServiceNow"
 sidebar_label: Pagers and tickets
 description: kwatch sends the cause, the evidence and the next steps to PagerDuty, Opsgenie, incident.io, Jira and ServiceNow, and closes the incident there when it resolves.
 keywords: [kwatch PagerDuty, kwatch Opsgenie, kwatch incident.io, kwatch Jira, kwatch ServiceNow, incident auto-close]

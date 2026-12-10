@@ -20,10 +20,10 @@ describe('apiFetch', () => {
   });
 
   it('keeps status, code, scope and domain of an error body', async () => {
-    mockApi({'POST /account/trial': {status: 409, body: {error: 'trial_limit_reached', scope: 'organization', domain: 'acme.com'}}});
+    mockApi({'POST /account/trial': {status: 409, body: {error: 'trial_limit_reached', scope: 'organization', domain: 'acme.com', limit: 5}}});
     const err = await apiFetch('/account/trial', {method: 'POST'}).catch((e) => e);
     expect(err).toBeInstanceOf(ApiError);
-    expect(err).toMatchObject({status: 409, code: 'trial_limit_reached', scope: 'organization', domain: 'acme.com'});
+    expect(err).toMatchObject({status: 409, code: 'trial_limit_reached', scope: 'organization', domain: 'acme.com', limit: 5});
   });
 
   it('survives an error without a JSON body', async () => {

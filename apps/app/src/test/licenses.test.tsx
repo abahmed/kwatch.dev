@@ -28,23 +28,23 @@ describe('/licenses', () => {
   it('maps the organization limit error to the designed message', async () => {
     mockApi({
       'GET /account': {body: account()},
-      'POST /account/trial': {status: 409, body: {error: 'trial_limit_reached', scope: 'organization', domain: 'acme.com'}},
+      'POST /account/trial': {status: 409, body: {error: 'trial_limit_reached', scope: 'organization', domain: 'acme.com', limit: 7}},
     });
     const user = userEvent.setup();
     renderAt('/licenses');
     await user.click(await screen.findByRole('button', {name: 'Get a free Pro license'}));
-    expect(await screen.findByText('acme.com has used both free Pro clusters')).toBeInTheDocument();
+    expect(await screen.findByText('acme.com is running Pro on 7 clusters')).toBeInTheDocument();
   });
 
   it('maps the account limit error', async () => {
     mockApi({
       'GET /account': {body: account({trials: {used: 0, limit: 2, scope: 'account'}})},
-      'POST /account/trial': {status: 409, body: {error: 'trial_limit_reached', scope: 'account'}},
+      'POST /account/trial': {status: 409, body: {error: 'trial_limit_reached', scope: 'account', limit: 2}},
     });
     const user = userEvent.setup();
     renderAt('/licenses');
     await user.click(await screen.findByRole('button', {name: 'Get a free Pro license'}));
-    expect(await screen.findByText('You have used both free Pro clusters')).toBeInTheDocument();
+    expect(await screen.findByText('You are running Pro on 2 clusters')).toBeInTheDocument();
   });
 
   it('lists licenses with the counter, masked key and cluster details', async () => {

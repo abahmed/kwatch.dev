@@ -1,0 +1,106 @@
+---
+import Base from '../layouts/Base.astro';
+
+const D = 'https://docs.kwatch.dev';
+const faq: [string, string][] = [
+  ['What data does kwatch store?', `One state file on the volume you give it: incidents, change records, log excerpts used as evidence, hashed Secret and ConfigMap values, and queued alerts. Retention is yours to set. <a href="${D}/security-and-data#what-the-state-file-holds">See the state file settings</a>.`],
+  ['Is the state file encrypted?', `Yes, when you turn it on. Set <code>state.encryption.enabled: true</code> and every stored value is sealed with AES-256-GCM. The key lives in a Kubernetes Secret, never on the state volume, so a copy of the volume cannot be read. It is off by default, and an encrypted storage class works alongside it.`],
+  ['Does kwatch send telemetry?', `One small usage ping, at most once a week: a one-way hash of your kube-system namespace UID and the kwatch version. It never includes cluster names, namespaces, pod names, logs or events. Set <code>telemetry.enabled: false</code> to turn it off. <a href="${D}/data-and-telemetry">Details</a>.`],
+  ['What access does it need?', `Read access (<code>list</code> and <code>watch</code>) to the Kubernetes kinds it explains, and no write access to your workloads. Answer No to the installer's Secrets question and Secret read access is removed. <a href="${D}/operations/rbac-and-security">RBAC review checklist</a>.`],
+  ['How do updates work?', `You choose when to upgrade. kwatch checks GitHub for a newer release at start and every 24 hours and posts one notice. Turn the check off with <code>upgrader.disableUpdateCheck: true</code>.`],
+  ['How do I verify a release?', `Check the cosign signature and checksums, confirm the SBOM and provenance, or read the installer before you run it. <a href="${D}/release-integrity">Release integrity</a> and <a href="${D}/verify-installer">verify the installer</a> have the commands.`],
+];
+
+const jsonLd = [{
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faq.map(([q, a]) => ({
+    '@type': 'Question',
+    name: q,
+    acceptedAnswer: { '@type': 'Answer', text: a.replace(/<[^>]+>/g, '') },
+  })),
+}];
+---
+<Base current="none" title="kwatch security: your data stays in your cluster" description="Read-only access, redacted evidence, signed releases with an SBOM and provenance, and a clear way to report issues. A short summary for security reviews." jsonLd={jsonLd}>
+  <section class="wrap section sec">
+    <h1>Security</h1>
+    <p class="lede">kwatch runs in your cluster, reads with read-only access and ships signed releases you can verify. This page is the short version for your security review, with links to the full detail.</p>
+
+    <div class="grid">
+      <article class="card">
+        <h2 class="display">Your data stays in your cluster</h2>
+        <ul>
+          <li>Logs, events and conditions are redacted before they are stored, shown or sent as an alert. Patterns and an entropy check catch keys, tokens and credentials.</li>
+          <li>Secret and ConfigMap values are replaced by a keyed digest before they are cached. kwatch names the key that changed, never its content.</li>
+          <li>kwatch connects to the Kubernetes API, the alert channels and probe targets you configure, and a short list of services below.</li>
+          <li>The Pro license check, about once a day, sends the license ID, a hashed cluster ID, the kwatch version, the node count, a signed proof, a timestamp and a one-time nonce. The first activation also sends your license key and a public key. Community sends no license check.</li>
+        </ul>
+        <a class="more" href={`${D}/security-and-data`}>Security and data</a>
+      </article>
+
+      <article class="card">
+        <h2 class="display">Least-privilege access</h2>
+        <ul>
+          <li>Read-only by default: kwatch needs <code>list</code> and <code>watch</code> on what it explains and never writes to your workloads.</li>
+          <li>The installer asks whether kwatch may read Secrets. Say No and the install runs without Secret access.</li>
+          <li>A NetworkPolicy ships on by default in the installer manifest and the Helm chart.</li>
+          <li>Runs as non-root with a read-only root filesystem, dropped capabilities and seccomp.</li>
+        </ul>
+        <a class="more" href={`${D}/operations/rbac-and-security`}>RBAC and deployment security</a>
+      </article>
+
+      <article class="card">
+        <h2 class="display">A supply chain you can check</h2>
+        <ul>
+          <li>Images are signed with cosign, keyless, through GitHub Actions.</li>
+          <li>Every release has CycloneDX SBOMs for the source and the image digest.</li>
+          <li>SLSA provenance attestations and a signed checksum manifest come with each release.</li>
+          <li>The <a href="https://scorecard.dev/viewer/?uri=github.com/abahmed/kwatch">OpenSSF Scorecard</a> for kwatch is public.</li>
+          <li>Source available under ELv2, so you can read what runs in your cluster.</li>
+        </ul>
+        <a class="more" href={`${D}/release-integrity`}>Release integrity</a>
+      </article>
+
+      <article class="card">
+        <h2 class="display">Report a vulnerability</h2>
+        <ul>
+          <li>Use GitHub's private <a href="https://github.com/abahmed/kwatch/security/advisories/new">Report a vulnerability</a> form.</li>
+          <li>Or write to <a href="mailto:hello@kwatch.dev">hello@kwatch.dev</a>.</li>
+          <li>Our <a href="https://github.com/abahmed/kwatch/security/policy">security policy</a> covers supported versions and how we handle reports. The contact file is <a href="/.well-known/security.txt">security.txt</a>.</li>
+        </ul>
+      </article>
+    </div>
+
+    <section class="review" aria-labelledby="review-title">
+      <h2 id="review-title" class="display h2-md">For your security review</h2>
+      <div class="faq">
+        {faq.map(([q, a]) => (
+          <details>
+            <summary>{q}</summary>
+            <p set:html={a} />
+          </details>
+        ))}
+      </div>
+      <p class="contact">Something your questionnaire asks that is not here? <a class="link-strong" href="/support">Get in touch</a>.</p>
+    </section>
+  </section>
+</Base>
+
+<style>
+  h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(48px, 4vw + 32px, 92px); line-height: .95; letter-spacing: -0.045em; }
+  .lede { margin-top: 24px; font-size: clamp(18px, 1vw + 14px, 21px); color: var(--text-soft); max-width: 620px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 44px; }
+  .card { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 28px; display: flex; flex-direction: column; gap: 14px; }
+  .card h2 { font-size: 26px; letter-spacing: -0.02em; line-height: 1.1; }
+  .card ul { margin: 0; padding-left: 1.1em; display: grid; gap: 10px; color: var(--text-soft); }
+  .card a { text-underline-offset: 3px; }
+  .more { margin-top: auto; font-weight: 600; padding-block: 8px; text-decoration: underline; }
+  code { font-family: var(--font-mono); font-size: .92em; }
+  .review { margin-top: 72px; max-width: 760px; }
+  .faq { margin-top: 24px; border-top: 1px solid var(--line); }
+  details { border-bottom: 1px solid var(--line); padding-block: 4px; }
+  summary { cursor: pointer; font-weight: 600; padding-block: 14px; min-height: 44px; }
+  details p { color: var(--text-soft); padding-bottom: 16px; }
+  .contact { margin-top: 24px; color: var(--text-soft); }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; margin-top: 32px; } .review { margin-top: 48px; } }
+</style>

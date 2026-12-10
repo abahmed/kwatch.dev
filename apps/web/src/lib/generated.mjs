@@ -31,7 +31,12 @@ export function validateAccuracy(d) {
   if (!Number.isInteger(d.scenarios) || d.scenarios <= 0) throw new Error('accuracy.json: scenarios must be a positive integer');
   if (!isStr(d.version) || !/^v?\d+\.\d+\.\d+/.test(d.version)) throw new Error('accuracy.json: version must look like x.y.z');
   if (!isStr(d.generatedAt) || !/^\d{4}-\d{2}-\d{2}/.test(d.generatedAt)) throw new Error('accuracy.json: generatedAt must be an ISO date');
-  return { accuracy: pct, scenarios: d.scenarios, version: d.version.replace(/^v/, ''), updated: d.generatedAt.slice(0, 10) };
+  // The held-out figure is shown only when the release file states it.
+  const h = d.heldOut;
+  const heldOut = h && typeof h.accuracyPercent === 'number' && Number.isFinite(h.accuracyPercent) && h.accuracyPercent >= 0 && h.accuracyPercent <= 100 && Number.isInteger(h.scenarios) && h.scenarios > 0
+    ? { accuracy: h.accuracyPercent, scenarios: h.scenarios }
+    : null;
+  return { accuracy: pct, scenarios: d.scenarios, version: d.version.replace(/^v/, ''), updated: d.generatedAt.slice(0, 10), heldOut };
 }
 
 /** @returns {AlertSample} */
@@ -73,7 +78,7 @@ async function getJson(url, headers = {}) {
 
 const useFixtures = (dev) => dev || process.env.KWATCH_USE_FIXTURES === '1';
 
-/** @returns {Promise<{ accuracy: { accuracy: number, scenarios: number, version: string, updated: string }, samples: { community: AlertSample, pro: AlertSample }, latest: string }>} */
+/** @returns {Promise<{ accuracy: { accuracy: number, scenarios: number, version: string, updated: string, heldOut: { accuracy: number, scenarios: number } | null }, samples: { community: AlertSample, pro: AlertSample }, latest: string }>} */
 export async function loadGenerated({ dev = false } = {}) {
   const fx = useFixtures(dev);
   let accuracy, samples;

@@ -8,6 +8,8 @@ keywords: [kwatch upgrade, kwatch v1.0.0, v0.10.5, kwatch.sh, kubectl apply, hel
 
 # ⬆️ Upgrading to v1.0.0
 
+Starting from `v0.10.x`? The short version is on [Upgrade from v0.10.x](/upgrade-from-0-10).
+
 `v1.0.0` is a major release; the previous stable release is `v0.10.5`. This page
 tells you what to expect when you move to it. The upgrade runs through the
 [`kwatch.sh` installer](/kwatch-sh), like every other lifecycle action.

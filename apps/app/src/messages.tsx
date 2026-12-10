@@ -1,5 +1,6 @@
-import type {ReactNode} from 'react';
-import {ApiError} from './api';
+import {useState} from 'react';
+import type {FormEvent, ReactNode} from 'react';
+import {ApiError, sendSupport} from './api';
 import {CONTACT_URL} from './config';
 
 const NETWORK = 'Could not reach the kwatch service. Check your connection and try again.';
@@ -8,37 +9,93 @@ export function LimitNotice({
   scope,
   domain,
   limit,
+  license,
 }: {
   scope?: string;
   domain?: string;
   limit?: number;
+  /** An active license of the account. Support requests are sent against it. */
+  license?: string;
 }) {
-  const all = limit && limit !== 2 ? `all ${limit}` : 'both';
   const org = scope === 'organization';
+  const n = limit ?? (org ? 5 : 2);
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState(`We run ${n} clusters and want Pro on all of them.`);
+  const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [error, setError] = useState('');
+
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    if (!license) return;
+    setState('sending');
+    setError('');
+    try {
+      await sendSupport({license, topic: 'more_clusters', message: text.trim()});
+      setState('sent');
+    } catch (err) {
+      setState('idle');
+      const x = err as ApiError;
+      setError(
+        x?.code === 'support_limit'
+          ? 'You have sent the most requests for today. Try again tomorrow.'
+          : x?.code === 'message_too_short'
+            ? 'Add a little more detail (at least 20 characters).'
+            : 'Could not send your request. Please try again.',
+      );
+    }
+  }
+
   return (
     <div className="limit" role="alert">
       <p className="limit-title">
-        {org ? `${domain ?? 'Your organization'} has` : 'You have'} used {all} free Pro clusters
+        {org ? `${domain ?? 'Your company'} is running` : 'You are running'} Pro on {n} clusters
       </p>
       <p>
         {org
-          ? "Free licenses are shared by everyone on your company's email domain."
-          : 'Free licenses are limited per account.'}{' '}
-        Need more for early access? <a href={CONTACT_URL}>Tell us about your setup</a>.
+          ? `Pro is shared by everyone on your company's email domain, up to ${n} clusters.`
+          : `Pro covers up to ${n} clusters on a personal email.`}{' '}
+        Need more? Ask from your account.
       </p>
+      {state === 'sent' ? (
+        <p role="status">Request sent. We will reply by email.</p>
+      ) : license ? (
+        open ? (
+          <form onSubmit={send}>
+            <label className="small" htmlFor="more-clusters-msg">Your message</label>
+            <textarea
+              id="more-clusters-msg"
+              rows={3}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+            {error && <p className="small" role="alert">{error}</p>}
+            <button type="submit" className="btn btn-primary" disabled={state === 'sending'}>
+              {state === 'sending' ? 'Sending…' : 'Send request'}
+            </button>
+          </form>
+        ) : (
+          <button type="button" className="btn-action" onClick={() => setOpen(true)}>
+            Request more clusters
+          </button>
+        )
+      ) : (
+        <p>
+          <a href={CONTACT_URL}>Request more clusters</a>
+        </p>
+      )}
     </div>
   );
 }
 
 /** Maps an API failure to the text shown to the person. */
-export function errorMessage(err: unknown, fallback: string, limit?: number): ReactNode {
+export function errorMessage(err: unknown, fallback: string, limit?: number, license?: string): ReactNode {
   const e = err as ApiError;
   switch (e?.code) {
     case 'network':
       return NETWORK;
     case 'trial_limit_reached':
     case 'trial_already_used':
-      return <LimitNotice scope={e.scope} domain={e.domain} limit={limit} />;
+      return <LimitNotice scope={e.scope} domain={e.domain} limit={e.limit ?? limit} license={license} />;
     case 'transfer_limit':
       return 'No moves left for this license this month. Email hello@kwatch.dev if you need another.';
     case 'regenerate_limit':

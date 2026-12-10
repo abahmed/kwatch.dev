@@ -24,7 +24,7 @@ exception is the anonymous telemetry ping described below.
 | Sign-in binding cookie (`__Host-kw_signin`) | You ask for a sign-in link | To make sure the link is opened in the same browser. It is strictly necessary and short-lived |
 | License usage: license ID, hashed cluster ID, cluster proof hash, instance public key, kwatch version, node count, last renewal time | A licensed kwatch activates, or checks its license once a day | To bind one license to one cluster, prevent key sharing and show the cluster on your account page |
 | License event log: activations, moves, renewals that failed, emails sent | License changes | To enforce transfer and free-license limits and investigate abuse |
-| Free-license records: a one-way hash of your email and, for work email domains, the domain name (for example `acme.com`) | You get a free Pro license | To limit free Pro licenses to 2 clusters per account or per company domain |
+| Free-license records: a one-way hash of your email and, for work email domains, the domain name (for example `acme.com`) | You get a free Pro license | To limit free Pro licenses to 5 clusters per company domain with a work email, 2 per account with a personal email |
 | IP address | Any request to `api.kwatch.dev` | Abuse prevention only. Kept as a one-way scramble, deleted within 9 days, never stored with your account or licenses. |
 
 We never receive workload names, logs, secrets, alerts or any other content

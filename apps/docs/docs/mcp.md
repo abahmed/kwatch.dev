@@ -25,16 +25,19 @@ It is part of Pro, which is free during early access.
 | `get_incident` | One incident: cause, evidence, changes, history and recurrence |
 | `cluster_status` | What kwatch watches, when it last scanned and how its channels are doing |
 
+The endpoint is not a public service: the URL is your own dashboard.
+
 ## Connect a client
 
-Use your dashboard URL (reach it with a port-forward or your ingress) and export
-the token:
+1. Turn on the Dashboard in the [installer](/kwatch-sh).
+2. Get the token. Use your dashboard URL (reach it with a port-forward or your
+   ingress) and export it:
 
 ```bash
 export KWATCH_TOKEN=$(kubectl -n kwatch get secret kwatch-dashboard -o jsonpath='{.data.token}' | base64 -d)
 ```
 
-Claude Code:
+3. Run the client command. Claude Code:
 
 ```bash
 claude mcp add --transport http kwatch https://kwatch.example.com/mcp \
@@ -52,6 +55,24 @@ Cursor, in `.cursor/mcp.json`:
     }
   }
 }
+```
+
+## How to use it
+
+Ask your assistant in plain words, for example:
+
+- `What is failing in the shop namespace, and why?`
+- `Show the changes behind the checkout incident.`
+
+Compatible clients include Claude Code, Cursor and HolmesGPT.
+
+## Test it
+
+```bash
+curl -s -X POST https://kwatch.example.com/mcp \
+  -H "Authorization: Bearer $KWATCH_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
 Keep the token to yourself: it reads everything the dashboard shows.

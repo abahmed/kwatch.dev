@@ -3,7 +3,7 @@ sidebar_position: 1
 title: "kwatch dashboard: see your issues in a browser"
 sidebar_label: Dashboard
 description: Turn on the kwatch dashboard from the installer, see active and resolved issues in your browser, share it with your team, and manage its password.
-keywords: [kwatch dashboard, Kubernetes dashboard, incident dashboard, kwatch Pro, kwatch.sh, share dashboard]
+keywords: [kwatch dashboard, release line, Kubernetes dashboard, incident dashboard, kwatch Pro, kwatch.sh, share dashboard]
 ---
 
 # 🖥️ Dashboard <span className="kw-pro">Pro</span>
@@ -62,7 +62,9 @@ from the main menu; the dashboard needs v1.2 or newer.
 
 ## Pages
 
-- **Overview**: a status line (how many issues are happening now, by level), the issues to look at first, bad releases of the last 24 hours and what changed behind active issues, and the week in numbers.
+- **Overview**: a status line (how many issues are happening now, by level), the issues to look at first, and what changed behind active issues. It also carries two summaries:
+  - **Releases.** The bad releases of the window set by `releases.windowHours` (24 hours by default): how many went wrong, each linked to the issue it opened, with the command to undo it, `kubectl rollout undo <kind>/<name> -n <namespace>`. Argo CD and Flux releases get a Git revert instead.
+  - **This week.** How many issues alerted, how many resolved, and the median time to resolve.
 - **Issues**: every issue in one filterable list with search, quick views and saved views. An issue page shows its cause, proof, impact, who was alerted and a timeline.
 - **Activity**: what changed recently, newest first.
 - **kwatch**: whether kwatch itself is working, what it watches and where its alerts go.

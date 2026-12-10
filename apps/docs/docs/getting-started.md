@@ -3,7 +3,7 @@ sidebar_position: 1
 slug: /
 title: "kwatch docs: Kubernetes incident monitoring and alerting"
 sidebar_label: Getting Started
-description: When something breaks in your Kubernetes cluster, kwatch tells you what broke, why, and what to do, in Slack, Discord, email and 50+ other channels.
+description: When something breaks in your Kubernetes cluster, kwatch tells you what broke, why, and what to do, in Slack, Discord, email and 50+ other channels on Pro.
 keywords: [kwatch, kubernetes monitoring, kubernetes alerts, pod crashes, incident diagnosis, beginner]
 pagination_next: installation
 pagination_prev: null
@@ -12,7 +12,7 @@ pagination_prev: null
 # Getting started
 
 When something breaks in your Kubernetes cluster, kwatch tells you what
-broke, why, and what to do, in Slack, Discord, email and 50+ other channels.
+broke, why, and what to do, in Slack, Discord, email and 50+ other channels on Pro.
 
 kwatch runs inside your [cluster](/glossary#cluster), traces every failure
 back to what started it, and sends one message: what broke, why, who changed
@@ -41,7 +41,7 @@ and [CRD](/glossary#crd).
 | 🔕 Quiet by default | One message, then silence until something new is true. |
 | 🕵️ Who changed what | See who changed what, and when. |
 | 👉 The next step | Every message ends with the command to run. |
-| 📣 50+ channels | Slack, Teams, PagerDuty, email, webhooks and more. |
+| 📣 50+ channels on Pro | One channel on Community. Slack, Teams, PagerDuty, email, webhooks and more on Pro. |
 
 ## ⚙️ How it works in 30 seconds
 
@@ -146,6 +146,7 @@ kwatch also redacts credentials and random-looking tokens from logs and messages
 
 ## What next
 
+- Running kwatch v0.10.x? Follow [Upgrade from v0.10.x](/upgrade-from-0-10).
 - Need the full lifecycle and troubleshooting guide? Read [Installation](/installation).
 - Want Slack, Discord, email, or PagerDuty? Open [Channels](/channels).
 - See the [incident lifecycle](/incident-lifecycle).

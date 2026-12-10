@@ -13,7 +13,7 @@ with no account and no key. Pro needs a license key, one per cluster.
 
 :::info Early access
 Pro is **free during early access**. Each license is free for 3 months, and
-one license runs one cluster, with up to 2 per account or company. After early
+one license runs one cluster, with up to 5 clusters per company with a work email, 2 with a personal email. Need more? Ask from your account. After early
 access, Pro is $49 per cluster per month, announced in advance.
 :::
 
@@ -80,9 +80,8 @@ Pro also includes dedicated support. See [Getting help](/getting-help).
 
 - **One license, one cluster.** The first successful check binds the key to
   that cluster.
-- **Early access limits.** Up to 2 clusters per account. With a work email the
-  limit is 2 per company domain, shared by everyone using it. With a free
-  mailbox provider such as Gmail the limit is per account.
+- **Early access limits.** Up to 5 clusters per company with a work email, 2
+  with a personal email. Need more? Ask from your account.
 - **3 months.** Each license runs for 3 months from the day you start it.
 - **Offline for up to 7 days.** kwatch renews daily. A renewal is valid for 3 days,
   followed by a 4-day grace period, then kwatch falls back to Community

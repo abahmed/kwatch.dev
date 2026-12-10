@@ -8,7 +8,7 @@ The kwatch README (abahmed/kwatch#557), the home page (#29) and the docs
 
 - Headline: `Fifty alerts. One cause.`
 - Subhead: `kwatch runs inside your Kubernetes cluster, traces every failure back to what started it, and sends one message: what broke, why, who changed it, and what to do next.`
-- Plain-language line: `When something breaks in your Kubernetes cluster, kwatch tells you what broke, why, and what to do, in Slack, Discord, email and 50+ other channels.`
+- Plain-language line: `When something breaks in your Kubernetes cluster, kwatch tells you what broke, why, and what to do, in Slack, Discord, email and 50+ other channels on Pro.`
 
 ## 2. The six benefits (canonical names, order and copy)
 
@@ -22,7 +22,7 @@ to every surface: README, home, docs, app, social cards.
 | 🔕 | Quiet by default | One message, then silence until something new is true. |
 | 🕵️ | Who changed what | See who changed what, and when. |
 | 👉 | The next step | Every message ends with the command to run. |
-| 📣 | 50+ channels | Slack, Teams, PagerDuty, email, webhooks and more. |
+| 📣 | 50+ channels on Pro | One channel on Community. Slack, Teams, PagerDuty, email, webhooks and more on Pro. |
 
 ### Data section spec (🔒 Your data stays in your cluster)
 
@@ -111,8 +111,7 @@ https://docs.kwatch.dev/glossary (anchors `#pod`, `#node`, `#namespace`,
 ## 7. Editions
 
 - Community: free forever, no account, no key.
-- Pro: free during early access. One license runs one cluster; up
-  to 2 per account or company. Approved phrase: `No credit card or commitment to get early access.` Use at most once per page.
+- Pro: free during early access. One license runs one cluster; up to 5 clusters per company with a work email, 2 with a personal email. Need more? Ask from your account. (canonical cap line; use it once per page.) Approved phrase: `No credit card or commitment to get early access.` Use at most once per page.
 - Get a key at app.kwatch.dev, then installer > License / Pro > Add or
   replace key.
 - When a Pro license ends, kwatch falls back to Community. Alerts never stop.
@@ -127,10 +126,10 @@ https://docs.kwatch.dev/glossary (anchors `#pod`, `#node`, `#namespace`,
 
 ## 8. Numbers and words to avoid
 
-- Channels: always "50+". Never an exact count.
+- Channels: `50+ channels on Pro, one channel on Community.` Say "50+", never an exact count, and never "50+" alone: pair it with "on Pro" in the same sentence. The hero line stays short (`50+ other channels on Pro`); the Community/Pro comparison, /pro and the docs say `one channel on Community`.
 - Price: "$49 per cluster per month" (short: "$49/cluster/month"). Always pair
   it with the early-access model: free for 3 months per cluster (never
-  promise renewal; don't spell out "one license per cluster"), up to 2 clusters per account or company, no credit card
+  promise renewal; don't spell out "one license per cluster"), up to 5 clusters per company with a work email, 2 with a personal email (need more? ask from your account), no credit card
   or commitment. Monthly
   only. Never "yearly", "annual", a discount, a founding or early-user rate,
   a countdown or a date unless announced. Once per page, positive tone.

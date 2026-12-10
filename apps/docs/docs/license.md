@@ -16,13 +16,11 @@ Community needs no license. Pro features need a license key, one per cluster.
 **Get 3 months of Pro free** on your [account page](https://app.kwatch.dev). Your key is
 shown there.
 
-During early access Pro is free and covers up to 2 clusters (one license key
-per cluster, each valid for 3 months from the day you start it, and we may
-renew it). With a work email the limit is 2
-clusters per company domain, shared by everyone using that domain, for
-example alice@acme.com and bob@acme.com together get 2. With a free mailbox
-provider such as Gmail or Outlook the limit is per account. Deleting an
-account does not reset it. Need more? [Contact us](mailto:hello@kwatch.dev).
+During early access Pro is free and covers up to 5 clusters per company with a
+work email and 2 with a personal email (one license key per cluster, each
+valid for 3 months from the day you start it, and we may renew it). Company
+clusters are shared by everyone on the domain, for example alice@acme.com and
+bob@acme.com together get 5. Need more? Ask from your account.
 
 ## Install the key
 

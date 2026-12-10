@@ -336,3 +336,5 @@ form .muted.small { margin-top: 14px; font-size: 13px; }
 .cluster-grid dd, .cluster-grid dd .cluster-version { color: var(--text-muted); font-weight: 400; font-size: 13px; }
 
 .license-footer:not(:has(button, a)) { display: none; }
+.limit form { display: grid; gap: 8px; margin-top: 12px; }
+.limit textarea { width: 100%; font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-card); background: transparent; color: var(--text); }

@@ -1,19 +1,29 @@
 ---
-interface Props { accuracy: number; scenarios: number; version: string }
-const { accuracy, scenarios, version } = Astro.props;
+interface Props { accuracy: number; scenarios: number; version: string; heldOut?: { accuracy: number; scenarios: number } | null }
+const { accuracy, scenarios, version, heldOut = null } = Astro.props;
 ---
 <aside class="proof" aria-label="Measured accuracy">
   <div class="wrap proof-inner">
-    <p><span class="num">{accuracy}%</span> root cause accuracy on <span class="num">{scenarios}</span> labelled failure scenarios (kwatch <span class="num">{version}</span>)</p>
-    <a class="link-strong" href="https://docs.kwatch.dev/accuracy">How we measure it →</a>
+    <div class="proof-num">
+      <p><span class="num">{accuracy}%</span> root cause accuracy on <span class="num">{scenarios}</span> labelled failure scenarios (kwatch <span class="num">{version}</span>){heldOut && <>, and <span class="num">{heldOut.accuracy}%</span> on <span class="num">{heldOut.scenarios}</span> held-out scenarios</>}</p>
+      <a class="link-strong" href="https://docs.kwatch.dev/accuracy">How we measure it →</a>
+    </div>
+    <div class="proof-evidence">
+      <p>Every alert carries its evidence: the events, logs and changes behind the cause.</p>
+      <a class="link-strong" href="#how">See an alert →</a>
+    </div>
   </div>
 </aside>
 
 <style>
   .proof { background: var(--surface); }
-  .proof-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding-block: 20px; }
+  .proof-inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 48px; padding-block: 20px; align-items: start; }
   .proof p { font-weight: 500; font-size: 16px; }
+  .proof-evidence { border-left: 1px solid var(--line); padding-left: 48px; }
   .num { font-family: var(--font-mono); font-weight: 600; }
-  .proof a { padding-block: 10px; }
-  @media (max-width: 700px) { .proof-inner { flex-direction: column; align-items: flex-start; } }
+  .proof a { display: inline-block; margin-top: 4px; padding-block: 10px; }
+  @media (max-width: 860px) {
+    .proof-inner { grid-template-columns: 1fr; gap: 0; }
+    .proof-evidence { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+  }
 </style>

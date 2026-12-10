@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 const sources = {
   '/': 'src/pages/index.astro',
   '/pro': 'src/pages/pro.astro',
+  '/security': 'src/pages/security.astro',
   '/privacy': 'src/pages/privacy.md',
   '/terms': 'src/pages/terms.md',
 };

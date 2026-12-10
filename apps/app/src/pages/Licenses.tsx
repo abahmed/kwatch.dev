@@ -336,6 +336,7 @@ export default function Licenses() {
   for (const c of cl.clusters ?? []) if (!byLicense.has(c.license)) byLicense.set(c.license, c);
   const rank = (l: License) => (l.status !== 'active' ? 0 : 1);
   const sorted = [...data.licenses].sort((a, b) => rank(a) - rank(b) || b.issued_at - a.issued_at);
+  const activeLid = data.licenses.find((l) => l.status === 'active')?.lid;
   const where = free?.scope === 'organization' && free.domain ? free.domain : '';
 
   async function getFree() {
@@ -346,7 +347,7 @@ export default function Licenses() {
       if (r.license && r.key) setTrialKey({lid: r.license.lid, key: r.key});
       await reload();
     } catch (err) {
-      setError(errorMessage(err, 'Could not create the license. Please try again.', free?.limit));
+      setError(errorMessage(err, 'Could not create the license. Please try again.', free?.limit, activeLid));
       await reload();
     } finally {
       setBusy(false);
@@ -419,7 +420,7 @@ export default function Licenses() {
           ))}
           </div>
           {empty && !data.trial_available && free && (
-            <LimitNotice scope={free.scope} domain={free.domain} limit={free.limit} />
+            <LimitNotice scope={free.scope} domain={free.domain} limit={free.limit} license={activeLid} />
           )}
           {data.trial_available && !empty && (
             <div className="get-more">

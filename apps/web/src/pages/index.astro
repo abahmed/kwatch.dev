@@ -70,7 +70,22 @@ const benefits = [
   ['quiet', 'Quiet by default', 'One message, then silence until something new is true.'],
   ['dashboard', 'A dashboard in your cluster', 'Read-only, in your browser, with browser notifications.'],
   ['next', 'The next step', 'With Pro, every message ends with the command to run.'],
-  ['channels', '50+ channels', 'Slack, Teams, PagerDuty, email, webhooks and more.'],
+  ['channels', '50+ channels on Pro', 'One channel on Community. Slack, Teams, PagerDuty, email, webhooks and more on Pro.'],
+];
+
+const afterAlert = [
+  ['handoff', 'Sent where you work.', 'The cause and the fix reach PagerDuty, Opsgenie, incident.io, Jira and ServiceNow. When the issue is resolved, the incident closes on its own in PagerDuty, Opsgenie, incident.io and ServiceNow, and in Jira with a close transition.'],
+  ['runbook', 'A runbook on every cause.', 'Link your own runbook to a cause, and it is in the next steps of every matching alert.'],
+  ['record', 'Every decision on record.', 'The audit log writes one line for every incident decision, ready for your log pipeline.'],
+] as const;
+
+const straight = [
+  ['Alerts go straight from your cluster to your channel.', 'No relay and no account on Community.'],
+  ['Cause not found yet, said plainly.', 'In the dashboard, when kwatch has no cause it says so and lists what it checked, instead of guessing.'],
+  ['Secrets stay out of the evidence.', 'Values in logs and messages are redacted before anything is sent.'],
+  ['Configure with a custom resource.', 'Manage kwatch as a KwatchConfig in Git, with Helm or kubectl.'],
+  ['The termination reason Kubernetes recorded.', 'Grace-period kills, preemption and admission rejections are named apart.'],
+  ['Your chat apps, and your cluster name.', 'Telegram, Rocket.Chat and Google Chat are channels too, and when you name your cluster, its name is in every message.'],
 ];
 
 const timeline = [
@@ -126,14 +141,14 @@ const jsonLd = [
 ---
 <Base
   title="kwatch: Kubernetes monitoring and alerts with the root cause"
-  description="kwatch is Kubernetes monitoring and alerting that runs in your cluster and turns CrashLoopBackOff, OOMKilled and more into one incident with the root cause and fix, sent to Slack or 50+ channels."
+  description="kwatch is Kubernetes monitoring and alerting that runs in your cluster and turns CrashLoopBackOff, OOMKilled and more into one incident with the root cause and fix, sent to one channel on Community, or 50+ channels on Pro."
   jsonLd={jsonLd}
 >
   <section class="hero wrap">
     <div class="hero-text">
       <p class="mono-line">03:07 · #prod-alerts · 47 new messages</p>
       <h1><span class="sr-only">kwatch: </span>Fifty alerts.<br /><span class="mark">One cause.</span></h1>
-      <p class="lede">When something breaks in your Kubernetes cluster, kwatch tells you what broke, why, and what to do, in Slack, Discord, email and 50+ other channels.</p>
+      <p class="lede">When something breaks in your Kubernetes cluster, kwatch tells you what broke, why, and what to do, in Slack, Discord, email and 50+ other channels on Pro.</p>
       <p class="wedge">Every root cause comes with the <a href="#how">evidence</a> from your cluster.</p>
       <div class="actions">
         <a class="btn btn-solid big" href="#install" data-event="cta_install">Install free</a>
@@ -172,7 +187,7 @@ const jsonLd = [
     </div>
   </div>
 
-  <ProofStrip accuracy={accuracy.accuracy} scenarios={accuracy.scenarios} version={accuracy.version} />
+  <ProofStrip accuracy={accuracy.accuracy} scenarios={accuracy.scenarios} version={accuracy.version} heldOut={accuracy.heldOut} />
 
   <Demo />
 
@@ -216,6 +231,7 @@ const jsonLd = [
         <p>Symptoms join one incident. You hear again only when something material changes, and once more when it's resolved. The evidence is kept after the pod is gone.</p>
       </li>
     </ol>
+    <p class="prom-line">Already run Prometheus? Keep Prometheus. kwatch explains why. <a class="link-strong" href="https://docs.kwatch.dev/alertmanager">Alertmanager setup →</a></p>
   </section>
 
   <section id="catches" class="band">
@@ -233,6 +249,12 @@ const jsonLd = [
         ))}
       </ul>
       <p class="pro-link"><a class="link-strong" href="/pro">What Pro adds →</a></p>
+      <div class="straight">
+        <h3 class="straight-title">Straight answers</h3>
+        <ul>
+          {straight.map(([t, x]) => (<li><p class="s-name">{t}</p><p class="s-text">{x}</p></li>))}
+        </ul>
+      </div>
       <details class="glossary">
         <summary>New to Kubernetes? Plain-English glossary</summary>
         <dl>
@@ -258,6 +280,23 @@ const jsonLd = [
         </li>
       ))}
     </ol>
+  </section>
+
+  <section class="wrap section after">
+    <div class="after-main">
+      <p class="eyebrow">Beyond the alert</p>
+      <h2 class="display h2-md">From cause to closed ticket.</h2>
+      <ul class="after-items">
+        {afterAlert.map(([i, n, t]) => (<li><BenefitIcon name={i} /><div><p class="b-name">{n}</p><p class="b-text">{t}</p></div></li>))}
+      </ul>
+      <p class="pro-link"><a class="link-strong" href="/pro#after-the-alert">What Pro adds →</a></p>
+    </div>
+    <aside class="after-side">
+      <BenefitIcon name="mcp" />
+      <p class="b-name">Evidence for your AI tools.</p>
+      <p class="b-text">A read-only MCP endpoint lets Claude, Cursor and other assistants read incidents, evidence and changes.</p>
+      <a class="link-strong" href="https://docs.kwatch.dev/mcp">MCP setup →</a>
+    </aside>
   </section>
 
   <section id="install" class="install on-ink">
@@ -288,7 +327,7 @@ const jsonLd = [
   <section id="pro" class="wrap section">
     <div class="pro-head">
       <h2 class="display h2-lg">Free. And Pro is free too.</h2>
-      <p>Pro is $49 per cluster per month, and free for 3 months per cluster during early access. Up to 2 clusters per account or company, with no credit card or commitment.</p>
+      <p>Pro is $49 per cluster per month, and free for 3 months per cluster during early access. Up to 5 clusters per company with a work email, 2 with a personal email. Need more? Ask from your account. No credit card or commitment.</p>
     </div>
     <div class="panels editions">
       <Panel title="Community" sub="Free forever. No account.">
@@ -301,7 +340,7 @@ const jsonLd = [
           <li><strong>Know who changed it.</strong> Alerts show who changed what, and when.</li>
           <li><strong>Fix it faster.</strong> Each message ends with the command to run.</li>
           <li><strong>Hear it where you work.</strong> All providers, with routing and threads.</li>
-          <li><strong>See the whole picture.</strong> A read-only dashboard with browser notifications and a live incidents API, plus an audit log, maintenance holds and a runbook link on every cause.</li>
+          <li><strong>See the whole picture.</strong> A read-only dashboard with browser notifications and a live incidents API.</li>
         </ul>
         <dl class="rows"><div><dt>Support</dt><dd>Dedicated support.</dd></div></dl>
         <Fragment slot="footer">

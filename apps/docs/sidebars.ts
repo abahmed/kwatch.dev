@@ -19,6 +19,7 @@ const sidebars: SidebarsConfig = {
         'kwatch-sh',
         'verify-installer',
         'update',
+        'upgrade-from-0-10',
         'upgrading',
       ],
     },
@@ -37,6 +38,7 @@ const sidebars: SidebarsConfig = {
       'dashboard-setup',
       'incident-lifecycle',
       'alertmanager',
+      'incident-tools',
       'who-changed-what',
       'mcp',
       {

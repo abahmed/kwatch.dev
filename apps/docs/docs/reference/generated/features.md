@@ -55,6 +55,7 @@ generated: true
 | `delivery.threads` | runtime | Update one message thread per incident where supported | `none` |
 | `delivery.templates` | runtime | Render operator-selected text templates | `none` |
 | `delivery.audit-log` | runtime | Write a JSON line for every incident decision | `none` |
+| `delivery.weekly-summary` | runtime | Send one short summary of the week to a channel | `none` |
 | `delivery.heartbeat` | runtime | Ping an external monitor so it notices when kwatch stops | `none` |
 | `security.rbac-audit` | runtime | Report missing permissions | `none` |
 | `alertmanager-receiver` | runtime | Receive Alertmanager alerts and attach them to the incident of the workload they name | `analysis.root-cause` |

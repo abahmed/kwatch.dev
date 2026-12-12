@@ -339,6 +339,13 @@
     "tier": "pro"
   },
   {
+    "id": "delivery.weekly-summary",
+    "lifecycle": "runtime",
+    "description": "Send one short summary of the week to a channel",
+    "deps": [],
+    "tier": "community"
+  },
+  {
     "id": "delivery.heartbeat",
     "lifecycle": "runtime",
     "description": "Ping an external monitor so it notices when kwatch stops",

@@ -14,7 +14,12 @@ no mention. Community and Pro both get it.
 
 ## Turn it on
 
-Set `weeklySummary.enabled` in your kwatch config:
+The installer asks at the end of an install, and the answer defaults to No.
+Say yes and it asks for the day, the hour and the timezone (monday, 9 and UTC
+if you press Enter). With Pro it also asks which alert channel gets it. You can
+change any of it later under Settings, in Operations.
+
+To set it yourself, set `weeklySummary.enabled` in your kwatch config:
 
 ```yaml
 weeklySummary:

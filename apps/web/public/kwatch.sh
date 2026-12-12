@@ -4479,6 +4479,72 @@ configure_after_install() {
   # Every install path ends here, so this is the last thing an install asks.
   license_install_prompt
   dashboard_after_install
+  weekly_summary_after_install
+  return 0
+}
+
+# The weekly summary is opt-in and off by default, so the install asks once and
+# the answer defaults to No. Only a kwatch whose settings catalog has the keys
+# is asked, so an older release never gets a setting it would reject.
+weekly_summary_in_catalog() {
+  local entry path
+  for entry in ${CATALOG[@]+"${CATALOG[@]}"}; do
+    path="${entry%%|*}"
+    [ "$path" = weeklySummary.enabled ] && return 0
+  done
+  return 1
+}
+
+weekly_summary_after_install() {
+  local day hour zone channel="" key value type
+  [ -t 0 ] || return 0
+  require_config_catalog
+  weekly_summary_in_catalog || return 0
+  [ "$(ask_yes_no "📬 Send a short weekly summary of what opened and resolved?" "n")" = true ] || return 0
+  while true; do
+    day=$(ask "Day of the week" "monday") || exit_expected
+    day=$(printf '%s' "$day" | tr '[:upper:]' '[:lower:]')
+    case "$day" in
+      monday|tuesday|wednesday|thursday|friday|saturday|sunday) break ;;
+    esac
+    ui_warn "Use a full day name, for example monday."
+  done
+  while true; do
+    hour=$(ask "Hour of the day, 0 to 23" "9") || exit_expected
+    [[ "$hour" =~ ^[0-9]+$ ]] && [ "$hour" -le 23 ] && break
+    ui_warn "Use a whole number from 0 to 23."
+  done
+  zone=$(ask "Timezone, for example Europe/Berlin" "UTC") || exit_expected
+  [ -n "$zone" ] || zone=UTC
+  # Community sends to its one provider; only Pro can pick among several.
+  if ! license_is_community; then
+    channel=$(ask "Alert channel name (Enter for the first one)" "") || exit_expected
+  fi
+  ensure_crd
+  ensure_config_resource
+  backup_config
+  for key in enabled day hour timezone channel; do
+    case "$key" in
+      enabled) value=true; type=boolean ;;
+      day) value="$day"; type=string ;;
+      hour) value="$hour"; type=integer ;;
+      timezone) value="$zone"; type=string ;;
+      channel) value="$channel"; type=string ;;
+    esac
+    [ "$key" != channel ] || [ -n "$value" ] || continue
+    if ! patch_config_value "weeklySummary.$key" "$type" "$value"; then
+      ui_error "❌ Could not save weeklySummary.$key; the previous configuration can be restored."
+      restore_backup_after_failure \
+        "The weekly summary setting was rejected by Kubernetes." || true
+      return 0
+    fi
+  done
+  kubectl -n "$NAMESPACE" annotate kwatchconfig "$RELEASE" \
+    "kwatch.dev/config-schema=$CATALOG_VERSION" --overwrite >/dev/null
+  if [ -n "$(deployment_name || true)" ]; then
+    restart_kwatch || ui_warn "⚠️ kwatch is taking longer than usual to restart; check it with \"View status\"."
+  fi
+  ui_success "✅ Weekly summary on: $day at $hour:00 $zone."
   return 0
 }
 

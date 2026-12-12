@@ -4495,8 +4495,40 @@ weekly_summary_in_catalog() {
   return 1
 }
 
+# Accepts UTC, or a name that exists in the system zone database. Without a zone
+# database to check against, anything shaped like an IANA name is accepted and
+# kwatch's own validation has the last word.
+weekly_summary_zone_ok() {
+  local zone="$1"
+  [ "$zone" = UTC ] && return 0
+  [[ "$zone" =~ ^[A-Za-z0-9_+/-]+$ ]] || return 1
+  if [ -d /usr/share/zoneinfo ]; then
+    [ -f "/usr/share/zoneinfo/$zone" ]
+    return
+  fi
+  return 0
+}
+
+# The alert provider names in the saved configuration, one per line.
+weekly_summary_channels() {
+  local encoded tmp
+  encoded=$(secret_data_base64 "$CONFIG_SECRET_NAME" config.yaml 2>/dev/null || true)
+  [ -n "$encoded" ] || return 0
+  tmp=$(mktemp)
+  if decode_base64_file "$encoded" "$tmp" 2>/dev/null; then
+    awk '
+      $0 == "alert:" { in_alert=1; next }
+      in_alert && $0 ~ /^[^ ]/ { exit }
+      in_alert && $0 ~ /^  [^ ][^:]*:$/ {
+        name=$0; sub(/^  /, "", name); sub(/:$/, "", name); print name
+      }
+    ' "$tmp"
+  fi
+  rm -f "$tmp"
+}
+
 weekly_summary_after_install() {
-  local day hour zone channel="" key value type
+  local day hour zone channel="" channels key value type
   [ -t 0 ] || return 0
   require_config_catalog
   weekly_summary_in_catalog || return 0
@@ -4511,14 +4543,31 @@ weekly_summary_after_install() {
   done
   while true; do
     hour=$(ask "Hour of the day, 0 to 23" "9") || exit_expected
-    [[ "$hour" =~ ^[0-9]+$ ]] && [ "$hour" -le 23 ] && break
+    if [[ "$hour" =~ ^[0-9]{1,2}$ ]]; then
+      # 10# so a leading zero ("09") is read as decimal, not octal.
+      hour=$((10#$hour))
+      [ "$hour" -le 23 ] && break
+    fi
     ui_warn "Use a whole number from 0 to 23."
   done
-  zone=$(ask "Timezone, for example Europe/Berlin" "UTC") || exit_expected
-  [ -n "$zone" ] || zone=UTC
+  while true; do
+    zone=$(ask "Timezone, for example Europe/Berlin" "UTC") || exit_expected
+    [ -n "$zone" ] || zone=UTC
+    weekly_summary_zone_ok "$zone" && break
+    ui_warn "I don't know the timezone '$zone'. Use an IANA name such as UTC or Europe/Berlin."
+  done
   # Community sends to its one provider; only Pro can pick among several.
   if ! license_is_community; then
-    channel=$(ask "Alert channel name (Enter for the first one)" "") || exit_expected
+    channels=$(weekly_summary_channels)
+    if [ -n "$channels" ]; then
+      ui_detail "Configured channels: $(printf '%s' "$channels" | paste -sd, - | sed 's/,/, /g')"
+      while true; do
+        channel=$(ask "Alert channel name (Enter for the first one)" "") || exit_expected
+        [ -z "$channel" ] && break
+        printf '%s\n' "$channels" | grep -Fxq -- "$channel" && break
+        ui_warn "'$channel' is not a configured channel."
+      done
+    fi
   fi
   ensure_crd
   ensure_config_resource

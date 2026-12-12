@@ -234,6 +234,18 @@ const jsonLd = [
     <p class="prom-line">Already run Prometheus? Keep Prometheus. kwatch explains why. <a class="link-strong" href="https://docs.kwatch.dev/alertmanager">Alertmanager setup →</a></p>
   </section>
 
+  <section id="silent" class="wrap section silent">
+    <p class="eyebrow">No event, still caught</p>
+    <h2 class="display h2-md">Some failures leave no event. kwatch finds them anyway.</h2>
+    <p class="silent-lede">Kubernetes records an event when a pod crashes or a node drops. It records none when a network rule cuts off DNS, a Service targets the wrong port or an Ingress points at nothing. kwatch follows the failure back to that change and tells you, with no one asking.</p>
+    <ul class="silent-rows">
+      <li><p class="silent-name">A network rule blocks DNS</p><p class="silent-text">One namespace times out on every lookup. kwatch names the policy, not CoreDNS.</p></li>
+      <li><p class="silent-name">A Service targets a port nothing listens on</p><p class="silent-text">kwatch shows the two ports and who changed the Service.</p></li>
+      <li><p class="silent-name">An Ingress routes to a backend that is gone</p><p class="silent-text">kwatch names the missing Service or port.</p></li>
+    </ul>
+    <p class="pro-link"><a class="link-strong" href="#how">See an alert →</a></p>
+  </section>
+
   <section id="catches" class="band">
     <div class="wrap section">
       <div class="catches-head">
@@ -468,6 +480,13 @@ const jsonLd = [
   .failing { color: var(--failing); }
 
   /* How */
+  .silent-lede { margin-top: 20px; max-width: 62ch; font-size: 18px; color: var(--text-soft); }
+  .silent-rows { list-style: none; padding: 0; margin-top: 48px; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 2px solid var(--text); }
+  .silent-rows > li { padding: 28px 32px; border-right: 1px solid var(--line); min-width: 0; }
+  .silent-rows > li:first-child { padding-left: 0; }
+  .silent-rows > li:last-child { padding-right: 0; border-right: 0; }
+  .silent-name { font-family: var(--font-mono); font-size: 15px; font-weight: 600; }
+  .silent-text { margin-top: 8px; color: var(--text-soft); }
   .steps { list-style: none; padding: 0; margin-top: 64px; display: grid; grid-template-columns: 4fr 5fr 3fr; border-top: 2px solid var(--text); }
   .steps > li { padding: 32px; border-right: 1px solid var(--line); min-width: 0; }
   .steps > li:first-child { padding-left: 0; }
@@ -545,6 +564,8 @@ const jsonLd = [
     .big-link { padding-inline: 0; }
     .note { margin-left: 0; }
     .steps { grid-template-columns: 1fr; margin-top: 40px; }
+    .silent-rows { grid-template-columns: 1fr; margin-top: 32px; }
+    .silent-rows > li, .silent-rows > li:first-child, .silent-rows > li:last-child { padding: 24px 0; border-right: 0; border-bottom: 1px solid var(--line); }
     .steps > li, .steps > li:first-child, .steps > li:last-child { padding: 28px 0; border-right: 0; border-bottom: 1px solid var(--line); }
     .catches-head, .quiet { grid-template-columns: 1fr; gap: 28px; }
     .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

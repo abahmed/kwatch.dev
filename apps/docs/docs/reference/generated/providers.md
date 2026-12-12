@@ -418,6 +418,17 @@ generated: true
 | `retry.delay` | string | false | false | `` | Optional retry delay, for example 5s. |
 | `fallback` | string | false | false | `` | Optional fallback provider name. |
 
+## rootly
+
+| Field | Type | Required | Secret | Default | Description |
+| --- | --- | --- | --- | --- | --- |
+| `token` | string | true | true | `` | Generic webhook secret |
+| `url` | string | false | true | `` | Optional webhook URL |
+| `routes` | json | false | false | `` | Optional JSON route filters. |
+| `retry.maxAttempts` | integer | false | false | `` | Optional maximum retry attempts. |
+| `retry.delay` | string | false | false | `` | Optional retry delay, for example 5s. |
+| `fallback` | string | false | false | `` | Optional fallback provider name. |
+
 ## sendgrid
 
 | Field | Type | Required | Secret | Default | Description |

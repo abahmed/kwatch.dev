@@ -37,6 +37,7 @@ const sidebars: SidebarsConfig = {
       'dashboard',
       'dashboard-setup',
       'incident-lifecycle',
+      'weekly-summary',
       'alertmanager',
       'incident-tools',
       'who-changed-what',

@@ -43,6 +43,7 @@ Some classes also need a matching word in the line. A forbidden request needs a 
 | a database object the schema lacks | A table or column is missing |
 | a disk that is full or read-only | The program cannot write |
 | an API request the cluster forbids | Permission denied by Kubernetes |
+| an expired certificate | A certificate has expired |
 | a certificate the program rejects | A certificate fails to verify |
 | a defect in the program's own code | The program fails in its own code |
 

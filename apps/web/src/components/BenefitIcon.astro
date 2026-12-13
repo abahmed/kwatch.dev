@@ -1,7 +1,7 @@
 ---
 // Junction-style line icons: strokes that meet at a point.
 // Line icons for the six benefits: 24px grid, 2px stroke, square caps, no fill.
-interface Props { name: 'root' | 'quiet' | 'who' | 'next' | 'channels' | 'data' | 'dashboard' | 'handoff' | 'runbook' | 'record' | 'mcp' }
+interface Props { name: 'root' | 'quiet' | 'who' | 'next' | 'channels' | 'data' | 'dashboard' | 'handoff' | 'runbook' | 'record' | 'mcp' | 'direct' | 'unknown' | 'redact' | 'config' | 'reason' | 'chat' }
 const { name } = Astro.props;
 const paths: Record<Props['name'], string> = {
   root: 'M3 5l9 7M3 19l9-7M3 12h9M12 12h9',
@@ -15,6 +15,12 @@ const paths: Record<Props['name'], string> = {
   runbook: 'M6 3h12v18l-6-5-6 5zM12 7v4',
   record: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 12h8',
   mcp: 'M3 12h6M9 12l6-6h6M9 12l6 6h6',
+  direct: 'M3 12h18M15 6l6 6-6 6',
+  unknown: 'M4 4h16v16H4zM9 9h6v3l-3 2M12 17v1',
+  redact: 'M3 8h18M3 16h18M7 8v8M12 8v8',
+  config: 'M4 4h16v16H4zM8 9h8M8 13h5M8 17h8',
+  reason: 'M12 3v18M5 8l7 4 7-4M5 16l7-4 7 4',
+  chat: 'M4 4h16v12H9l-5 4z',
 };
 ---
 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true" focusable="false"><path d={paths[name]} /></svg>

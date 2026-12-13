@@ -74,15 +74,15 @@ const benefits = [
 ];
 
 const afterAlert = [
-  ['handoff', 'Sent where you work', 'Cause and fix reach PagerDuty, Opsgenie, incident.io, Jira and ServiceNow. Resolved issues close the incident on their own, in Jira with a close transition.'],
+  ['handoff', 'Sent where you work', 'Cause and fix reach PagerDuty, Opsgenie, incident.io, Jira and ServiceNow. Resolved issues close the incident on their own.'],
   ['runbook', 'A runbook on every cause', 'Link yours once and it appears in the next steps of every matching alert.'],
   ['record', 'Every decision on record', 'One audit log line per incident decision, ready for your log pipeline.'],
   ['mcp', 'Evidence for your AI tools', 'A read-only MCP endpoint lets Claude, Cursor and other assistants read incidents, evidence and changes.'],
 ] as const;
 
 const straight = [
-  ['direct', 'Straight to your channel', 'No relay, and no account on Community.'],
-  ['unknown', 'Honest when the cause is unknown', 'The dashboard says so and lists what kwatch checked, instead of guessing.'],
+  ['direct', 'Straight to your channel', 'Alerts go from your cluster to your channel, with no relay in between.'],
+  ['unknown', 'Shows its work', 'Before a cause is found, the dashboard lists what kwatch checked.'],
   ['redact', 'Secrets stay out', 'Values in logs and messages are redacted before anything is sent.'],
   ['config', 'Configured as code', 'A KwatchConfig custom resource, in Git, Helm or kubectl.'],
   ['reason', 'The reason Kubernetes recorded', 'Grace-period kills, preemption and admission rejections are named apart.'],

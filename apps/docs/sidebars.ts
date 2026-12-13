@@ -37,6 +37,7 @@ const sidebars: SidebarsConfig = {
       'dashboard',
       'dashboard-setup',
       'incident-lifecycle',
+      'likely-causes',
       'weekly-summary',
       'alertmanager',
       'incident-tools',

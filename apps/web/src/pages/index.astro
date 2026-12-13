@@ -74,19 +74,20 @@ const benefits = [
 ];
 
 const afterAlert = [
-  ['handoff', 'Sent where you work.', 'The cause and the fix reach PagerDuty, Opsgenie, incident.io, Jira and ServiceNow. When the issue is resolved, the incident closes on its own in PagerDuty, Opsgenie, incident.io and ServiceNow, and in Jira with a close transition.'],
-  ['runbook', 'A runbook on every cause.', 'Link your own runbook to a cause, and it is in the next steps of every matching alert.'],
-  ['record', 'Every decision on record.', 'The audit log writes one line for every incident decision, ready for your log pipeline.'],
+  ['handoff', 'Sent where you work', 'Cause and fix reach PagerDuty, Opsgenie, incident.io, Jira and ServiceNow. Resolved issues close the incident on their own.'],
+  ['runbook', 'A runbook on every cause', 'Link yours once and it appears in the next steps of every matching alert.'],
+  ['record', 'Every decision on record', 'One audit log line per incident decision, ready for your log pipeline.'],
+  ['mcp', 'Evidence for your AI tools', 'A read-only MCP endpoint lets Claude, Cursor and other assistants read incidents, evidence and changes.'],
 ] as const;
 
 const straight = [
-  ['Alerts go straight from your cluster to your channel.', 'No relay and no account on Community.'],
-  ['Cause not found yet, said plainly.', 'In the dashboard, when kwatch has no cause it says so and lists what it checked, instead of guessing.'],
-  ['Secrets stay out of the evidence.', 'Values in logs and messages are redacted before anything is sent.'],
-  ['Configure with a custom resource.', 'Manage kwatch as a KwatchConfig in Git, with Helm or kubectl.'],
-  ['The termination reason Kubernetes recorded.', 'Grace-period kills, preemption and admission rejections are named apart.'],
-  ['Your chat apps, and your cluster name.', 'Telegram, Rocket.Chat and Google Chat are channels too, and when you name your cluster, its name is in every message.'],
-];
+  ['direct', 'Straight to your channel', 'Alerts go from your cluster to your channel, with no relay in between.'],
+  ['unknown', 'Shows its work', 'Before a cause is found, the dashboard lists what kwatch checked.'],
+  ['redact', 'Secrets stay out', 'Values in logs and messages are redacted before anything is sent.'],
+  ['config', 'Configured as code', 'A KwatchConfig custom resource, in Git, Helm or kubectl.'],
+  ['reason', 'The reason Kubernetes recorded', 'Grace-period kills, preemption and admission rejections are named apart.'],
+  ['chat', 'Your chat apps, your cluster name', 'Telegram, Rocket.Chat and Google Chat, with the cluster name in every message.'],
+] as const;
 
 const timeline = [
   ['03:05', 'Settling · Symptoms are still arriving. kwatch waits and merges them.'],
@@ -263,8 +264,8 @@ const jsonLd = [
       <p class="pro-link"><a class="link-strong" href="/pro">What Pro adds →</a></p>
       <div class="straight">
         <h3 class="straight-title">Straight answers</h3>
-        <ul>
-          {straight.map(([t, x]) => (<li><p class="s-name">{t}</p><p class="s-text">{x}</p></li>))}
+        <ul class="straight-grid">
+          {straight.map(([i, t, x]) => (<li><BenefitIcon name={i} /><p class="s-name">{t}</p><p class="s-text">{x}</p></li>))}
         </ul>
       </div>
       <details class="glossary">
@@ -299,16 +300,10 @@ const jsonLd = [
       <p class="eyebrow">Beyond the alert</p>
       <h2 class="display h2-md">From cause to closed ticket.</h2>
       <ul class="after-items">
-        {afterAlert.map(([i, n, t]) => (<li><BenefitIcon name={i} /><div><p class="b-name">{n}</p><p class="b-text">{t}</p></div></li>))}
+        {afterAlert.map(([i, n, t]) => (<li><BenefitIcon name={i} /><p class="b-name">{n}</p><p class="b-text">{t}</p></li>))}
       </ul>
-      <p class="pro-link"><a class="link-strong" href="/pro#after-the-alert">What Pro adds →</a></p>
+      <p class="pro-link"><a class="link-strong" href="/pro#after-the-alert">What Pro adds →</a> · <a class="link-strong" href="https://docs.kwatch.dev/mcp">MCP setup →</a></p>
     </div>
-    <aside class="after-side">
-      <BenefitIcon name="mcp" />
-      <p class="b-name">Evidence for your AI tools.</p>
-      <p class="b-text">A read-only MCP endpoint lets Claude, Cursor and other assistants read incidents, evidence and changes.</p>
-      <a class="link-strong" href="https://docs.kwatch.dev/mcp">MCP setup →</a>
-    </aside>
   </section>
 
   <section id="install" class="install on-ink">
@@ -507,6 +502,21 @@ const jsonLd = [
   .grid li:last-child:nth-child(4n + 1) { grid-column: 1 / -1; }
   .cell-name { font-weight: 600; }
   .cell-text { margin-top: 6px; font-size: 14px; color: var(--text-muted); }
+
+  /* Straight answers + Beyond the alert */
+  .straight { margin-top: 64px; }
+  .straight-title { font-family: var(--font-display); font-weight: 700; font-size: 24px; letter-spacing: -0.02em; }
+  .straight-grid, .after-items { list-style: none; padding: 0; margin-top: 24px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .after-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .straight-grid li, .after-items li { background: var(--bg); padding: 22px; transition: background-color 0.15s; }
+  .straight-grid li:hover, .after-items li:hover { background: var(--surface); }
+  .straight-grid svg, .after-items svg { color: var(--text); }
+  .s-name { margin-top: 12px; font-weight: 600; }
+  .s-text { margin-top: 4px; font-size: 14px; color: var(--text-muted); }
+  .after { display: block; }
+  .after-main { max-width: none; }
+  @media (max-width: 960px) { .straight-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 700px) { .straight-grid, .after-items { grid-template-columns: 1fr; } }
 
   /* Quiet */
   .quiet { display: grid; grid-template-columns: 5fr 7fr; gap: 64px; align-items: center; }

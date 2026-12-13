@@ -94,6 +94,11 @@ generated: true
 | `alertmanager.port` | integer | `8062` | active | Port for the Alertmanager receiver; must not equal healthCheck.port or dashboard.port. |
 | `alertmanager.labels` | json | `null` | active | Maps a field (namespace, pod, container, deployment, statefulset, daemonset, job, cronjob, node, service) to the label names it is read from, replacing that field's defaults. |
 | `alertmanager.rateLimit.perMinute` | integer | `60` | active | Requests per minute the receiver accepts from one source address. |
+| `weeklySummary.enabled` | boolean | `false` | active | Send one short weekly summary of what opened and resolved to one alert channel. Off unless you turn it on. |
+| `weeklySummary.day` | string | `monday` | active | Day of the week the weekly summary is sent, in weeklySummary.timezone. |
+| `weeklySummary.hour` | integer | `9` | active | Hour of the day the weekly summary is sent, 0 to 23, in weeklySummary.timezone. |
+| `weeklySummary.timezone` | string | `UTC` | active | IANA zone for the weekly summary day and hour, for example Europe/Berlin; times inside the message stay UTC. |
+| `weeklySummary.channel` | string | `empty` | active | Name of the one configured alert channel that gets the weekly summary; empty uses the first configured channel. |
 
 ## Security
 

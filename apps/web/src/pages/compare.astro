@@ -14,7 +14,7 @@ const cols = groups.flatMap((g) => g.slugs.map((s) => products.find((p) => p.slu
     <p class="hint">Scroll sideways to see all six.</p>
     <div class="scroll" role="region" aria-label="Comparison table" tabindex="0">
       <table>
-        <caption class="sr">kwatch next to HolmesGPT, k8sgpt, Komodor, Kubewatch and Botkube</caption>
+        <caption class="sr-only">kwatch next to HolmesGPT, k8sgpt, Komodor, Kubewatch and Botkube</caption>
         <thead>
           <tr class="grp">
             <td></td>
@@ -22,7 +22,7 @@ const cols = groups.flatMap((g) => g.slugs.map((s) => products.find((p) => p.slu
             {groups.map((g) => <th scope="colgroup" colspan={g.slugs.length}>{g.title}</th>)}
           </tr>
           <tr>
-            <th scope="col" class="sr">Topic</th>
+            <th scope="col"><span class="sr-only">Topic</span></th>
             <th scope="col" class="me">kwatch</th>
             {cols.map((p) => <th scope="col">{p.name}</th>)}
           </tr>
@@ -47,7 +47,6 @@ const cols = groups.flatMap((g) => g.slugs.map((s) => products.find((p) => p.slu
   h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(48px, 4vw + 32px, 92px); line-height: .95; letter-spacing: -0.045em; }
   .hero { margin-top: 24px; font-size: clamp(18px, 1vw + 14px, 21px); max-width: 640px; }
   .intro { margin-top: 12px; color: var(--text-soft); max-width: 640px; }
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .scroll { margin-top: 40px; overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
   table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 1000px; font-size: 15px; }
   th, td { text-align: left; vertical-align: top; padding: 14px 16px; border-bottom: 1px solid var(--line); min-width: 170px; }

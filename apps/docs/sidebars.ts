@@ -21,6 +21,12 @@ const sidebars: SidebarsConfig = {
         'update',
         'upgrade-from-0-10',
         'upgrading',
+        {
+          type: 'category',
+          label: 'Migrate from another tool',
+          link: {type: 'doc', id: 'migrate/index'},
+          items: ['migrate/botkube', 'migrate/kubewatch', 'migrate/robusta'],
+        },
       ],
     },
     {

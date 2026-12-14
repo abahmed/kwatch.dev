@@ -1,0 +1,43 @@
+---
+import Base from '../layouts/Base.astro';
+import CompareInstall from '../components/CompareInstall.astro';
+import { products, groups, bySlug, heroLine, introLine, CHECKED, TELL_US } from '../data/compare';
+---
+<Base current="none" title="Compare kwatch with other Kubernetes tools" description="How kwatch fits next to HolmesGPT, k8sgpt, Komodor, Kubewatch and Botkube. Facts come from each product's own pages and are dated.">
+  <section class="wrap section idx">
+    <h1>Compare</h1>
+    <p class="hero">{heroLine}</p>
+    <p class="intro">{introLine}</p>
+    {groups.map((g) => (
+      <section class="group" aria-labelledby={`g-${g.slugs[0]}`}>
+        <h2 id={`g-${g.slugs[0]}`} class="display">{g.title}</h2>
+        <ul>
+          {g.slugs.map((s) => { const p = bySlug(s); return (
+            <li>
+              <h3><a href={`/compare/${p.slug}`}>{p.name}</a></h3>
+              <p>{p.summary}</p>
+            </li>
+          ); })}
+        </ul>
+      </section>
+    ))}
+    <p class="facts">Facts checked on <time datetime={CHECKED}>{CHECKED}</time>. Spotted something out of date? <a href={TELL_US}>Tell us</a></p>
+  </section>
+  <CompareInstall />
+</Base>
+
+<style>
+  h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(48px, 4vw + 32px, 92px); line-height: .95; letter-spacing: -0.045em; }
+  .hero { margin-top: 24px; font-size: clamp(18px, 1vw + 14px, 21px); max-width: 640px; }
+  .intro { margin-top: 12px; color: var(--text-soft); max-width: 640px; }
+  .group { margin-top: 56px; max-width: 760px; }
+  h2 { font-size: 26px; letter-spacing: -0.02em; line-height: 1.1; }
+  ul { list-style: none; margin: 16px 0 0; padding: 0; border-top: 1px solid var(--line); }
+  li { padding-block: 20px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 20px; font-weight: 700; }
+  h3 a { text-decoration: underline; text-underline-offset: 4px; }
+  h3 a:hover { text-decoration-thickness: 2px; }
+  li p { margin-top: 6px; color: var(--text-soft); }
+  .facts { margin-top: 48px; font-size: 15px; color: var(--text-muted); }
+  .facts a { text-underline-offset: 3px; }
+</style>

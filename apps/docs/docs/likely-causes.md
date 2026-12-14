@@ -53,4 +53,4 @@ A small classifier ships inside kwatch and runs in your cluster. Log lines are r
 
 ## Turn it off
 
-It is on by default. Set `rootcause.logLines` to `false` in your configuration to turn it off. kwatch then names causes only from its other signals. See [Configuration reference](configuration-reference.md).
+It is on by default in Community and Pro. Set `rootcause.logLines` to `false` in your configuration to turn it off. kwatch then names causes only from its other signals. See [Configuration reference](configuration-reference.md).

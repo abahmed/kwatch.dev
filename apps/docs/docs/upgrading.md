@@ -14,6 +14,24 @@ Starting from `v0.10.x`? The short version is on [Upgrade from v0.10.x](/upgrade
 tells you what to expect when you move to it. The upgrade runs through the
 [`kwatch.sh` installer](/kwatch-sh), like every other lifecycle action.
 
+## Upgrading to v1.5
+
+Run **Upgrade** in the [installer](/kwatch-sh) as usual. Nothing in an existing
+install needs a change. New and optional:
+
+- **A likely cause from the last error line.** When no other signal names a
+  cause, kwatch reads the failing container's last error line and words the
+  cause as likely. `rootcause.logLines: false` turns it off. See
+  [Likely causes](/likely-causes).
+- **Weekly summary.** One short message a week to one alert channel. Off
+  until you set `weeklySummary.enabled`. See [Weekly summary](/weekly-summary).
+- **Alertmanager receiver** <span className="kw-pro">Pro</span>. Alertmanager
+  alerts attach to the incident of the workload they name. Off until you set
+  `alertmanager.enabled`. See [Alertmanager](/alertmanager).
+- **Rootly** joins the paging providers. See [Rootly](/channels/provider-guides/rootly).
+- **Failed rollouts** are reported for DaemonSets too, with the cause and
+  whether the previous version still serves.
+
 ## Upgrading to v1.4
 
 Run **Upgrade** in the [installer](/kwatch-sh) as usual. These changes can

@@ -11,17 +11,18 @@ const cols = groups.flatMap((g) => g.slugs.map((s) => products.find((p) => p.slu
     <h1>Compare</h1>
     <p class="hero">{heroLine}</p>
     <p class="intro">{introLine}</p>
+    <p class="hint">Scroll sideways to see all six.</p>
     <div class="scroll" role="region" aria-label="Comparison table" tabindex="0">
       <table>
         <caption class="sr">kwatch next to HolmesGPT, k8sgpt, Komodor, Kubewatch and Botkube</caption>
         <thead>
           <tr class="grp">
             <td></td>
-            <th scope="colgroup" colspan="1">kwatch</th>
+            <td></td>
             {groups.map((g) => <th scope="colgroup" colspan={g.slugs.length}>{g.title}</th>)}
           </tr>
           <tr>
-            <th scope="col">&nbsp;</th>
+            <th scope="col" class="sr">Topic</th>
             <th scope="col" class="me">kwatch</th>
             {cols.map((p) => <th scope="col">{p.name}</th>)}
           </tr>
@@ -57,7 +58,17 @@ const cols = groups.flatMap((g) => g.slugs.map((s) => products.find((p) => p.slu
   td a { text-decoration: underline; text-underline-offset: 3px; }
   tr:last-child > * { border-bottom: 0; }
   th:first-child, td:first-child { position: sticky; left: 0; background: var(--bg); min-width: 130px; z-index: 1; }
-  .me { color: var(--text); font-weight: 600; }
+  .me { background: var(--surface); color: var(--text); font-weight: 500; }
+  thead th.me { font-weight: 700; }
+  .scroll:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .hint { display: none; margin-top: 32px; font-size: 14px; color: var(--text-muted); }
+  @media (max-width: 639px) {
+    .hint { display: block; }
+    .scroll { margin-top: 8px; margin-inline: calc(var(--gutter, 24px) * -1); border-radius: 0; border-inline: 0; }
+    table { font-size: 14px; min-width: 860px; }
+    th, td { padding: 12px; min-width: 150px; }
+    th:first-child, td:first-child { min-width: 92px; width: 92px; border-right: 1px solid var(--line); }
+  }
   .facts { margin-top: 48px; font-size: 15px; color: var(--text-muted); }
   .facts a { text-underline-offset: 3px; }
 </style>

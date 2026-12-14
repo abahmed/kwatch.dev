@@ -52,7 +52,7 @@ Credentials use `${file:/absolute/path}` references. See [General configuration]
 - Self-healing and auto-remediation rules.
 - Jira auto-resolve.
 - The hosted Robusta platform.
-- AI investigation through HolmesGPT. HolmesGPT can be used alongside kwatch; see the [comparison](https://kwatch.dev/compare/holmesgpt).
+- AI investigation through HolmesGPT. HolmesGPT can be used alongside kwatch; see the [comparison](https://kwatch.dev/compare).
 
 Need a hand? See [Getting help](/getting-help). Or look at the [comparison pages](https://kwatch.dev/compare).
 

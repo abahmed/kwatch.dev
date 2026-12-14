@@ -1,9 +1,0 @@
----
-import ComparePage from '../../components/ComparePage.astro';
-import { products } from '../../data/compare';
-export function getStaticPaths() {
-  return products.map((p) => ({ params: { slug: p.slug }, props: { p } }));
-}
-const { p } = Astro.props;
----
-<ComparePage p={p} />

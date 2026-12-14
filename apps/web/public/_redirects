@@ -13,6 +13,11 @@
 /blog/troubleshoot-kubernetes-crashloopbackoff https://docs.kwatch.dev/operations/troubleshooting 301
 /blog/what-is-kwatch / 301
 /search https://docs.kwatch.dev/ 301
+/compare/holmesgpt /compare 301
+/compare/k8sgpt /compare 301
+/compare/komodor /compare 301
+/compare/kubewatch /compare 301
+/compare/botkube /compare 301
 
 # The old site's sitemap URL. The sitemap index is the only sitemap now.
 /sitemap.xml /sitemap-index.xml 301

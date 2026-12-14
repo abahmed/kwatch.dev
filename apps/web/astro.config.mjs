@@ -8,11 +8,6 @@ const sources = {
   '/pro': 'src/pages/pro.astro',
   '/security': 'src/pages/security.astro',
   '/compare': 'src/pages/compare.astro',
-  '/compare/holmesgpt': 'src/data/compare.ts',
-  '/compare/k8sgpt': 'src/data/compare.ts',
-  '/compare/komodor': 'src/data/compare.ts',
-  '/compare/kubewatch': 'src/data/compare.ts',
-  '/compare/botkube': 'src/data/compare.ts',
   '/privacy': 'src/pages/privacy.md',
   '/terms': 'src/pages/terms.md',
 };

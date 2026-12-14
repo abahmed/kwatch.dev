@@ -33,7 +33,7 @@ Deployments, StatefulSets and DaemonSets now share one title for a release that 
 - A StatefulSet or DaemonSet whose old pods are still ready says the previous version is still serving.
 - A release whose new pods run but never become ready says that too.
 - A DaemonSet update that stalls while the old pods stay ready is now caught.
-- A Deployment whose `progressDeadlineSeconds` is shorter than a measured pod start is told the start budget is too short, and no revert is offered unless the release changed a probe.
+- A Deployment whose `progressDeadlineSeconds` is shorter than a measured pod start is told the start budget is too short.
 
 ## Alertmanager alerts get a cause (Pro)
 
@@ -54,7 +54,7 @@ The dashboard port serves a read-only `/mcp` endpoint with the same TLS and toke
 ## Quieter alerts
 
 - Scheduled scale-ups are held like scale-downs. Once a wake-up recurs at the same time of day, failures of the new nodes and the pods waiting on them are held until 15 minutes after it ends. Crashes, failed image pulls and bad configuration are never held.
-- Cause changes are noted at most once every six hours per pair, and one revision that moves several failures is one timeline line.
+- Cause changes are noted once per pair every six hours, and one revision that moves several failures is one timeline line.
 - Pods that fail on start-up with the same unreachable external host become one incident that names the host.
 - An issue title follows the object that leads it, and is written again once when that object stops failing while others still do.
 - A webhook alert for a dead backend stays open until the backend is back, and closes when it is. This holds when the backend's EndpointSlices disappear mid-outage, and when the webhook's rules cover kinds kwatch does not watch.
@@ -64,7 +64,6 @@ The dashboard port serves a read-only `/mcp` endpoint with the same TLS and toke
 - A failure seen before ends with "Seen 3 times in the last 30 days." Pro adds who closed it last and how.
 - The dashboard keeps the containers of deleted pods and the Warning events those pods raised.
 - A Service that a workload calls and that matches no pod is reported, and so is a CronJob with a negative `startingDeadlineSeconds`.
-- A rate-limited license check logs one warning, sends one notice and shows the same line in `/status`.
 
 ## Also in v1.5.0
 

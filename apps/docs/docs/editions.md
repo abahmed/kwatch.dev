@@ -12,7 +12,7 @@ kwatch ships in two editions from the same binary. Community is free forever,
 with no account and no key. Pro needs a license key, one per cluster.
 
 :::info Early access
-Pro is **free during early access**. Each license is free for 3 months, and
+Pro is **free during early access**. Licenses renew for free, and
 one license runs one cluster, with up to 5 clusters per company with a work email, 2 with a personal email. Need more? Ask from your account. After early
 access, Pro is $49 per cluster per month, announced in advance.
 :::
@@ -82,7 +82,7 @@ Pro also includes dedicated support. See [Getting help](/getting-help).
   that cluster.
 - **Early access limits.** Up to 5 clusters per company with a work email, 2
   with a personal email. Need more? Ask from your account.
-- **3 months.** Each license runs for 3 months from the day you start it.
+- **Renews automatically.** During early access, licenses renew for free.
 - **Offline for up to 7 days.** kwatch renews daily. A renewal is valid for 3 days,
   followed by a 4-day grace period, then kwatch falls back to Community
   features. Monitoring and alerts continue; reconnecting restores Pro automatically.
@@ -97,7 +97,7 @@ Pro also includes dedicated support. See [Getting help](/getting-help).
 ## 🔑 Get Pro
 
 1. [Sign up](https://app.kwatch.dev) and open the sign-in link.
-2. Choose **Get 3 months of Pro free** on your [account](https://app.kwatch.dev) page.
+2. Choose **Get Pro free** on your [account](https://app.kwatch.dev) page.
 3. Run the [installer](/kwatch-sh), open **License / Pro** and choose
    **Add or replace key**.
 

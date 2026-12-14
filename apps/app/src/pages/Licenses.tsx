@@ -35,7 +35,7 @@ function ClusterHalf({license, cs}: {license: License; cs: ClusterState}) {
   const label = `Cluster for license ${license.lid}`;
   const ended = license.status === 'expired' ? (
     <p className="small cluster-ended">
-      This license ended on {fmtDate(license.expires_at)}. kwatch is on Community; alerts still work.
+      This license ended on {fmtDate(license.expires_at)}. kwatch is on Community; alerts still work. To turn Pro back on, copy the key below and paste it under License / Pro in the installer.
     </p>
   ) : null;
   let body: ReactNode;
@@ -181,7 +181,7 @@ function LicenseCard({
             Pro <span className={`badge badge-${st.tone}`}>{st.label}</span>
           </p>
           <p className="small muted">
-            {license.status === 'expired' ? 'Ended' : 'Ends'} {fmtDate(license.expires_at)}
+            {license.status === 'expired' ? 'Ended' : 'Valid until'} {fmtDate(license.expires_at)}
           </p>
         </div>
         <div className="key-row" role="group" aria-label="Key actions">
@@ -370,7 +370,7 @@ export default function Licenses() {
           <div>
             <h1 className="big">Get your free Pro license.</h1>
             <p className="lead">
-              Pro is free during early access, then $49 per cluster per month. Each license is free for 3 months. One license runs one cluster. You can have{' '}
+              Pro is free during early access, then $49 per cluster per month. One license runs one cluster. You can have{' '}
               {free?.limit ?? 2}
               {where ? ` (shared across ${where})` : ''}.
             </p>

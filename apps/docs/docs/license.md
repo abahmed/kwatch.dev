@@ -13,12 +13,12 @@ Community needs no license. Pro features need a license key, one per cluster.
 ## Get a key
 
 [Sign up](https://app.kwatch.dev) with your email, open the sign-in link and choose
-**Get 3 months of Pro free** on your [account page](https://app.kwatch.dev). Your key is
+**Get Pro free** on your [account page](https://app.kwatch.dev). Your key is
 shown there.
 
 During early access Pro is free and covers up to 5 clusters per company with a
-work email and 2 with a personal email (one license key per cluster, each
-valid for 3 months from the day you start it, and we may renew it). Company
+work email and 2 with a personal email (one license key per cluster, licenses
+renew automatically while early access is on). Company
 clusters are shared by everyone on the domain, for example alice@acme.com and
 bob@acme.com together get 5. Need more? Ask from your account.
 
@@ -75,7 +75,7 @@ Anonymous usage stats are separate and optional. Turn them off with
 
 ## When a license expires
 
-Each license runs for 3 months. kwatch emails you 14 days and 3 days before it
+During early access, licenses renew automatically. kwatch emails you 14 days and 3 days before it
 ends, and again when it has expired. When the license ends, Pro features switch
 off and kwatch falls back to Community: detection and alerting keep working,
 but Pro-only features (persistence, extra providers, routing and the rest of

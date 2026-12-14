@@ -18,6 +18,8 @@ kwatch runs inside your [cluster](/glossary#cluster), traces every failure
 back to what started it, and sends one message: what broke, why, who changed
 it, and what to do next.
 
+Already running Botkube, Kubewatch or Robusta? See [Migrate from another tool](/migrate), or the [comparison pages](https://kwatch.dev/compare).
+
 ## 🧭 New to Kubernetes?
 
 Kubernetes (often called **K8s**) runs your applications in containers. It

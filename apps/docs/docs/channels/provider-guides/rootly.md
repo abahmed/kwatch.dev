@@ -1,7 +1,7 @@
 ---
 title: Rootly provider settings for kwatch Kubernetes alerts
 sidebar_label: Rootly alerts
-description: Configure Rootly Kubernetes alerts with kwatch. Required settings include Service key; review Secret handling and routing.
+description: Configure Rootly Kubernetes alerts with kwatch. Required settings include token; review Secret handling and routing.
 keywords: [kwatch, Kubernetes alerts, Rootly, notification channel]
 ---
 

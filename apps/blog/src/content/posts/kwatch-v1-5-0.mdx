@@ -1,0 +1,76 @@
+---
+title: 'kwatch v1.5.0: failed rollouts, Alertmanager and MCP'
+description: 'kwatch v1.5.0 reports failed rollouts with the reason, explains Alertmanager alerts, adds a read-only MCP endpoint and holds scheduled wake-up noise.'
+date: 2026-12-14
+author: abdelrahman
+tags: ['Releases', 'Alert noise']
+draft: false
+---
+
+kwatch v1.5.0 tells you when a rollout fails and why, adds the cause to the alerts you already get from Alertmanager, and keeps scheduled wake-ups quiet.
+
+## Update in one command
+
+The installer walks you through the upgrade. Choose Upgrade from its menu.
+
+```bash
+bash <(curl -fsSL https://kwatch.dev/kwatch.sh)
+```
+
+Already use Helm? The chart ships with v1.5.0 too.
+
+```bash
+helm repo update
+helm upgrade kwatch kwatch/kwatch \
+  --namespace kwatch \
+  --values values.yaml
+```
+
+## A failed release says so
+
+Deployments, StatefulSets and DaemonSets now share one title for a release that did not finish: "The release of checkout in shop failed", followed by the reason.
+
+- A StatefulSet or DaemonSet whose old pods are still ready says the previous version is still serving.
+- A release whose new pods run but never become ready says that too.
+- A DaemonSet update that stalls while the old pods stay ready is now caught.
+- A Deployment whose `progressDeadlineSeconds` is shorter than a measured pod start is told the start budget is too short.
+
+## Alertmanager alerts get a cause (Pro)
+
+Pro is free during early access. Set `alertmanager.enabled: true` and point an Alertmanager webhook at kwatch. An alert that names a watched workload becomes evidence on its incident, or starts one check, and the cause goes to the channels you already use. The message says "This problem was reported by your Prometheus Alertmanager. kwatch added the cause." Settings shows the receiver state.
+
+## MCP over HTTP (Pro)
+
+The dashboard port serves a read-only `/mcp` endpoint with the same TLS and token. It offers `list_incidents`, `get_incident` and `cluster_status`, so an MCP client can read what kwatch knows. `/api/incidents` also takes a `workload` filter.
+
+## Causes name what they point at
+
+- A NetworkPolicy whose ingress rules leave the caller out names the policy, who created it and which pods it admits.
+- A missing environment variable names the revision that removed it and who changed it.
+- A failed image pull names the registry and its answer, such as "403 Forbidden".
+- A Service port that no container declares names the port the Service sends to and the ports its pods declare.
+- When no marker names a cause, kwatch reads the last error line and says "Likely cause", with a link to the docs.
+
+## Quieter alerts
+
+- Scheduled scale-ups are held like scale-downs. Once a wake-up recurs at the same time of day, failures of the new nodes and the pods waiting on them are held until 15 minutes after it ends. Crashes, failed image pulls and bad configuration are never held.
+- Cause changes are noted once per pair every six hours, and one revision that moves several failures is one timeline line.
+- Pods that fail on start-up with the same unreachable external host become one incident that names the host.
+- An issue title follows the object that leads it, and is written again once when that object stops failing while others still do.
+- A webhook alert for a dead backend stays open until the backend is back, and closes when it is. This holds when the backend's EndpointSlices disappear mid-outage, and when the webhook's rules cover kinds kwatch does not watch.
+
+## More context in every message
+
+- A failure seen before ends with "Seen 3 times in the last 30 days." Pro adds who closed it last and how.
+- The dashboard keeps the containers of deleted pods and the Warning events those pods raised.
+- A Service that a workload calls and that matches no pod is reported, and so is a CronJob with a negative `startingDeadlineSeconds`.
+
+## Also in v1.5.0
+
+- An opt-in weekly summary sends one message a week to one channel, listing what opened and resolved in the last 7 days. Set `weeklySummary.enabled: true` to turn it on.
+- Rootly joins the alert providers.
+- Clicking a browser notification always opens the issue in a new tab.
+
+The full list is in the [v1.5.0 release notes](https://github.com/abahmed/kwatch/releases/tag/v1.5.0). The [upgrade page](https://docs.kwatch.dev/upgrading) in the docs has more.
+
+kwatch is source available under ELv2.

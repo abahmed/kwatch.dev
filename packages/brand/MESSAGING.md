@@ -128,8 +128,7 @@ https://docs.kwatch.dev/glossary (anchors `#pod`, `#node`, `#namespace`,
 
 - Channels: `50+ channels on Pro, one channel on Community.` Say "50+", never an exact count, and never "50+" alone: pair it with "on Pro" in the same sentence. The hero line stays short (`50+ other channels on Pro`); the Community/Pro comparison, /pro and the docs say `one channel on Community`.
 - Price: "$49 per cluster per month" (short: "$49/cluster/month"). Always pair
-  it with the early-access model: free for 3 months per cluster (never
-  promise renewal; don't spell out "one license per cluster"), up to 5 clusters per company with a work email, 2 with a personal email (need more? ask from your account), no credit card
+  it with the early-access model: free during early access (don't spell out "one license per cluster"), up to 5 clusters per company with a work email, 2 with a personal email (need more? ask from your account), no credit card
   or commitment. Monthly
   only. Never "yearly", "annual", a discount, a founding or early-user rate,
   a countdown or a date unless announced. Once per page, positive tone.

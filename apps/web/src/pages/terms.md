@@ -35,8 +35,7 @@ features are enabled by a license key. Releases up to and including
 
 ## Early access
 
-kwatch is in early access. Pro licenses are free, last 3 months (90 days)
-from issue and require no payment details. Each account may start Pro
+kwatch is in early access. Pro licenses are free and require no payment details. Each account may start Pro
 licenses for up to 5 clusters per company with a work email, 2 with a
 personal email. Company clusters are counted across all accounts using the
 same domain, including deleted accounts. Need more? Ask from your account. We may renew or extend a license at our

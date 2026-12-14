@@ -42,6 +42,8 @@ with your account or licenses.
 
 kwatch.dev counts three things, as totals only: clicks on the install buttons, clicks on Copy, and downloads of `kwatch.sh`. kwatch does not store IP addresses or cookies with the counts, and no identifiers are attached, so they can't be tied to you or your cluster. We use them to see which parts of the page help people install kwatch. There are no advertising cookies.
 
+kwatch.dev also uses Cloudflare Web Analytics, which counts page views without cookies and without storing IP addresses.
+
 ## Pro checks stay in your cluster
 
 In Community, kwatch counts what its Pro checks find (by category, such as readiness probes) and shows the count in the startup message. The counts are computed in your cluster and are never sent to us. `app.hideProHints: true` turns off the alert line and startup count.

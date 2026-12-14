@@ -1,0 +1,22 @@
+---
+import Cmd from './Cmd.astro';
+---
+<section class="install on-ink" aria-labelledby="install-title">
+  <div class="wrap section">
+    <p class="eyebrow">INSTALL</p>
+    <h2 id="install-title" class="display h2-md">Get the cause in one message.</h2>
+    <div class="install-cmd">
+      <Cmd id="compare-cmd" lines={['bash <(curl -fsSL https://kwatch.dev/kwatch.sh)']} event="copy_install" label="Install command" />
+    </div>
+    <p class="install-note"><a href="https://docs.kwatch.dev/install">Install guide</a></p>
+  </div>
+</section>
+<script is:inline src="/copy.js"></script>
+
+<style>
+  .install { background: var(--ink); color: var(--ink-text); }
+  .install .eyebrow { color: var(--ink-muted); }
+  .install-cmd { margin-top: 28px; max-width: 640px; }
+  .install-note { margin-top: 20px; }
+  .install-note a { color: var(--ink-text); text-decoration: underline; font-weight: 600; }
+</style>

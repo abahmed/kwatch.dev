@@ -17,7 +17,7 @@ team already checks:
 | You want... | Try... |
 | --- | --- |
 | 💬 Team chat | Slack, Discord, Microsoft Teams, Mattermost, Rocket.Chat |
-| 🚨 On-call pages | PagerDuty, Opsgenie, Zenduty, SIGNL4, Squadcast |
+| 🚨 On-call pages | PagerDuty, Opsgenie, Zenduty, SIGNL4, Squadcast, Rootly |
 | 📧 Email or SMS | Email, SendGrid, AWS SES, Twilio |
 | 🔗 Your own system | Custom Webhook, Ntfy, Gotify, n8n, Zapier |
 | 📋 Tickets | Jira, ClickUp, GitHub, GitLab, Gitea |

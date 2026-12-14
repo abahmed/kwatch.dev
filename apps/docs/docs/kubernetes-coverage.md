@@ -35,9 +35,9 @@ free during early access. See [Community vs Pro](/editions).
 | Pods | Preemption, admission rejection, grace-period kills and scheduling gates | <span className="kw-pro">Pro</span> |
 | Nodes | Not Ready, memory, disk, PID and network pressure, draining, lost heartbeat | Community |
 | Nodes | Resource pressure read from kubelet stats | <span className="kw-pro">Pro</span> |
-| Workloads | Stuck Deployment and StatefulSet rollouts, DaemonSet availability, failed or suspended Jobs, failed or missed CronJobs, PodDisruptionBudgets that block disruption, HPA failures | <span className="kw-pro">Pro</span> |
+| Workloads | Stuck Deployment, StatefulSet and DaemonSet rollouts, DaemonSet availability, failed or suspended Jobs, failed or missed CronJobs, PodDisruptionBudgets that block disruption, HPA failures | <span className="kw-pro">Pro</span> |
 | Storage | PVC Pending or Lost, PV Released or Failed, resize and attach errors, volumes nearly full | <span className="kw-pro">Pro</span> |
-| Network | Services without ready endpoints, Ingress and Gateway backends, NetworkPolicy problems | <span className="kw-pro">Pro</span> |
+| Network | Services without ready endpoints, workloads whose logs show calls timing out or refused while every pod stays Ready, Ingress and Gateway backends, NetworkPolicy problems | <span className="kw-pro">Pro</span> |
 | Admission | Webhook and admission policy failures, unreachable webhook backends | <span className="kw-pro">Pro</span> |
 | Certificates | Expiring and invalid TLS certificates | <span className="kw-pro">Pro</span> |
 | Quota | Exhausted ResourceQuotas and LimitRange rejections | <span className="kw-pro">Pro</span> |

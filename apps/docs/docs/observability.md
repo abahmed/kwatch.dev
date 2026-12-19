@@ -41,6 +41,26 @@ metrics and logs off**. For an address you can add the path before the API, a
 tenant and a bearer token. The installer keeps tokens in the Secret
 `<release>-observability`, mounted as files.
 
+### Without questions
+
+For scripts, run the installer with the `setup-observability` action. License
+must be Pro.
+
+```sh
+KWATCH_OBS=custom \
+KWATCH_OBS_METRICS_URL=http://prometheus.monitoring.svc:9090 \
+KWATCH_OBS_LOGS_URL=http://loki.monitoring.svc:3100 \
+bash <(curl -fsSL https://kwatch.dev/kwatch.sh) setup-observability
+```
+
+| Variable | What it sets |
+|---|---|
+| `KWATCH_OBS` | `auto` (default, find them), `custom` or `off` |
+| `KWATCH_OBS_METRICS_URL`, `KWATCH_OBS_LOGS_URL` | Backend addresses; `custom` needs at least one |
+| `KWATCH_OBS_METRICS_PATH_PREFIX`, `KWATCH_OBS_LOGS_PATH_PREFIX` | Path before the API, starting with `/` |
+| `KWATCH_OBS_METRICS_TENANT`, `KWATCH_OBS_LOGS_TENANT` | Tenant sent as `X-Scope-OrgID` |
+| `KWATCH_OBS_METRICS_TOKEN`, `KWATCH_OBS_LOGS_TOKEN` | Bearer tokens, kept in the Secret `<release>-observability` |
+
 ## Set it yourself (Helm and config)
 
 Use the settings when the backend is outside the cluster, has another address, or

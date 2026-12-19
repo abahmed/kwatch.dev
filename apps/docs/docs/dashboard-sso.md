@@ -47,6 +47,33 @@ bash <(curl -fsSL https://kwatch.dev/kwatch.sh)
 The rest of this page lists the same settings for Helm and GitOps, where you set
 `dashboard.auth` yourself.
 
+### Without questions
+
+For scripts, run the installer with the `setup-sso` action and set the answers
+as variables. The dashboard must be on and the license must be Pro. A problem is
+reported as the cause, then the fix.
+
+```sh
+KWATCH_SSO=oidc \
+KWATCH_SSO_ISSUER=https://idp.example.com \
+KWATCH_SSO_CLIENT_ID=kwatch \
+KWATCH_SSO_CLIENT_SECRET="$CLIENT_SECRET" \
+KWATCH_SSO_ADDRESS=https://kwatch.example.com \
+KWATCH_SSO_ALLOW_DOMAINS=example.com \
+bash <(curl -fsSL https://kwatch.dev/kwatch.sh) setup-sso
+```
+
+| Variable | What it sets |
+|---|---|
+| `KWATCH_SSO` | `oidc`, `proxy` or `password` (`password` removes single sign-on) |
+| `KWATCH_SSO_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_NAME`, `_ADDRESS` | OpenID Connect: provider address, client, button label and the https address people open |
+| `KWATCH_SSO_GROUPS_SCOPE` | Any value adds the `groups` scope |
+| `KWATCH_SSO_PROXY` | `cloudflare`, `iap`, `alb` or `header` |
+| `KWATCH_SSO_TEAM`, `_ARN`, `_REGION`, `_HEADER`, `_AUDIENCE` | Proxy details: Cloudflare team domain, ALB ARN and region, header name (header mode), audience |
+| `KWATCH_SSO_ALLOW_DOMAINS`, `_EMAILS`, `_GROUPS` | Who may sign in; at least one |
+| `KWATCH_SSO_PASSWORD` | `keep` (default) or `off` |
+| `KWATCH_SSO_SESSION` | Session length from `15m` to `168h`, like `2h` |
+
 ## Who may see the dashboard
 
 `dashboard.auth.allow` lists the rules. A person is let in when any entry

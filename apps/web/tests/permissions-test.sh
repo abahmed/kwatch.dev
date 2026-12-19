@@ -63,7 +63,7 @@ eq "secrets lines skipped without secrets access" "$PERM_CHECKED" 3
 # Summary: all pass, missing (headless report), and silent without sources.
 release_asset_fetch() { [ "${HAVE_TSV:-1}" = 1 ] || return 2; cp "$T/access.tsv" "$3"; }
 kwatch_pod_name() { printf 'kwatch-abc'; }
-HEALTH='{"coverage":{"unavailable_kinds":[{"kind":"secrets","reason":"permission_denied"},{"kind":"nodes","reason":"cache_sync_failed"}]}}'
+HEALTH='{"coverage":{"unavailableKinds":[{"kind":"secrets","reason":"permission_denied"},{"kind":"certificates.cert-manager.io","reason":"permission_denied","optional":true},{"kind":"nodes","reason":"cache_sync_failed"}]}}'
 kubectl() {
   case "$1 $2" in
     "auth can-i") echo yes ;;

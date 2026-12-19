@@ -14388,9 +14388,12 @@ perm_health_denied() {
   body=$(kubectl get --raw \
     "/api/v1/namespaces/$NAMESPACE/pods/$pod:$LICENSE_HEALTH_PORT/proxy/health" \
     --request-timeout=10s 2>/dev/null || true)
-  printf '%s' "$body" | tr -d '\n' |
-    grep -o '"kind"[[:space:]]*:[[:space:]]*"[^"]*"[[:space:]]*,[[:space:]]*"reason"[[:space:]]*:[[:space:]]*"permission_denied"' |
-    sed 's/^"kind"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/' || true
+  # coverage.unavailableKinds[]: {kind, reason, optional?}. Optional kinds
+  # do not count as missing.
+  printf '%s' "$body" | tr -d '\n' | sed 's/}/}\n/g' |
+    grep '"reason"[[:space:]]*:[[:space:]]*"permission_denied"' |
+    grep -v '"optional"[[:space:]]*:[[:space:]]*true' |
+    sed -n 's/.*"kind"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' || true
 }
 
 # Re-applies only the release's RBAC documents.

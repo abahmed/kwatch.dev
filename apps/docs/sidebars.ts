@@ -42,6 +42,8 @@ const sidebars: SidebarsConfig = {
       items: [
       'dashboard',
       'dashboard-setup',
+      'dashboard-sso',
+      'observability',
       'incident-lifecycle',
       'likely-causes',
       'weekly-summary',

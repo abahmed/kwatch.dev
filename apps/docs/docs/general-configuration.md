@@ -22,6 +22,8 @@ alert channel; the defaults already cover the common Kubernetes failures.
 | Ignore an intentional failure | [Silences](#-silences--advanced-suppression) |
 | Group related incidents | [Correlation](#-correlation--incident-lifecycle) |
 | Add a runbook link | [Custom templates and runbooks](#-custom-message-templates) |
+| Sign in to the dashboard with your provider | [Dashboard sign-in](/dashboard-sso) |
+| Show metrics and logs on incidents | [Metrics and logs](/observability) |
 | Keep credentials safe | [Secret-backed credentials](#-secret-backed-credentials-are-required) |
 | See every accepted key | [Complete configuration reference](/configuration-reference) |
 
@@ -795,6 +797,16 @@ updates or closes that incident only when something new is true. See
 [Correlation and alerting](/architecture/correlation-and-alerting) for
 how it works, and [Silences](#-silences--advanced-suppression) to hold a known
 failure.
+
+### 🔐 Dashboard sign-in <span className="kw-pro">Pro</span>
+
+`dashboard.auth` sets single sign-on with OpenID Connect or a proxy, who may
+sign in (`allow`) and how long sessions last. See [Dashboard sign-in](/dashboard-sso).
+
+### 📈 Metrics and logs <span className="kw-pro">Pro</span>
+
+`observability` points kwatch at your Prometheus-compatible and Loki APIs, or
+leaves it to find them. See [Metrics and logs](/observability).
 
 ### 💾 Volume usage {#-pvc-monitor}
 

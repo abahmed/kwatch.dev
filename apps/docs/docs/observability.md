@@ -14,8 +14,8 @@ Pro, which is free during early access. Every read is read-only and bounded.
 
 On Pro this is on by default. kwatch finds Prometheus, Thanos, VictoriaMetrics
 and Loki Services on its own and reads from them. Reads are read-only and
-bounded, and they stay inside your cluster. To turn it off, open the installer's
-**License / Pro** menu, or set `observability.disabled: true` in the Helm values.
+bounded, and they stay inside your cluster. To turn it off, choose **Turn metrics and logs off** in the installer's
+**Set up Pro features** menu, or set `observability.disabled: true` in the Helm values.
 
 ## Found on its own
 

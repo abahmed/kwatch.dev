@@ -252,8 +252,17 @@ repeatable:
 | `KWATCH_ROLLOUT_TIMEOUT` | Deployment rollout timeout; defaults to `5m`. |
 | `KWATCH_BACKUP_KEEP` | Number of configuration backups to retain; defaults to `5`. |
 
-The manager does not accept lifecycle action arguments. Run it without an
-action and choose the operation from the state-aware menu. A non-interactive
+Run the manager without an action and choose the operation from the
+state-aware menu. Three actions run without questions, for scripts. They need
+kwatch already installed and a Pro license:
+
+| Action | What it does | Variables |
+|---|---|---|
+| `share-dashboard` | Shares the dashboard (setting `KWATCH_DASHBOARD_EXPOSE` does the same) | `KWATCH_DASHBOARD_*`, see `--help` |
+| `setup-sso` | Sets up dashboard sign-in | `KWATCH_SSO_*`, see [Dashboard sign-in](/dashboard-sso#without-questions) |
+| `setup-observability` | Sets up metrics and logs | `KWATCH_OBS_*`, see [Metrics and logs](/observability#without-questions) |
+
+`--help` and `--version` also work. Any other argument is refused. A non-interactive
 session must provide `KWATCH_CONTEXT` when more than one kubeconfig context is
 available.
 

@@ -7,6 +7,7 @@ import Demo from '../components/Demo.astro';
 import Cmd from '../components/Cmd.astro';
 import Sample from '../components/Sample.astro';
 import ProofStrip from '../components/ProofStrip.astro';
+import ReadAlert from '../components/ReadAlert.astro';
 import InstallPath from '../components/InstallPath.astro';
 import { loadGenerated } from '../lib/generated.mjs';
 
@@ -157,6 +158,7 @@ const jsonLd = [
       </div>
       <Cmd id="hero-cmd" lines={[installCmd]} event="copy_install" label="Install command" />
       <p class="cmd-help">Runs inside your cluster. Community is free forever.</p>
+      <p class="cmd-help rbac">Read-only across the cluster. Writes only its own Lease and Secrets. <a href="https://docs.kwatch.dev/rbac">RBAC details</a></p>
       <ul class="trust" aria-label="About kwatch">
         <li><a href="https://github.com/abahmed/kwatch/blob/main/LICENSE">Source available (ELv2)</a></li>
         <li><a href="https://github.com/abahmed/kwatch/releases/latest">Latest: v{latest}</a></li>
@@ -312,6 +314,7 @@ const jsonLd = [
       <div class="install-cmd">
         <Cmd id="install-cmd" lines={[installCmd]} event="copy_install" label="Install command" />
       </div>
+      <p class="install-note rbac">Read-only across the cluster. Writes only its own Lease and Secrets. <a href="https://docs.kwatch.dev/rbac">RBAC details</a></p>
       <p class="install-note">The installer checks your cluster before it changes anything. Run it again any time to upgrade, change settings or manage your license.</p>
       <div class="install-sample">
         <Sample label="Sample output, not a command">
@@ -357,6 +360,13 @@ const jsonLd = [
       </Panel>
     </div>
     <div class="path-wrap"><InstallPath /></div>
+  </section>
+
+  <section id="read-alert" class="wrap section">
+    <p class="eyebrow">Read the alert</p>
+    <h2 class="display h2-md">Every line has a job.</h2>
+    <p class="how-intro">Real kwatch output. Hover or tap a line to see what it gives you.</p>
+    <ReadAlert />
   </section>
 
   <section class="faq">

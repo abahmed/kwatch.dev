@@ -22,14 +22,30 @@ There are two ways, and you can use both:
   Application Load Balancer (ALB), oauth2-proxy or Pomerium signs people in and
   tells kwatch who they are.
 
-## Set it up
+## Set it up with the installer
 
-1. Run the [installer](/kwatch-sh) and open **License / Pro** to make sure the
-   cluster has Pro. See [License](/license).
-2. Turn on the dashboard from the installer's **Dashboard** menu and give it
-   an https address. See [Dashboard setup](/dashboard-setup).
-3. Add the `dashboard.auth` settings below, through the Helm values or your
-   config, and register the callback address with your provider.
+Turn on the [dashboard](/dashboard-setup) first, with an https address.
+Then run the [installer](/kwatch-sh):
+
+```sh
+bash <(curl -fsSL https://kwatch.dev/kwatch.sh)
+```
+
+1. Open **License / Pro**, then **✨ Set up Pro features**, then **Single sign-on**.
+   The same entry is in the **Dashboard** menu. Pro must be active; add your key
+   under **License / Pro** first (see [License](/license)).
+2. Choose how your team signs in: **With my identity provider (OpenID
+   Connect)**, **Through a proxy in front of kwatch**, or remove single sign-on.
+3. Answer the prompts. For OpenID Connect the installer shows the redirect
+   address to register with your provider. It stores the client secret in the
+   Secret `<release>-oidc` and gives it to kwatch as
+   `KWATCH_DASHBOARD_OIDC_CLIENT_SECRET`, so it never sits in the config file.
+4. Say who may sign in (domain, emails or groups), whether to keep the shared
+   password, and how long sessions last. The installer shows a review, then
+   applies it.
+
+The rest of this page lists the same settings for Helm and GitOps, where you set
+`dashboard.auth` yourself.
 
 ## Who may see the dashboard
 

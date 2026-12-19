@@ -32,7 +32,16 @@ for credentials is listed as `needs_config` in the `/health` coverage, and one
 that does not answer as the API is `not_readable`. Both show under tools in
 [Kubernetes coverage](/kubernetes-coverage).
 
-## Set it yourself
+## Set it up with the installer
+
+Run the [installer](/kwatch-sh), open **License / Pro**, then **✨ Set up Pro
+features**, then **Metrics and logs**. It shows what kwatch found, then offers
+**Use what kwatch found**, **Set the metrics and logs addresses** or **Turn
+metrics and logs off**. For an address you can add the path before the API, a
+tenant and a bearer token. The installer keeps tokens in the Secret
+`<release>-observability`, mounted as files.
+
+## Set it yourself (Helm and config)
 
 Use the settings when the backend is outside the cluster, has another address, or
 needs a token.

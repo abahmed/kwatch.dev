@@ -1,0 +1,63 @@
+---
+title: 'When cluster DNS fails, every app pages'
+description: 'CoreDNS stops, and every service that resolves a name fails on its own. Check cluster DNS by hand, and get one alert for the cause.'
+date: 2027-01-19
+author: abdelrahman
+tags: ['Root cause', 'Alert noise', 'DNS']
+draft: true
+---
+CoreDNS is scaled to zero during maintenance, or its pods are evicted. A minute later `invoices` crash-loops, `cart` fails its readiness probes and `checkout` logs timeouts. Each one pages, and none of them mentions DNS.
+
+## Why the symptoms look unrelated
+
+Almost every call between services starts with a name lookup. When lookups fail, each app breaks at its own first dependency: a database host, an API, a message queue, even the Kubernetes API at `kubernetes.default.svc`. The errors differ (`i/o timeout`, `no such host`, `temporary failure in name resolution`), the apps differ, and the alerts are per app.
+
+Pods use the cluster DNS Service through `/etc/resolv.conf`, which lists the `kube-dns` Service address and a search path with `ndots:5` by default. With `ndots:5`, a name with fewer than five dots is tried against the search domains first, so a single external lookup can send several queries. That is useful to know when DNS is slow rather than down: a loaded CoreDNS multiplies the delay for every call.
+
+## Check cluster DNS by hand
+
+Start with the DNS pods and the Service behind them.
+
+```bash
+kubectl -n kube-system get pods -l k8s-app=kube-dns
+kubectl -n kube-system get deployment coredns
+kubectl get endpointslices -n kube-system -l kubernetes.io/service-name=kube-dns
+kubectl -n kube-system logs -l k8s-app=kube-dns --tail=50
+```
+
+CoreDNS usually keeps the `kube-dns` name and the `k8s-app=kube-dns` label, even though the Deployment is called `coredns`. No ready pods, or an empty EndpointSlice, is the cause. Then test from inside a pod.
+
+```bash
+kubectl run dnstest --rm -it --restart=Never --image=busybox:1.28 -- nslookup kubernetes.default
+```
+
+If this times out, resolution is broken for everyone. If it works and one app still fails, the problem is that app's own configuration: a wrong name, a missing search domain, or a custom `dnsPolicy`.
+
+## Fix it
+
+- If CoreDNS was scaled down, scale it back: `kubectl -n kube-system scale deployment coredns --replicas=2`.
+- If pods are not ready, read `kubectl describe pod` and the logs for the reason, such as a bad Corefile after an edit to the `coredns` ConfigMap.
+- If the pods are ready but lookups time out, check that nodes can reach the pod network and the upstream resolvers.
+
+Restart the apps that cached failures only if they do not recover on their own.
+
+## What kwatch sends
+
+One thread, with the cause first:
+
+```text
+🔴 Cluster DNS (prod-eu-1) has been failing for about two minutes. It reports "lookup kubernetes.default.svc.cluster.local on 10.96.0.10:53: read udp 10.244.1.7:41234->10.96.0.10:53: i/o timeout". Both failing apps use it. Affected: invoices in service-c; cart in shop.
+Related alerts: 4 crash loops
+To see the cluster DNS pods, run kubectl -n kube-system get pods -l k8s-app=kube-dns
+Proof: both replicas fail, on 2 nodes (invoices); both replicas fail, on 2 nodes (cart).
+```
+
+- **The first line names the cause.** Cluster DNS has been failing, with the resolver's own error quoted.
+- **`Both failing apps use it.`** The apps that failed are listed under `Affected`, so you see who is hurt.
+- **`Related alerts: 4 crash loops`** The crash loops that would have paged on their own are counted inside this message.
+- **The command** lists the DNS pods, which is the first place you looked above.
+- **`Proof:`** says what kwatch saw: both replicas of each app fail, on two nodes each.
+
+## Install
+
+The install command is below. Community is free forever and Pro is free during early access. kwatch is source available under ELv2 and runs inside your cluster.

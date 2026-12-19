@@ -1,0 +1,75 @@
+---
+title: 'The webhook that blocks every deploy'
+description: 'A validating webhook that fails closed and has no ready backend rejects pod creation across namespaces. Find it from the events and fix it on purpose.'
+date: 2027-01-12
+author: abdelrahman
+tags: ['Root cause', 'Admission webhooks']
+draft: true
+---
+A deploy hangs. The Deployment shows zero ready replicas, no new pods appear, and nothing is crash-looping, because no pod was ever created. The reason is in an event on the ReplicaSet, not on the pod.
+
+## How admission calls work
+
+When a request to create or update an object reaches the API server, admission webhooks get a say before it is stored. A `ValidatingWebhookConfiguration` lists which requests to send (by resource, operation and namespace) and which Service to call. The API server calls that Service over HTTPS and waits up to `timeoutSeconds`, which defaults to 10 in `admissionregistration.k8s.io/v1`.
+
+If the call fails, `failurePolicy` decides what happens. In v1 the default is `Fail`: the request is rejected. With `Ignore`, the request goes through as if the webhook had allowed it.
+
+## Why Fail blocks everything it matches
+
+With `failurePolicy: Fail`, a webhook with no ready backend turns every matching request into an error. If the rules match pods, no namespace that is not excluded can create one: not your Deployment, not a node drain's replacement pods, not a restarted controller. Pods already running are untouched, which is why the first sign is a deploy that does not progress rather than an outage.
+
+A common loop makes it worse. The webhook's own pods live in a namespace the webhook matches. They are evicted, the replacement pods are rejected by the webhook that they would serve, and the backend cannot return.
+
+## Symptoms
+
+- `kubectl rollout status` waits and times out.
+- The Deployment shows `0` ready and `kubectl get pods` shows no new pod.
+- The ReplicaSet carries the error.
+
+```bash
+kubectl describe replicaset <rs> -n <ns>
+kubectl get events -n <ns> --sort-by=.lastTimestamp
+```
+
+The event is a `FailedCreate` with text such as `failed calling webhook "..." ... no endpoints available for service` or `context deadline exceeded`. The quoted name is the webhook.
+
+## Find the webhook and its backend
+
+```bash
+kubectl get validatingwebhookconfiguration
+kubectl get validatingwebhookconfiguration <name> -o yaml
+kubectl get endpointslices -n <svc-ns> -l kubernetes.io/service-name=<svc>
+kubectl get pods -n <svc-ns>
+```
+
+In the YAML, read `clientConfig.service`, `failurePolicy`, `timeoutSeconds`, `namespaceSelector` and `rules`. If the EndpointSlice has no ready endpoints, the backend is the problem.
+
+## Fix it
+
+1. **Restore the backend.** Find out why its pods are not ready: `kubectl describe pod`, a bad image, an eviction, or a scale to zero. If the webhook's own namespace is matched by its rules, the pods may need the webhook out of the way before they can start.
+2. **Unblock the cluster deliberately if the backend cannot return quickly.** Edit the webhook and set `failurePolicy: Ignore`, or add the backend's namespace to an exclusion in `namespaceSelector`. The API server does not send webhook configuration objects themselves through admission, so you can always edit them. Writing `Ignore` skips the policy the webhook enforces, so put it back once the backend is ready.
+3. **Prevent a repeat.** Exclude the webhook's own namespace and `kube-system` with `namespaceSelector`, run more than one backend replica, and add a PodDisruptionBudget.
+
+## What kwatch sends
+
+kwatch names the webhook first, before the pods it blocked:
+
+```text
+🔴 Validating webhook policy-guard (prod-eu-1) has no ready pods behind service guard. All three failing apps use it. It fails closed (failurePolicy Fail) and the API server has rejected requests because of it. Affected: ledger in service-c; orders in shop.
+Related alerts: 3 failed pod creations, 3 replica failure alerts
+To check the webhook's backend and timeout, run kubectl get validatingwebhookconfiguration policy-guard -o yaml
+```
+
+The first line is the cause: policy-guard has no ready pods behind service guard. It fails closed, and the API server has rejected requests because of it. The affected apps are listed, the related alerts are counted inside the same message, and the command opens the webhook configuration so you can check the backend and the timeout.
+
+A webhook can also point at a Service that is gone before it has rejected anything. The alert says exactly that:
+
+```text
+🟠 Validating webhook widget-operator (prod-eu-1) calls Service widget-operator, which does not exist. It fails closed (failurePolicy Fail); no request has been rejected so far. To see the object's state and events, run kubectl describe validatingwebhookconfiguration widget-operator
+```
+
+It states what is true now: the Service does not exist, the webhook fails closed, and no request has been rejected so far.
+
+## Install
+
+The install command is below. Community is free forever and Pro is free during early access. kwatch is source available under ELv2 and runs inside your cluster.

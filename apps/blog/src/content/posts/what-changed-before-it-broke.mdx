@@ -1,0 +1,87 @@
+---
+title: 'What changed before it broke: the release is not always the suspect'
+description: 'A deploy fails, and the release is the obvious cause. A config map or secret edited in the same minute can be the real one. Find both with kubectl.'
+date: 2027-01-26
+author: abdelrahman
+tags: ['Root cause', 'Pro']
+draft: true
+---
+At 10:10 you ship `checkout:2.4`. At 10:12 the new pods are panicking. The release is the first suspect, and often it is the right one. Sometimes a second change landed in the same minute, and rolling back only one of them leaves the failure in place.
+
+## The timeline
+
+```text
+10:10  ConfigMap checkout-config    edited
+10:10  Deployment checkout          image 2.3 -> 2.4, rollout started
+10:11  Pod checkout-...             panic at startup
+10:12  Deployment checkout          0 of 2 replicas available
+```
+
+Two changes, one failure. Which one broke it decides what you revert.
+
+## Where to look by hand
+
+**The rollout history** shows revisions of the pod template only, with the image for each.
+
+```bash
+kubectl rollout history deployment/checkout -n shop
+kubectl rollout history deployment/checkout -n shop --revision=14
+```
+
+**The crash itself** is in the previous container's log. The line that names a file and a line number tells you whether the code or its input is wrong.
+
+```bash
+kubectl logs deploy/checkout -c app -n shop --previous
+```
+
+**Config maps and secrets** do not create a rollout revision when they change, so the history will not show them. Their managed fields record who changed which field and when.
+
+```bash
+kubectl get configmap checkout-config -n shop -o yaml --show-managed-fields
+kubectl get secret audit-secret -n billing -o yaml --show-managed-fields
+```
+
+Managed fields list the manager and the time of the last change. Add `--show-managed-fields` because kubectl hides them by default. If you also run an audit log, it carries the user for each write.
+
+**Events** show what the cluster recorded around the same minute. The API server keeps events for one hour by default, so read them early.
+
+```bash
+kubectl get events -n shop --sort-by=.lastTimestamp
+```
+
+## Why two changes confuse
+
+A config edit only reaches a running pod when it restarts or, for a mounted volume, after a delay. So a config change at 10:10 can first take effect when the new pods start at 10:10, the same moment as the new image. Roll back the image and the new config stays. The next pod to start reads it and fails again.
+
+The rule that works: list every change in the window before the first failure, then undo them one at a time, starting from the one the error message points at.
+
+## What kwatch sends
+
+kwatch lists the release and the other changes in one message, with who and when:
+
+```text
+🟠 checkout is failing in shop (prod-eu-1) after the 10:10 UTC release of registry.example.com/checkout:2.4. The previous image was registry.example.com/checkout:2.3. It fails with "panic: runtime error: index out of range at checkout/v2/pricing.go:88 (new in 2.4)". Also changed before it broke: bob changed config map checkout-config at 10:10 UTC. Fix: change the image of container app in deployment/checkout. To see the rollout state, run kubectl rollout status deployment/checkout -n shop
+Proof: both replicas fail, on 2 nodes.
+```
+
+Read it in order:
+
+- **`after the 10:10 UTC release of ...:2.4`** is the release that matches the failure, with the previous image so you can compare.
+- **`It fails with "panic: ..."`** is the error from the crash, quoted, with the version it first appeared in.
+- **`Also changed before it broke: bob changed config map checkout-config at 10:10 UTC.`** is the second change in the same minute. This is the line that stops you at the first suspect.
+- **`Fix:`** and the command give the next step. `Proof:` states what kwatch saw.
+
+The same line appears when the second change is a secret:
+
+```text
+🟠 audit is failing in billing (prod-eu-1) after the 10:10 UTC release of registry.example.com/audit:2.4. The previous image was registry.example.com/audit:2.3. It fails with "panic: runtime error: invalid memory address or nil pointer dereference at audit/writer.go:88". Also changed before it broke: bob changed secret audit-secret at 10:10 UTC. Fix: change the image of container app in deployment/audit. To see the rollout state, run kubectl rollout status deployment/audit -n billing
+Proof: both replicas fail, on 2 nodes.
+```
+
+Here the crash is a nil pointer in the audit writer, and the line `Also changed before it broke: bob changed secret audit-secret at 10:10 UTC.` points at the rotation as a candidate beside the image.
+
+The "also changed" line is part of Pro, which is free during early access. A free license comes from the installer.
+
+## Install
+
+The install command is below. Community is free forever. kwatch is source available under ELv2 and runs inside your cluster.

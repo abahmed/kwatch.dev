@@ -1,0 +1,84 @@
+---
+title: 'OOMKilled, exit 137: who killed it, the container or the node?'
+description: 'Exit 137 can mean the container hit its own memory limit or the node ran out of memory. Tell them apart with kubectl, then fix the right one.'
+date: 2027-01-05
+author: abdelrahman
+tags: ['OOMKilled', 'Root cause']
+draft: true
+---
+A pod restarts in a loop and `kubectl describe` shows exit code 137. Two different events leave that same code, and the fix for one does nothing for the other.
+
+## What 137 means
+
+A process that exits because of a signal reports 128 plus the signal number. SIGKILL is signal 9, so a killed container exits with 128 + 9 = 137. SIGKILL cannot be caught, so the app gets no chance to log anything first.
+
+Three things send it:
+
+- **The container passed its own memory limit.** The kernel's out-of-memory (OOM) killer stops it inside its cgroup. The last state reads `OOMKilled`.
+- **The node ran out of memory.** The kernel OOM killer picks a process on the node, and that can be a container that is under its own limit.
+- **A container that ignored SIGTERM.** After the grace period, the kubelet sends SIGKILL. A failed liveness probe or a deleted pod can lead here. The reason is not `OOMKilled`.
+
+## Confirm which one
+
+Start with the last state of the container.
+
+```bash
+kubectl describe pod <pod> -n <ns>
+```
+
+Under `Last State: Terminated`, read `Reason` and `Exit Code`. Then compare the memory limit with what the container used.
+
+```bash
+kubectl get pod <pod> -n <ns> -o jsonpath='{.spec.containers[*].resources}'
+kubectl top pod <pod> -n <ns> --containers
+```
+
+`kubectl top` needs metrics-server. If usage sat near the limit when the kill happened, the container stopped itself on its own limit. If usage was well under the limit, look at the node.
+
+```bash
+kubectl describe node <node>
+kubectl get events -A --field-selector reason=SystemOOM
+```
+
+On the node, check the `MemoryPressure` condition, the allocated resources, and the pods running there. The kubelet records a `SystemOOM` event when the kernel OOM killer fires on the node. A pod with no memory request and no limit is in the BestEffort class and is the first to go under pressure.
+
+## Why raising the limit sometimes does nothing
+
+A higher limit lets a container use more memory before its own cgroup stops it. It does nothing when the node is the one running out. The pod can be killed at 180Mi while its limit is 512Mi, because something else on the node used the rest.
+
+For a node-level kill, fix the neighbour or the placement:
+
+- Give the heavy pod a memory request and a limit, so the scheduler accounts for it.
+- Move it to another node pool, or give the node more memory.
+- Give your own pod a request close to what it uses, so it is not the first candidate when memory runs short.
+
+For a container-level kill, either raise the limit to fit the usage you measured, or fix the allocation the logs point to.
+
+```bash
+kubectl logs <pod> -c <container> -n <ns> --previous
+kubectl set resources deployment/<name> -n <ns> -c <container> --limits=memory=1Gi
+```
+
+## What kwatch sends
+
+When the node did it, kwatch says so and names the pods using the memory:
+
+```text
+🟠 api in shop (prod-eu-1) was OOM-killed by the node and not by its own limit. It used 180Mi of its 512Mi limit. Node n1 ran out of memory (3.1Gi in use); biggest users: batch/importer 3.1Gi (no request, no limit). To see the node's memory use and the pods on it, run kubectl describe node n1
+```
+
+The first sentence is the answer to "who killed it": the node, not the pod's own limit. The numbers back it up. The pod used 180Mi of a 512Mi limit, and node n1 had 3.1Gi in use, mostly one pod with no request and no limit. The last line is the command to see the node's memory and the pods on it.
+
+When the container hit its own limit, the alert points the other way:
+
+```text
+🟠 api in shop (prod-eu-1) keeps running out of memory. Its memory stayed near 510Mi for four hours before the kill. In the last 5h, all the history kwatch has, its memory peaked at 510Mi (limit 512Mi, request 128Mi); it was near the limit in 4 of those hours, so how much more it needs is not known. Fix: raise the memory limit of container app in deployment/api above 512Mi. To read the output of the last crash, run kubectl logs deploy/api -c app -n shop --previous
+```
+
+Here memory stayed near 510Mi against a 512Mi limit, so the fix names the container and the limit to raise. The alert states that how much more the app needs is not known, because kwatch had five hours of history to read.
+
+For the basics of limits and requests, see [OOMKilled explained](/oomkilled-explained) and the [OOMKilled glossary entry](https://docs.kwatch.dev/glossary#oomkilled).
+
+## Install
+
+The install command is below. Community is free forever and Pro is free during early access. kwatch is source available under ELv2 and runs inside your cluster.

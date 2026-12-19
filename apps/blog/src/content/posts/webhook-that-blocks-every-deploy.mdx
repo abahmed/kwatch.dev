@@ -1,10 +1,10 @@
 ---
 title: 'The webhook that blocks every deploy'
 description: 'A validating webhook that fails closed and has no ready backend rejects pod creation across namespaces. Find it from the events and fix it on purpose.'
-date: 2027-01-12
+date: 2026-12-20
 author: abdelrahman
 tags: ['Root cause', 'Admission webhooks']
-draft: true
+draft: false
 ---
 A deploy hangs. The Deployment shows zero ready replicas, no new pods appear, and nothing is crash-looping, because no pod was ever created. The reason is in an event on the ReplicaSet, not on the pod.
 

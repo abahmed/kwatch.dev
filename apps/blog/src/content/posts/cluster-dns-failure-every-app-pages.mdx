@@ -1,10 +1,10 @@
 ---
 title: 'When cluster DNS fails, every app pages'
 description: 'CoreDNS stops, and every service that resolves a name fails on its own. Check cluster DNS by hand, and get one alert for the cause.'
-date: 2027-01-19
+date: 2026-12-20
 author: abdelrahman
 tags: ['Root cause', 'Alert noise', 'DNS']
-draft: true
+draft: false
 ---
 CoreDNS is scaled to zero during maintenance, or its pods are evicted. A minute later `invoices` crash-loops, `cart` fails its readiness probes and `checkout` logs timeouts. Each one pages, and none of them mentions DNS.
 

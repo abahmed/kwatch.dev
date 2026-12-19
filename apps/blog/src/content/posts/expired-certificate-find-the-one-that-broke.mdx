@@ -1,10 +1,10 @@
 ---
 title: 'Expired certificates: find the one that broke'
 description: 'Clients reject a certificate and a cluster holds dozens of them. Find the expired TLS Secret by hand, tie it to the failing apps, and renew it.'
-date: 2027-02-09
+date: 2026-12-20
 author: abdelrahman
 tags: ['Root cause', 'Certificates']
-draft: true
+draft: false
 ---
 Clients start rejecting connections with a certificate error. The cluster holds TLS Secrets for ingresses, client certificates mounted into pods, cert-manager Certificates and the control plane's own certificates. The question is which one expired and who uses it.
 

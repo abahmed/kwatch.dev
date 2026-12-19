@@ -1,10 +1,10 @@
 ---
 title: 'What changed before it broke'
 description: 'A deploy fails, and the release is the obvious cause. A config map or secret edited in the same minute can be the real one. Find both with kubectl.'
-date: 2027-01-26
+date: 2026-12-20
 author: abdelrahman
 tags: ['Root cause', 'Pro']
-draft: true
+draft: false
 ---
 At 10:10 you ship `checkout:2.4`. At 10:12 the new pods are panicking. The release is the first suspect, and often it is the right one. Sometimes a second change landed in the same minute, and rolling back only one of them leaves the failure in place.
 

@@ -91,8 +91,8 @@ Each backend takes `url`, `pathPrefix`, `tenant`, `existingSecret` and
 ## What an incident shows
 
 When a backend is readable, the incident adds memory and CPU history for the
-workload and the logs of pods that are already gone, with the same redaction as
-other log excerpts. Without a backend the incident is the same as before, and no
+workload and the logs of pods that are already gone, with credentials redacted from
+every line and the report capped in size. Without a backend the incident is the same as before, and no
 alert is held back.
 
 For the Pro features that use this evidence, see

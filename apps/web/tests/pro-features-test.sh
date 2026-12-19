@@ -104,6 +104,50 @@ hasnt "oidc secret not in config" "$out" 's3cret-value'
 eq "oidc secret held for the Secret" "$PRO_OIDC_SECRET" "s3cret-value"
 rm -f "$PRO_SSO_BLOCK"
 
+# ---- without questions ------------------------------------------------------
+ui_error() { :; }
+ui_detail() { :; }
+export KWATCH_SSO=oidc KWATCH_SSO_ISSUER=https://idp.example.com KWATCH_SSO_CLIENT_ID=kwatch \
+  KWATCH_SSO_CLIENT_SECRET=hunter2 KWATCH_SSO_ADDRESS=https://kwatch.example.com/ \
+  KWATCH_SSO_ALLOW_DOMAINS=Example.com KWATCH_SSO_SESSION=2h KWATCH_SSO_PASSWORD=off
+pro_headless_sso_build; rc=$?
+eq "headless oidc builds" "$rc" 0
+out=$(cat "$PRO_SSO_BLOCK")
+has "headless issuer" "$out" 'issuer: "https://idp.example.com"'
+has "headless redirect" "$out" 'redirectURL: "https://kwatch.example.com/auth/oidc/callback"'
+has "headless domain lowered" "$out" 'domains: ["example.com"]'
+has "headless password off" "$out" 'enabled: false'
+has "headless session" "$out" 'sessionLifetime: 2h'
+hasnt "headless secret not in config" "$out" 'hunter2'
+eq "headless secret held" "$PRO_OIDC_SECRET" hunter2
+rm -f "$PRO_SSO_BLOCK"
+KWATCH_SSO_ALLOW_DOMAINS="" pro_headless_sso_build && fail "no allow rule refused" || ok "no allow rule refused"
+KWATCH_SSO_ISSUER=http://idp pro_headless_sso_build && fail "http issuer refused" || ok "http issuer refused"
+KWATCH_SSO_SESSION=5m pro_headless_sso_build && fail "short session refused" || ok "short session refused"
+KWATCH_SSO=bogus pro_headless_sso_build && fail "unknown method refused" || ok "unknown method refused"
+KWATCH_SSO=password pro_headless_sso_build; eq "password removes" "${PRO_SSO_BLOCK:-}" ""
+KWATCH_SSO=proxy KWATCH_SSO_PROXY=alb KWATCH_SSO_ARN=bad KWATCH_SSO_REGION=eu-west-1 \
+  pro_headless_sso_build && fail "bad ARN refused" || ok "bad ARN refused"
+KWATCH_SSO=proxy KWATCH_SSO_PROXY=cloudflare KWATCH_SSO_TEAM=t.cloudflareaccess.com \
+  pro_headless_sso_build && fail "assertion needs audience" || ok "assertion needs audience"
+KWATCH_SSO=proxy KWATCH_SSO_PROXY=cloudflare KWATCH_SSO_TEAM=t.cloudflareaccess.com KWATCH_SSO_AUDIENCE=aud \
+  pro_headless_sso_build
+out=$(cat "$PRO_SSO_BLOCK")
+has "headless cloudflare jwks" "$out" 'jwksURL: "https://t.cloudflareaccess.com/cdn-cgi/access/certs"'
+has "headless audience" "$out" 'audience: "aud"'
+rm -f "$PRO_SSO_BLOCK"
+unset KWATCH_SSO KWATCH_SSO_PROXY KWATCH_SSO_TEAM KWATCH_SSO_AUDIENCE
+
+KWATCH_OBS_METRICS_URL=http://p:9090 KWATCH_OBS_METRICS_PATH_PREFIX=/prometheus KWATCH_OBS_METRICS_TOKEN=tok \
+  pro_headless_obs_backend METRICS
+eq "headless obs url" "$PRO_OBS_METRICS_URL" http://p:9090
+eq "headless obs prefix" "$PRO_OBS_METRICS_PREFIX" /prometheus
+eq "headless obs token held" "$PRO_OBS_METRICS_TOKEN" tok
+KWATCH_OBS_LOGS_URL=http://u:p@l pro_headless_obs_backend LOGS && fail "credentials url refused" || ok "credentials url refused"
+KWATCH_OBS_LOGS_URL=http://l KWATCH_OBS_LOGS_PATH_PREFIX=loki pro_headless_obs_backend LOGS && fail "prefix needs slash" || ok "prefix needs slash"
+unset KWATCH_OBS_LOGS_URL KWATCH_OBS_LOGS_PATH_PREFIX
+pro_headless_obs_backend LOGS; eq "empty backend stays discovery" "$PRO_OBS_LOGS_URL" ""
+
 if [ "$FAILS" -ne 0 ]; then
   printf '%s test(s) failed\n' "$FAILS" >&2
   exit 1

@@ -14112,7 +14112,7 @@ pro_oidc_issuer() {
 
 pro_ask_life() {
   local life
-  life=$(ask_or_back "End sign-in sessions after (15m to 168h, empty keeps the dashboard's)" "") || return 2
+  life=$(ask_or_back "End sign-in sessions after (15m to 168h, empty keeps the dashboard's; 2h suits teams that offboard often)" "") || return 2
   life=$(dash_trim "$life")
   if [ -n "$life" ] && ! pro_valid_lifetime "$life"; then
     ui_error "Use a time between 15m and 168h, like 2h."
@@ -14219,9 +14219,13 @@ pro_sso_proxy() {
 }
 
 pro_sso_flow() {
-  local choice cfg rc=0 had_block=false
+  local choice rc=0 had_block=false
   ui_screen "single sign-on"
-  pro_need_pro || return 0
+  LICENSE_COMMUNITY_CACHE=""
+  if license_is_community; then
+    ui_info "Single sign-on needs Pro. Add or renew your key under \"License / Pro\"."
+    return 0
+  fi
   dash_state
   if [ "$DASH_STATE" = off ] || [ "$DASH_STATE" = unknown ]; then
     ui_info "Turn on the dashboard first: choose \"Dashboard\" in the main menu."
@@ -14252,6 +14256,12 @@ pro_sso_flow() {
     [ -z "$PRO_SSO_BLOCK" ] || rm -f "$PRO_SSO_BLOCK"
     return 0
   fi
+  pro_sso_apply "$had_block"
+}
+
+# Applies PRO_SSO_BLOCK (empty removes single sign-on) and PRO_OIDC_SECRET.
+pro_sso_apply() {
+  local had_block="$1" cfg
   cfg=$(mktemp) || return 1
   if ! pro_cfg_fetch "$cfg"; then
     ui_error "I can't read kwatch's configuration from the cluster."
@@ -14337,7 +14347,7 @@ pro_obs_backend_yaml() {
 }
 
 pro_obs_flow() {
-  local choice cfg block="" found kind where port have_token=false
+  local choice block="" found kind where port
   ui_screen "metrics and logs"
   pro_need_pro || return 0
   ui_info "Looking for Prometheus, Thanos, VictoriaMetrics and Loki..."
@@ -14375,6 +14385,13 @@ pro_obs_flow() {
       ;;
     *) return 0 ;;
   esac
+  pro_obs_apply "$choice" "$block"
+}
+
+# choice: 0 keep discovery, 1 own addresses, 2 off. block: the observability
+# YAML (empty clears the setting).
+pro_obs_apply() {
+  local choice="$1" block="$2" cfg have_token=false
   cfg=$(mktemp) || return 1
   if ! pro_cfg_fetch "$cfg"; then
     ui_error "I can't read kwatch's configuration from the cluster."
@@ -14406,6 +14423,172 @@ pro_obs_flow() {
   fi
   PRO_FLOW_CHANGED=true
   return 0
+}
+
+# ---- without questions ------------------------------------------------------
+#
+# setup-sso and setup-observability read KWATCH_SSO_* and KWATCH_OBS_*; a
+# problem is reported as the cause, then the fix, like dash_headless_fail.
+
+pro_headless_fail() {
+  ui_error "$1"
+  [ -z "${2:-}" ] || ui_detail "$2"
+  return 1
+}
+
+# Fills PRO_ALLOW_* from KWATCH_SSO_ALLOW_{DOMAINS,EMAILS,GROUPS}.
+pro_headless_allow() {
+  PRO_ALLOW_DOMAINS=$(dash_lower "$(dash_trim "${KWATCH_SSO_ALLOW_DOMAINS:-}")")
+  PRO_ALLOW_EMAILS=$(dash_lower "${KWATCH_SSO_ALLOW_EMAILS:-}")
+  PRO_ALLOW_GROUPS="${KWATCH_SSO_ALLOW_GROUPS:-}"
+  case "$PRO_ALLOW_DOMAINS" in *@*|*/*|*" "*|*,*)
+    pro_headless_fail "KWATCH_SSO_ALLOW_DOMAINS: use one domain without @, like example.com." \
+      "Put people in KWATCH_SSO_ALLOW_EMAILS." || return 1 ;;
+  esac
+  if [ -z "$PRO_ALLOW_DOMAINS" ] && [ -z "$(dash_trim "$PRO_ALLOW_EMAILS")" ] && [ -z "$(dash_trim "$PRO_ALLOW_GROUPS")" ]; then
+    pro_headless_fail "Nobody would be allowed to sign in." \
+      "Set KWATCH_SSO_ALLOW_DOMAINS, KWATCH_SSO_ALLOW_EMAILS or KWATCH_SSO_ALLOW_GROUPS." || return 1
+  fi
+}
+
+# Builds PRO_SSO_BLOCK and PRO_OIDC_SECRET from the environment.
+pro_headless_sso_build() {
+  local method="${KWATCH_SSO:-}" issuer client_id addr life="" name team arn region
+  local header="" jwks="" keyurl="" signer="" pissuer="" audience="" mode=assertion
+  PRO_SSO_BLOCK=""; PRO_OIDC_SECRET=""
+  PRO_PASSWORD_KEEP=true
+  case "${KWATCH_SSO_PASSWORD:-keep}" in
+    keep) ;;
+    off) PRO_PASSWORD_KEEP=false ;;
+    *) pro_headless_fail "KWATCH_SSO_PASSWORD=${KWATCH_SSO_PASSWORD} isn't known." "Use keep or off." || return 1 ;;
+  esac
+  life=$(dash_trim "${KWATCH_SSO_SESSION:-}")
+  if [ -n "$life" ] && ! pro_valid_lifetime "$life"; then
+    pro_headless_fail "KWATCH_SSO_SESSION: use a time between 15m and 168h, like 2h." || return 1
+  fi
+  case "$method" in
+    password) return 0 ;;
+    oidc|proxy) ;;
+    *) pro_headless_fail "Set KWATCH_SSO to oidc, proxy or password." || return 1 ;;
+  esac
+  pro_headless_allow || return 1
+  if [ "$method" = oidc ]; then
+    issuer=$(dash_trim "${KWATCH_SSO_ISSUER:-}")
+    case "$issuer" in https://?*) ;; *) pro_headless_fail "KWATCH_SSO_ISSUER needs your provider's https address." || return 1 ;; esac
+    client_id=$(dash_trim "${KWATCH_SSO_CLIENT_ID:-}")
+    [ -n "$client_id" ] || pro_headless_fail "Set KWATCH_SSO_CLIENT_ID." || return 1
+    addr=$(dash_trim "${KWATCH_SSO_ADDRESS:-}"); addr="${addr%/}"
+    case "$addr" in https://?*) ;; *) pro_headless_fail "Set KWATCH_SSO_ADDRESS to the https address people open." || return 1 ;; esac
+    name=$(dash_trim "${KWATCH_SSO_NAME:-}"); [ -n "$name" ] || name="your provider"
+    PRO_OIDC_SECRET="${KWATCH_SSO_CLIENT_SECRET:-}"
+    PRO_SSO_BLOCK=$(mktemp) || return 1
+    {
+      printf '  auth:\n    password:\n      enabled: %s\n' "$PRO_PASSWORD_KEEP"
+      pro_allow_yaml
+      printf '    oidc:\n      enabled: true\n'
+      printf '      name: %s\n' "$(dash_yaml_quote "$name")"
+      printf '      issuer: %s\n' "$(dash_yaml_quote "$issuer")"
+      printf '      clientID: %s\n' "$(dash_yaml_quote "$client_id")"
+      printf '      redirectURL: %s\n' "$(dash_yaml_quote "$addr/auth/oidc/callback")"
+      [ -z "${KWATCH_SSO_GROUPS_SCOPE:-}" ] || printf '      scopes: ["openid", "email", "profile", "groups"]\n'
+      [ -z "$life" ] || printf '    sessionLifetime: %s\n' "$life"
+    } >"$PRO_SSO_BLOCK"
+    return 0
+  fi
+  audience=$(dash_trim "${KWATCH_SSO_AUDIENCE:-}")
+  case "${KWATCH_SSO_PROXY:-}" in
+    cloudflare)
+      team=$(dash_trim "${KWATCH_SSO_TEAM:-}"); team="${team#https://}"; team="${team%/}"
+      [ -n "$team" ] || pro_headless_fail "Set KWATCH_SSO_TEAM to your Cloudflare Access team domain." || return 1
+      header="Cf-Access-Jwt-Assertion"; jwks="https://$team/cdn-cgi/access/certs"; pissuer="https://$team" ;;
+    iap)
+      header="X-Goog-IAP-JWT-Assertion"; jwks="https://www.gstatic.com/iap/verify/public_key-jwk"
+      pissuer="https://cloud.google.com/iap" ;;
+    alb)
+      arn=$(dash_trim "${KWATCH_SSO_ARN:-}"); region=$(dash_trim "${KWATCH_SSO_REGION:-}")
+      dash_valid_arn "$arn" || pro_headless_fail "KWATCH_SSO_ARN isn't a load balancer ARN." || return 1
+      [ -n "$region" ] || pro_headless_fail "Set KWATCH_SSO_REGION, like eu-west-1." || return 1
+      header="x-amzn-oidc-data"; keyurl="https://public-keys.auth.elb.$region.amazonaws.com/{kid}"; signer="$arn" ;;
+    header)
+      mode=header
+      header=$(dash_trim "${KWATCH_SSO_HEADER:-X-Auth-Request-Email}") ;;
+    *) pro_headless_fail "Set KWATCH_SSO_PROXY to cloudflare, iap, alb or header." || return 1 ;;
+  esac
+  if [ "$mode" = assertion ] && [ -z "$audience" ]; then
+    pro_headless_fail "Set KWATCH_SSO_AUDIENCE so kwatch can check who signed the request." || return 1
+  fi
+  PRO_SSO_BLOCK=$(mktemp) || return 1
+  {
+    printf '  auth:\n    password:\n      enabled: %s\n' "$PRO_PASSWORD_KEEP"
+    pro_allow_yaml
+    printf '    proxy:\n      enabled: true\n      mode: %s\n' "$mode"
+    printf '      header: %s\n' "$(dash_yaml_quote "$header")"
+    [ -z "$jwks" ] || printf '      jwksURL: %s\n' "$(dash_yaml_quote "$jwks")"
+    [ -z "$keyurl" ] || printf '      keyURL: %s\n' "$(dash_yaml_quote "$keyurl")"
+    [ -z "$signer" ] || printf '      signer: %s\n' "$(dash_yaml_quote "$signer")"
+    [ -z "$pissuer" ] || printf '      issuer: %s\n' "$(dash_yaml_quote "$pissuer")"
+    [ -z "$audience" ] || printf '      audience: %s\n' "$(dash_yaml_quote "$audience")"
+    [ -z "$life" ] || printf '    sessionLifetime: %s\n' "$life"
+  } >"$PRO_SSO_BLOCK"
+}
+
+pro_headless_sso() {
+  local had=false
+  if license_is_community; then
+    pro_headless_fail "Single sign-on needs Pro." "Add or renew your key with KWATCH_LICENSE_KEY or under \"License / Pro\"." || return 1
+  fi
+  dash_state
+  if [ "$DASH_STATE" = off ] || [ "$DASH_STATE" = unknown ]; then
+    pro_headless_fail "The dashboard is off." "Turn it on first (share-dashboard or the Dashboard menu)." || return 1
+  fi
+  pro_headless_sso_build || { [ -z "$PRO_SSO_BLOCK" ] || rm -f "$PRO_SSO_BLOCK"; return 1; }
+  [ -z "$PRO_SSO_BLOCK" ] || had=true
+  pro_sso_apply "$had"
+}
+
+# Sets PRO_OBS_<KIND>_* from KWATCH_OBS_<KIND>_{URL,PATH_PREFIX,TENANT,TOKEN}.
+pro_headless_obs_backend() {
+  local kind="$1" url prefix tenant token
+  eval "url=\${KWATCH_OBS_${kind}_URL:-} prefix=\${KWATCH_OBS_${kind}_PATH_PREFIX:-} tenant=\${KWATCH_OBS_${kind}_TENANT:-} token=\${KWATCH_OBS_${kind}_TOKEN:-}"
+  url=$(dash_trim "$url"); prefix=$(dash_trim "$prefix"); tenant=$(dash_trim "$tenant")
+  if [ -n "$url" ] && ! pro_valid_url "$url"; then
+    pro_headless_fail "KWATCH_OBS_${kind}_URL: use an http or https address with no password in it." \
+      "Give a token with KWATCH_OBS_${kind}_TOKEN." || return 1
+  fi
+  case "$prefix" in ""|/*) ;; *) pro_headless_fail "KWATCH_OBS_${kind}_PATH_PREFIX must start with /." || return 1 ;; esac
+  if [ -z "$url" ]; then prefix="" tenant="" token=""; fi
+  printf -v "PRO_OBS_${kind}_URL" '%s' "$url"
+  printf -v "PRO_OBS_${kind}_PREFIX" '%s' "$prefix"
+  printf -v "PRO_OBS_${kind}_TENANT" '%s' "$tenant"
+  printf -v "PRO_OBS_${kind}_TOKEN" '%s' "$token"
+}
+
+pro_headless_obs() {
+  local mode="${KWATCH_OBS:-auto}" block="" choice
+  if license_is_community; then
+    pro_headless_fail "Metrics and logs need Pro." "Add or renew your key with KWATCH_LICENSE_KEY or under \"License / Pro\"." || return 1
+  fi
+  PRO_OBS_METRICS_URL="" PRO_OBS_LOGS_URL="" PRO_OBS_METRICS_TOKEN="" PRO_OBS_LOGS_TOKEN=""
+  PRO_OBS_METRICS_PREFIX="" PRO_OBS_LOGS_PREFIX="" PRO_OBS_METRICS_TENANT="" PRO_OBS_LOGS_TENANT=""
+  case "$mode" in
+    auto) choice=0 ;;
+    off) choice=2; block=$(mktemp) || return 1; printf 'observability:\n  disabled: true\n' >"$block" ;;
+    custom)
+      choice=1
+      pro_headless_obs_backend METRICS || return 1
+      pro_headless_obs_backend LOGS || return 1
+      if [ -z "$PRO_OBS_METRICS_URL$PRO_OBS_LOGS_URL" ]; then
+        pro_headless_fail "KWATCH_OBS=custom needs an address." "Set KWATCH_OBS_METRICS_URL or KWATCH_OBS_LOGS_URL." || return 1
+      fi
+      block=$(mktemp) || return 1
+      {
+        printf 'observability:\n'
+        pro_obs_backend_yaml metrics "$PRO_OBS_METRICS_URL" "$PRO_OBS_METRICS_PREFIX" "$PRO_OBS_METRICS_TENANT" "$PRO_OBS_METRICS_TOKEN"
+        pro_obs_backend_yaml logs "$PRO_OBS_LOGS_URL" "$PRO_OBS_LOGS_PREFIX" "$PRO_OBS_LOGS_TENANT" "$PRO_OBS_LOGS_TOKEN"
+      } >"$block" ;;
+    *) pro_headless_fail "KWATCH_OBS=$mode isn't known." "Use auto, custom or off." || return 1 ;;
+  esac
+  pro_obs_apply "$choice" "$block"
 }
 
 pro_features_flow() {
@@ -14500,6 +14683,11 @@ Run it with no arguments; every action is chosen from the menu.
                     KWATCH_DASHBOARD_* variables below (Pro; kwatch must
                     already be installed). Setting KWATCH_DASHBOARD_EXPOSE
                     does the same without the argument.
+  setup-sso         Set up dashboard sign-in without questions, from the
+                    KWATCH_SSO_* variables below (Pro)
+  setup-observability
+                    Set up metrics and logs without questions, from the
+                    KWATCH_OBS_* variables below (Pro)
 
 Environment:
   KWATCH_CONTEXT                   kubeconfig context to manage; skips the
@@ -14528,6 +14716,22 @@ Environment:
                                    and upgrade store it in the ${RELEASE}-license
                                    Secret and apply it without prompting. Manage
                                    it later from License / Pro in the menu
+
+Pro features without questions:
+  KWATCH_SSO                       oidc | proxy | password (password removes
+                                   single sign-on)
+  KWATCH_SSO_ISSUER, _CLIENT_ID, _CLIENT_SECRET, _NAME, _ADDRESS
+                                   OpenID Connect; _ADDRESS is the https
+                                   address people open
+  KWATCH_SSO_PROXY                 cloudflare | iap | alb | header, with
+                                   _TEAM, _AUDIENCE, _ARN, _REGION, _HEADER
+  KWATCH_SSO_ALLOW_DOMAINS, _EMAILS, _GROUPS
+                                   who may sign in (at least one)
+  KWATCH_SSO_PASSWORD=keep|off     keep the shared password (default keep)
+  KWATCH_SSO_SESSION               session length, 15m to 168h, like 2h
+  KWATCH_OBS                       auto | custom | off (default auto)
+  KWATCH_OBS_METRICS_URL, KWATCH_OBS_LOGS_URL, and _PATH_PREFIX, _TENANT,
+  _TOKEN after either           your own metrics and logs backends
 
 Sharing the dashboard without questions:
   KWATCH_DASHBOARD_EXPOSE          auto | ingress | gateway | lb | route |
@@ -14937,6 +15141,7 @@ main() {
       [ -n "${KWATCH_DASHBOARD_EXPOSE:-}" ] ||
         die "share-dashboard needs KWATCH_DASHBOARD_EXPOSE (see --help)"
       ;;
+    setup-sso|setup-observability) ;;
     *) die "kwatch.sh is interactive; run it without an action argument" ;;
   esac
   require_tools
@@ -14951,6 +15156,14 @@ main() {
   ui_busy "Checking the kwatch installation"
   assess_installation
   ui_busy_done
+  case "$action" in
+    setup-sso|setup-observability)
+      [ "$INSTALL_STATE" = supported ] ||
+        die "kwatch must be installed and current before Pro features can be set up; run the installer first"
+      if [ "$action" = setup-sso ]; then pro_headless_sso || exit 1; else pro_headless_obs || exit 1; fi
+      return 0
+      ;;
+  esac
   if [ -n "${KWATCH_DASHBOARD_EXPOSE:-}" ]; then
     [ "$INSTALL_STATE" = supported ] ||
       die "kwatch must be installed and current before the dashboard can be shared; run the installer without KWATCH_DASHBOARD_EXPOSE first"

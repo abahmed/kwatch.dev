@@ -192,7 +192,9 @@ Installs made by the installer use `deploy.yaml`, or `deploy-no-secrets.yaml`
 when you answer No to the Secrets question. Both carry the same
 `least-privilege` list as the Helm chart (the second without Secrets) and a
 NetworkPolicy; see
-[RBAC and deployment security](/operations/rbac-and-security).
+[RBAC and deployment security](/operations/rbac-and-security). The
+[Permissions](/operations/rbac-and-security#permissions) section lists exactly
+what kwatch can read and write, and how to turn off Secret access.
 
 ## 🧪 Version-aware settings
 

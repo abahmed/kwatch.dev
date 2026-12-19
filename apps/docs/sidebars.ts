@@ -10,6 +10,7 @@ const sidebars: SidebarsConfig = {
       collapsible: false,
       items: [
         {type: 'doc', id: 'getting-started', label: 'What is kwatch'},
+        'reading-an-alert',
         'installation',
         'data-and-telemetry',
         'security-and-data',

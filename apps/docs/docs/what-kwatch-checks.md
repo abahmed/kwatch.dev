@@ -39,7 +39,7 @@ Credentials are hidden in log lines.
 | Admission webhook rejects a change | Webhooks that touch the object, events |
 | Bad rollout | Rollout status, the diff against the last healthy revision |
 | Failed rollout (Deployment, StatefulSet, DaemonSet) | New and previous image, cause, whether the previous version still serves |
-| Expiring or invalid certificate | Certificates |
+| Expired or invalid certificate | Certificates |
 | Autoscaling or Job stuck | HPA, Job, quota |
 | Node or control plane trouble | Node, pods on the node, control plane `/readyz` |
 

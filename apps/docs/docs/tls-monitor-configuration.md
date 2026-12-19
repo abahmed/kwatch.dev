@@ -2,7 +2,7 @@
 sidebar_position: 16
 title: Kubernetes TLS certificate expiry alerts with kwatch
 sidebar_label: TLS Monitor
-description: configure kwatch to detect expiring TLS certificates stored in Kubernetes Secrets
+description: configure kwatch to detect expired TLS certificates stored in Kubernetes Secrets
 keywords: [kwatch, kubernetes, configuration, monitor, tls, certificate, ssl, expiry]
 pagination_next: null
 pagination_prev: null
@@ -14,11 +14,11 @@ pagination_prev: null
 This feature is part of kwatch Pro, which is free during early access. See [Community vs Pro](/editions).
 :::
 
-TLS certificates protect HTTPS connections. This detector warns before
-a certificate stored in a Kubernetes Secret expires.
+TLS certificates protect HTTPS connections. This detector alerts when
+a certificate stored in a Kubernetes Secret has expired.
 
-Watches for TLS/SSL certificates in `kubernetes.io/tls` Secrets that are about
-to expire, or are invalid. It needs Secret read access, which is on by default
+Watches for TLS/SSL certificates in `kubernetes.io/tls` Secrets that have
+expired, or are invalid. It needs Secret read access, which is on by default
 (`watch.secrets: true`); with `watch.secrets: false` kwatch reports that it
 cannot verify certificates.
 
@@ -26,7 +26,7 @@ cannot verify certificates.
 
 1. kwatch reads the `kubernetes.io/tls` Secrets it watches
 2. Parses the `tls.crt` field (PEM-encoded X.509 certificate)
-3. Checks `NotAfter` against the current time and reports expiring or expired certificates
+3. Checks `NotAfter` against the current time and reports expired certificates
 
 ## Settings
 
@@ -39,7 +39,7 @@ Certificate detection needs read access to `secrets`. The installer and the Helm
 ## Multiple certificates in one Secret
 
 If a Secret contains multiple certificates (e.g. both RSA and ECDSA), kwatch
-checks all of them and alerts on the earliest expiry.
+checks all of them and alerts on the earliest expiry date.
 
 ## Related
 

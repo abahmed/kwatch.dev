@@ -60,6 +60,17 @@ eq "all lines asked" "$PERM_CHECKED" 4
 SECRETS_ACCESS=false perm_check_list "$T/access.tsv" >/dev/null
 eq "secrets lines skipped without secrets access" "$PERM_CHECKED" 3
 
+# The real catalog: comment, header, non-resource URLs, install namespace.
+cp "$ROOT/tests/fixtures/access.tsv" "$T/real.tsv"
+real=$(NAMESPACE=apps perm_access_lines "$T/real.tsv")
+has "url row is a plain can-i target" "$real" "get	/metrics		"
+hasnt "no group suffix on a url" "$real" "/metrics."
+hasnt "comment skipped" "$real" "catalog"
+hasnt "header skipped" "$real" "verb"
+has "install namespace substituted" "$real" "apps"
+hasnt "catalog namespace replaced" "$(printf '%s\n' "$real" | awk -F'\t' '$3=="kwatch"')" "get"
+has "other namespaces kept" "$real" "kube-system"
+
 # Summary: all pass, missing (headless report), and silent without sources.
 release_asset_fetch() { [ "${HAVE_TSV:-1}" = 1 ] || return 2; cp "$T/access.tsv" "$3"; }
 kwatch_pod_name() { printf 'kwatch-abc'; }

@@ -14345,10 +14345,13 @@ release_asset_fetch() {
 # Prints the kubectl can-i arguments for each access.tsv line:
 # group, resource, verb, namespace, name, required (tab separated).
 perm_access_lines() {
-  awk -F'\t' '
+  # Rows starting with / are non-resource URLs (no group, no namespace). The
+  # catalog's own namespace "kwatch" means the install namespace.
+  awk -F'\t' -v inst="$NAMESPACE" '
     /^[[:space:]]*#/ || NF < 3 || $1 == "group" { next }
-    { res = $2; if ($1 != "" && $1 != "-" && $1 != "core") res = res "." $1
+    { res = $2; if ($1 != "" && $1 != "-" && $1 != "core" && substr($2, 1, 1) != "/") res = res "." $1
       ns = ($4 == "-" ? "" : $4); nm = ($5 == "-" ? "" : $5)
+      if (ns == "kwatch") ns = inst
       print $3 "\t" res "\t" ns "\t" nm "\t" $2 }
   ' "$1"
 }

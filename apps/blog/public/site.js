@@ -184,3 +184,11 @@
     timer = setTimeout(function () { run(q); }, 120);
   });
 })();
+
+// Anonymous count of the install copy button: one bare POST to kwatch.dev,
+// no cookie, no identifier, no body.
+document.addEventListener('click', function (e) {
+  var el = e.target instanceof Element ? e.target.closest('[data-event]') : null;
+  if (!el || !navigator.sendBeacon) return;
+  try { navigator.sendBeacon('https://kwatch.dev/t/' + encodeURIComponent(el.getAttribute('data-event'))); } catch (_) {}
+});

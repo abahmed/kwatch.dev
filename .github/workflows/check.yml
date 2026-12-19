@@ -54,6 +54,8 @@ jobs:
           bash apps/web/tests/migration-notice-test.sh
           bash apps/web/tests/dashboard-test.sh
           bash apps/web/tests/verify-release-test.sh
+          bash apps/web/tests/pro-features-test.sh
+          bash apps/web/tests/permissions-test.sh
 
       - name: Lint installer
         run: shellcheck -S error apps/web/public/kwatch.sh

@@ -4813,6 +4813,7 @@ preflight_access() {
       check_access patch clusterroles
       check_access create clusterrolebindings
       check_access patch clusterrolebindings
+      rbac_escalation_preflight
     fi
   fi
 }
@@ -6953,6 +6954,7 @@ install_flow() {
   FRESH_INSTALL=false
   ui_success "✅ kwatch is ready."
   secrets_summary_row
+  after_apply_checks "$version"
   configure_after_install
 }
 
@@ -7057,6 +7059,7 @@ upgrade_flow() {
   fi
   record_state complete "$version" "upgrade verified"
   ui_success "✅ kwatch upgraded successfully."
+  after_apply_checks "$version"
   cleanup_legacy_state_configmaps "$previous"
 }
 
@@ -14290,23 +14293,317 @@ pro_sso_apply() {
   return 0
 }
 
+# ---- permissions after install and upgrade ----------------------------------
+#
+# One line says whether kwatch can read what it needs. Two sources, both
+# optional: the release's deploy/access.tsv (checked with `kubectl auth can-i
+# --as` against kwatch's ServiceAccount) and the permission_denied kinds in
+# kwatch's own /health. Nothing is printed when neither can be read.
+
+# The Pro keys (dashboard.auth, observability) arrive in the first release
+# after this one; older kwatch would ignore or reject them.
+PRO_MIN_AFTER="${KWATCH_PRO_MIN_AFTER:-v1.5.0}"
+
+# Succeeds when the installed kwatch knows the Pro config keys. An unreadable
+# version is let through: the cluster is the authority, not a guess.
+pro_version_supported() {
+  local version
+  version=$(installed_version 2>/dev/null || true)
+  valid_release_version "$version" || return 0
+  [ "$(compare_release_versions "$version" "$PRO_MIN_AFTER")" = 1 ]
+}
+
+pro_version_gate() {
+  pro_version_supported && return 0
+  ui_info "This needs a newer kwatch than ${INSTALL_VERSION:-the one installed}. Update kwatch first: choose \"Upgrade\" in the main menu."
+  return 1
+}
+
+# Prints the manifest documents that carry RBAC (roles and their bindings).
+rbac_documents_only() {
+  awk '
+    function flush() { if (keep) printf "%s", doc; doc = ""; keep = 0 }
+    /^---[[:space:]]*$/ { flush(); doc = $0 "\n"; next }
+    { doc = doc $0 "\n" }
+    /^kind: (ClusterRole|ClusterRoleBinding|Role|RoleBinding)[[:space:]]*$/ { keep = 1 }
+    END { flush() }
+  ' "$1"
+}
+
+# Downloads and verifies a release file; prints nothing. Returns 2 when the
+# release does not publish it (skip quietly) and 1 when it fails verification.
+release_asset_fetch() {
+  local version="$1" repo_path="$2" out="$3" code
+  code=$(curl -sSL --retry 2 --retry-delay 1 --connect-timeout 8 -o "$out" \
+    -w '%{http_code}' "$BASE_URL/$version/$repo_path" 2>/dev/null) || return 2
+  [ "$code" = 200 ] || return 2
+  # Never prompt from here: a release without SHA256SUMS just skips the check.
+  verify_release_file "$version" "$repo_path" "$out" </dev/null >/dev/null 2>&1 || return 1
+  return 0
+}
+
+# Prints the kubectl can-i arguments for each access.tsv line:
+# group, resource, verb, namespace, name, required (tab separated).
+perm_access_lines() {
+  awk -F'\t' '
+    /^[[:space:]]*#/ || NF < 3 || $1 == "group" { next }
+    { res = $2; if ($1 != "" && $1 != "-" && $1 != "core") res = res "." $1
+      ns = ($4 == "-" ? "" : $4); nm = ($5 == "-" ? "" : $5)
+      print $3 "\t" res "\t" ns "\t" nm "\t" $2 }
+  ' "$1"
+}
+
+# Sets PERM_MISSING to the resources an access list says kwatch cannot use and
+# PERM_CHECKED to how many lines were asked. Lines the cluster cannot answer
+# (no impersonation) count as passing.
+perm_check_list() {
+  local file="$1" subject="system:serviceaccount:$NAMESPACE:$RELEASE"
+  local dir i=0 verb res ns name base args
+  dir=$(mktemp -d) || return 1
+  PERM_CHECKED=0 PERM_MISSING=""
+  while IFS=$'\t' read -r verb res ns name base; do
+    [ -n "$verb" ] || continue
+    if [ "$SECRETS_ACCESS" = false ] && [ "$base" = secrets ]; then continue; fi
+    i=$((i + 1))
+    args=(auth can-i "$verb" "$res" "--as=$subject")
+    [ -z "$ns" ] || args+=(-n "$ns")
+    [ -z "$name" ] || args+=("--resource-name=$name")
+    ( printf '%s\t%s\n' "$res" "$(kubectl "${args[@]}" 2>/dev/null | tail -n 1)" >"$dir/$i" ) &
+    [ $((i % 8)) -ne 0 ] || wait
+  done < <(perm_access_lines "$file")
+  wait
+  PERM_CHECKED=$i
+  PERM_MISSING=""
+  if [ "$i" -gt 0 ]; then
+    PERM_MISSING=$(cat "$dir"/* 2>/dev/null | awk -F'\t' '$2 ~ /^no/ { print $1 }')
+  fi
+  rm -rf "$dir"
+}
+
+# Prints the kinds kwatch itself reports as permission_denied, read through
+# the API server's Pod proxy like /status.
+perm_health_denied() {
+  local pod body
+  pod=$(kwatch_pod_name) || return 0
+  body=$(kubectl get --raw \
+    "/api/v1/namespaces/$NAMESPACE/pods/$pod:$LICENSE_HEALTH_PORT/proxy/health" \
+    --request-timeout=10s 2>/dev/null || true)
+  printf '%s' "$body" | tr -d '\n' |
+    grep -o '"kind"[[:space:]]*:[[:space:]]*"[^"]*"[[:space:]]*,[[:space:]]*"reason"[[:space:]]*:[[:space:]]*"permission_denied"' |
+    sed 's/^"kind"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/' || true
+}
+
+# Re-applies only the release's RBAC documents.
+perm_reapply_rbac() {
+  local version="$1" path=deploy/deploy.yaml tmp rbac
+  [ "$SECRETS_ACCESS" != false ] || path=deploy/deploy-no-secrets.yaml
+  tmp=$(mktemp) || return 1
+  rbac=$(mktemp) || { rm -f "$tmp"; return 1; }
+  if ! with_loading "Downloading permissions for $version" curl -fsSL --location \
+    --retry 3 --retry-delay 2 --connect-timeout 10 "$BASE_URL/$version/$path" -o "$tmp" ||
+    ! verify_release_file "$version" "$path" "$tmp"; then
+    rm -f "$tmp" "$rbac"; return 1
+  fi
+  rewrite_release_names "$tmp" "$version"
+  drop_namespace_document "$tmp"
+  strip_kube_system_rbac_if_denied "$tmp"
+  rbac_documents_only "$tmp" >"$rbac"
+  if [ ! -s "$rbac" ] || ! with_loading "Applying permissions" kubectl apply -f "$rbac" >/dev/null; then
+    rm -f "$tmp" "$rbac"; return 1
+  fi
+  rm -f "$tmp" "$rbac"
+}
+
+# One line after install or upgrade. Report only without a terminal, unless
+# KWATCH_FIX_PERMISSIONS=true.
+permissions_summary() {
+  local version="$1" access missing="" denied checked="" count list
+  access=$(mktemp) || return 0
+  PERM_CHECKED=0
+  if release_asset_fetch "$version" deploy/access.tsv "$access"; then
+    perm_check_list "$access" || true
+    missing="$PERM_MISSING"
+    checked="$PERM_CHECKED"
+  elif [ "$?" -eq 1 ]; then
+    ui_detail "Permissions: the access list for $version did not verify, so it was skipped."
+  fi
+  rm -f "$access"
+  denied=$(perm_health_denied || true)
+  list=$(printf '%s\n%s\n' "$missing" "$denied" | awk 'NF && !seen[$0]++')
+  if [ -z "$list" ]; then
+    if [ "${checked:-0}" -gt 0 ]; then
+      ui_success "Permissions: all $checked checks pass"
+    fi
+    return 0
+  fi
+  count=$(printf '%s\n' "$list" | wc -l | tr -d ' ')
+  local names
+  names=$(printf '%s\n' "$list" | head -n 5 | paste -sd, - | sed 's/,/, /g')
+  [ "$count" -le 5 ] || names="$names, ..."
+  if [ -t 0 ]; then
+    confirm_action "Permissions: $count missing ($names), fix" y || return 0
+  elif [ "${KWATCH_FIX_PERMISSIONS:-}" != true ]; then
+    ui_warn "Permissions: $count missing ($names). Re-run with KWATCH_FIX_PERMISSIONS=true to re-apply the release RBAC."
+    return 0
+  fi
+  if perm_reapply_rbac "$version"; then
+    ui_success "Permissions: release RBAC re-applied"
+  else
+    ui_warn "Permissions: the release RBAC could not be re-applied. $(compact_reason "${LAST_COMMAND_ERROR:-}")"
+  fi
+  return 0
+}
+
+# Before an upgrade applies new ClusterRole rules: Kubernetes only lets a user
+# grant rules they hold themselves, or that they may escalate.
+rbac_escalation_preflight() {
+  local escalate bind admin
+  admin=$(resolve_access '*' '*')
+  [ "$admin" != denied ] && return 0
+  escalate=$(resolve_access escalate clusterroles)
+  bind=$(resolve_access bind clusterroles)
+  [ "$escalate" = denied ] || [ "$bind" = denied ] || return 0
+  ui_warn "This upgrade grants kwatch new read rules through a ClusterRole."
+  ui_detail "Kubernetes needs you to hold cluster-admin, or the \"escalate\" and \"bind\" verbs on clusterroles (rbac.authorization.k8s.io), to do that."
+  ui_detail "Ask a cluster admin to run the upgrade, or to grant you those two verbs."
+  if [ -t 0 ] && confirm_action "Try the upgrade anyway" n; then return 0; fi
+  die "missing Kubernetes permission: escalate and bind clusterroles"
+}
+
+# Gatekeeper constraint kinds are per template, so only rbac.mode=full can name
+# them. With the CRDs installed and kwatch blocked from them, adds just those
+# rules from the release's full-mode manifest, if the release publishes one.
+gatekeeper_rules_offer() {
+  local version="$1" kinds kind subject tmp rules denied=""
+  kubectl get crd constrainttemplates.templates.gatekeeper.sh >/dev/null 2>&1 || return 0
+  subject="system:serviceaccount:$NAMESPACE:$RELEASE"
+  kinds=$(kubectl api-resources --api-group=constraints.gatekeeper.sh -o name 2>/dev/null || true)
+  [ -n "$kinds" ] || return 0
+  for kind in $kinds; do
+    case "$(kubectl auth can-i list "$kind" --as="$subject" 2>/dev/null | tail -n 1)" in
+      no*) denied="${denied:+$denied, }$kind" ;;
+    esac
+  done
+  [ -n "$denied" ] || return 0
+  tmp=$(mktemp) || return 0
+  if ! release_asset_fetch "$version" deploy/deploy-full.yaml "$tmp"; then
+    rm -f "$tmp"
+    ui_detail "Gatekeeper constraints ($denied) are not readable by kwatch: $version publishes no full-mode rules. Helm with rbac.mode=full adds them."
+    return 0
+  fi
+  rules=$(mktemp) || { rm -f "$tmp"; return 0; }
+  gatekeeper_rules_extract "$tmp" "$RELEASE" "$NAMESPACE" >"$rules"
+  rm -f "$tmp"
+  if [ ! -s "$rules" ]; then
+    rm -f "$rules"
+    ui_detail "Gatekeeper constraints ($denied) are not readable by kwatch: the full-mode manifest has no rules for them."
+    return 0
+  fi
+  if { [ -t 0 ] && confirm_action "Gatekeeper constraints are not readable ($denied). Add only those read rules" y; } ||
+    { [ ! -t 0 ] && [ "${KWATCH_FIX_PERMISSIONS:-}" = true ]; }; then
+    kubectl apply -f "$rules" >/dev/null 2>&1 &&
+      ui_success "Gatekeeper: read rules added" ||
+      ui_warn "Gatekeeper: the extra rules could not be applied."
+  else
+    ui_detail "Gatekeeper constraints ($denied) are not readable by kwatch."
+  fi
+  rm -f "$rules"
+}
+
+# From a full-mode manifest, prints a ClusterRole and binding that carry only
+# the rule blocks naming a gatekeeper API group.
+gatekeeper_rules_extract() {
+  local file="$1" release="$2" ns="$3" body
+  body=$(awk '
+    /^[[:space:]]*- apiGroups:/ { if (blk != "" && hit) printf "%s", blk; blk = ""; hit = 0; inrule = 1 }
+    /^kind:/ || /^---/ { if (blk != "" && hit) printf "%s", blk; blk = ""; hit = 0; inrule = 0 }
+    inrule { blk = blk $0 "\n"; if ($0 ~ /gatekeeper\.sh/) hit = 1 }
+    END { if (blk != "" && hit) printf "%s", blk }
+  ' "$file" | sed 's/^[[:space:]]*//; s/^/  /; s/^  - apiGroups/- apiGroups/')
+  [ -n "$body" ] || return 0
+  # Re-indent: rule list items at two spaces, their keys at four.
+  printf 'apiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nmetadata:\n  name: %s-gatekeeper\nrules:\n' "$release"
+  printf '%s\n' "$body" | awk '/^- apiGroups/ { print "  " $0; next } { sub(/^  /, ""); print "    " $0 }'
+  printf -- '---\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRoleBinding\nmetadata:\n  name: %s-gatekeeper\nroleRef:\n  apiGroup: rbac.authorization.k8s.io\n  kind: ClusterRole\n  name: %s-gatekeeper\nsubjects:\n  - kind: ServiceAccount\n    name: %s\n    namespace: %s\n' \
+    "$release" "$release" "$release" "$ns"
+}
+
+# kubectl apply merges the release manifest into the live Deployment, so the
+# OIDC env var and the observability token volume added by the Pro flows
+# should survive. If one went missing anyway, put it back.
+pro_wiring_restore() {
+  local cfg deployment env vols restored=false
+  cfg=$(mktemp) || return 0
+  if ! pro_cfg_fetch "$cfg" 2>/dev/null; then rm -f "$cfg"; return 0; fi
+  deployment=$(deployment_name 2>/dev/null || true)
+  [ -n "$deployment" ] || { rm -f "$cfg"; return 0; }
+  if grep -Eq '^[[:space:]]+oidc:' "$cfg"; then
+    env=$(kubectl -n "$NAMESPACE" get deployment "$deployment" \
+      -o 'jsonpath={.spec.template.spec.containers[*].env[*].name}' 2>/dev/null || true)
+    case " $env " in
+      *" KWATCH_DASHBOARD_OIDC_CLIENT_SECRET "*) ;;
+      *) pro_oidc_env_patch true && restored=true ;;
+    esac
+  fi
+  if grep -q 'tokenFile:' "$cfg"; then
+    vols=$(kubectl -n "$NAMESPACE" get deployment "$deployment" \
+      -o 'jsonpath={.spec.template.spec.volumes[*].name}' 2>/dev/null || true)
+    case " $vols " in
+      *" observability-tokens "*) ;;
+      *) pro_obs_mount_patch && restored=true ;;
+    esac
+  fi
+  rm -f "$cfg"
+  [ "$restored" != true ] || ui_detail "Pro settings (sign-in secret, metrics tokens) re-attached after the upgrade."
+  return 0
+}
+
+# Runs after "ready": quiet when all is well.
+after_apply_checks() {
+  local version="$1"
+  pro_wiring_restore || true
+  permissions_summary "$version" || true
+  gatekeeper_rules_offer "$version" || true
+}
+
 # ---- metrics and logs -------------------------------------------------------
 
 # Prints "kind|namespace/name|port" for the Services kwatch looks for.
 pro_obs_discover() {
-  local ns name port
+  local ns name ports port kind path
   # shellcheck disable=SC2016  # go-template variables, not shell
   kubectl get services -A -o \
     'go-template={{range .items}}{{.metadata.namespace}} {{.metadata.name}} {{range .spec.ports}}{{.port}} {{end}}{{"\n"}}{{end}}' \
-    2>/dev/null | while read -r ns name port _; do
+    2>/dev/null | while read -r ns name ports; do
     [ -n "$name" ] || continue
+    kind=""
     case "$name" in
-      prometheus-operated|*-prometheus|prometheus|prometheus-server|*thanos-query|*thanos-query-frontend|vmsingle-*|*victoria-metrics-single*|*mimir-gateway|*mimir-query-frontend)
-        printf 'metrics|%s/%s|%s\n' "$ns" "$name" "$port" ;;
+      prometheus-operated|*-prometheus|prometheus|prometheus-server|*thanos-query|*thanos-query-frontend|vmsingle-*|*victoria-metrics-single*|*vmselect*|*mimir-gateway|*mimir-query-frontend)
+        kind=metrics ;;
       loki-gateway|loki|loki-read)
-        printf 'logs|%s/%s|%s\n' "$ns" "$name" "$port" ;;
+        kind=logs ;;
     esac
+    [ -n "$kind" ] || continue
+    for port in $ports; do
+      if pro_obs_answers "$kind" "$ns" "$name" "$port"; then
+        printf '%s|%s/%s|%s\n' "$kind" "$ns" "$name" "$port"
+        break
+      fi
+    done
   done
+}
+
+# True when the Service answers a plain request through the API server's
+# Service proxy, which is how kwatch reaches it: no credentials, 2xx.
+pro_obs_answers() {
+  local kind="$1" ns="$2" name="$3" port="$4" path
+  case "$kind:$name" in
+    metrics:*vmselect*) path="select/0/prometheus/api/v1/query?query=1" ;;
+    metrics:*) path="api/v1/query?query=1" ;;
+    *) path="loki/api/v1/labels" ;;
+  esac
+  kubectl get --raw "/api/v1/namespaces/$ns/services/$name:$port/proxy/$path" \
+    --request-timeout=3s >/dev/null 2>&1
 }
 
 # Asks one backend; sets PRO_OBS_<KIND>_{URL,PREFIX,TENANT,TOKEN}.
@@ -14534,6 +14831,7 @@ pro_headless_sso_build() {
 
 pro_headless_sso() {
   local had=false
+  pro_version_supported || { pro_headless_fail "This kwatch is too old for single sign-on." "Update kwatch first with the upgrade action." || return 1; }
   if license_is_community; then
     pro_headless_fail "Single sign-on needs Pro." "Add or renew your key with KWATCH_LICENSE_KEY or under \"License / Pro\"." || return 1
   fi
@@ -14565,6 +14863,7 @@ pro_headless_obs_backend() {
 
 pro_headless_obs() {
   local mode="${KWATCH_OBS:-auto}" block="" choice
+  pro_version_supported || { pro_headless_fail "This kwatch is too old for metrics and logs." "Update kwatch first with the upgrade action." || return 1; }
   if license_is_community; then
     pro_headless_fail "Metrics and logs need Pro." "Add or renew your key with KWATCH_LICENSE_KEY or under \"License / Pro\"." || return 1
   fi
@@ -14594,6 +14893,7 @@ pro_headless_obs() {
 pro_features_flow() {
   local choice
   PRO_FLOW_CHANGED=false
+  pro_version_gate || { ui_pause; return 0; }
   while true; do
     ui_screen "pro features"
     choice=$(ui_select 0 "Single sign-on for the dashboard" "Metrics and logs" "Back") || break
@@ -14703,6 +15003,8 @@ Environment:
   KWATCH_SHOW_DIFF=true            Print what an upgrade will change in the
                                    cluster before applying it
   KWATCH_NO_TITLE=1                Leave the terminal tab title alone
+  KWATCH_FIX_PERMISSIONS=true      Without a terminal, re-apply the release RBAC
+                                   when the permission check finds gaps
   KWATCH_ROLLOUT_TIMEOUT           How long to wait for a rollout
                                    (default: 5m)
   KWATCH_BACKUP_KEEP               Configuration backups to retain

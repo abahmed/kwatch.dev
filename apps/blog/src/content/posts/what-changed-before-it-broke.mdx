@@ -1,5 +1,5 @@
 ---
-title: 'What changed before it broke: the release is not always the suspect'
+title: 'What changed before it broke'
 description: 'A deploy fails, and the release is the obvious cause. A config map or secret edited in the same minute can be the real one. Find both with kubectl.'
 date: 2027-01-26
 author: abdelrahman
@@ -9,6 +9,8 @@ draft: true
 At 10:10 you ship `checkout:2.4`. At 10:12 the new pods are panicking. The release is the first suspect, and often it is the right one. Sometimes a second change landed in the same minute, and rolling back only one of them leaves the failure in place.
 
 ## The timeline
+
+An example timeline:
 
 ```text
 10:10  ConfigMap checkout-config    edited
@@ -84,4 +86,4 @@ The "also changed" line is part of Pro, which is free during early access. A fre
 
 ## Install
 
-The install command is below. Community is free forever. kwatch is source available under ELv2 and runs inside your cluster.
+The install command is below. Read-only across the cluster. Writes only its own Lease and Secrets. [Permissions](https://docs.kwatch.dev/rbac). Community is free. Pro is free during early access. kwatch is source available under ELv2. To read every line of an alert like the one above, see [What an alert tells you](https://docs.kwatch.dev/reading-an-alert).

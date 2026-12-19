@@ -16,7 +16,7 @@ If the call fails, `failurePolicy` decides what happens. In v1 the default is `F
 
 ## Why Fail blocks everything it matches
 
-With `failurePolicy: Fail`, a webhook with no ready backend turns every matching request into an error. If the rules match pods, no namespace that is not excluded can create one: not your Deployment, not a node drain's replacement pods, not a restarted controller. Pods already running are untouched, which is why the first sign is a deploy that does not progress rather than an outage.
+With `failurePolicy: Fail`, a webhook with no ready backend turns every matching request into an error. If the rules match pods, any namespace the webhook does not exclude cannot create one: not your Deployment, not a node drain's replacement pods, not a restarted controller. Pods already running are untouched, which is why the first sign is a deploy that does not progress rather than an outage.
 
 A common loop makes it worse. The webhook's own pods live in a namespace the webhook matches. They are evicted, the replacement pods are rejected by the webhook that they would serve, and the backend cannot return.
 
@@ -62,7 +62,7 @@ To check the webhook's backend and timeout, run kubectl get validatingwebhookcon
 
 The first line is the cause: policy-guard has no ready pods behind service guard. It fails closed, and the API server has rejected requests because of it. The affected apps are listed, the related alerts are counted inside the same message, and the command opens the webhook configuration so you can check the backend and the timeout.
 
-A webhook can also point at a Service that is gone before it has rejected anything. The alert says exactly that:
+A webhook can also point at a Service that does not exist, with nothing rejected yet. The alert says exactly that:
 
 ```text
 🟠 Validating webhook widget-operator (prod-eu-1) calls Service widget-operator, which does not exist. It fails closed (failurePolicy Fail); no request has been rejected so far. To see the object's state and events, run kubectl describe validatingwebhookconfiguration widget-operator
@@ -72,4 +72,4 @@ It states what is true now: the Service does not exist, the webhook fails closed
 
 ## Install
 
-The install command is below. Community is free forever and Pro is free during early access. kwatch is source available under ELv2 and runs inside your cluster.
+The install command is below. Read-only across the cluster. Writes only its own Lease and Secrets. [Permissions](https://docs.kwatch.dev/rbac). Community is free. Pro is free during early access. kwatch is source available under ELv2. To read every line of an alert like the one above, see [What an alert tells you](https://docs.kwatch.dev/reading-an-alert).

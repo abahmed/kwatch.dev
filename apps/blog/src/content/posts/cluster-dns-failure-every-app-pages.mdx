@@ -54,10 +54,10 @@ Proof: both replicas fail, on 2 nodes (invoices); both replicas fail, on 2 nodes
 
 - **The first line names the cause.** Cluster DNS has been failing, with the resolver's own error quoted.
 - **`Both failing apps use it.`** The apps that failed are listed under `Affected`, so you see who is hurt.
-- **`Related alerts: 4 crash loops`** The crash loops that would have paged on their own are counted inside this message.
+- **`Related alerts: 4 crash loops`** counts the crash loops that would have paged on their own, inside this message.
 - **The command** lists the DNS pods, which is the first place you looked above.
 - **`Proof:`** says what kwatch saw: both replicas of each app fail, on two nodes each.
 
 ## Install
 
-The install command is below. Community is free forever and Pro is free during early access. kwatch is source available under ELv2 and runs inside your cluster.
+The install command is below. Read-only across the cluster. Writes only its own Lease and Secrets. [Permissions](https://docs.kwatch.dev/rbac). Community is free. Pro is free during early access. kwatch is source available under ELv2. To read every line of an alert like the one above, see [What an alert tells you](https://docs.kwatch.dev/reading-an-alert).

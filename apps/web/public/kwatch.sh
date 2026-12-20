@@ -6532,7 +6532,7 @@ chart_published() {
   done
   index=$(chart_index || true)
   if printf '%s\n' "$index" |
-    grep -Eq "^[[:space:]]+version:[[:space:]]*[\"']?${chartver//./\\.}[\"']?[[:space:]]*$"; then
+    grep -Eq "^[[:space:]]*(-[[:space:]]+)?version:[[:space:]]*[\"']?${chartver//./\\.}[\"']?[[:space:]]*$"; then
     CHART_PUBLISHED_CACHE="$CHART_PUBLISHED_CACHE $chartver:yes"
     return 0
   fi

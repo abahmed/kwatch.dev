@@ -12,7 +12,11 @@ LIVE="${RUNNER_TEMP:-/tmp}/kwatch-live.sh"
 LOGS="${LOG_DIR:-/tmp/kind-logs}"
 CTX="${KIND_CONTEXT:-kind-kwatch}"
 mkdir -p "$LOGS"
-git -C "$ROOT" show origin/main:apps/web/public/kwatch.sh >"$LIVE"
+# The "old" installer is pinned to the last one that installs plain manifests.
+# origin/main now installs through Helm, so using it would make (b) and (c)
+# start from a Helm install instead of a manifest install.
+OLD_INSTALLER_COMMIT=dce84ddd60d124c92283216335aaae3a53b2be87
+git -C "$ROOT" show "$OLD_INSTALLER_COMMIT:apps/web/public/kwatch.sh" >"$LIVE"
 
 FAILS=0
 SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/null}"
@@ -77,7 +81,7 @@ spec:
 YAML
 }
 
-old_install() { # namespace release  (live installer from origin/main, v1.5.0 stable)
+old_install() { # namespace release  (pinned pre-Helm installer, v1.5.0 stable)
   drive "$1" "$2" "$LIVE" install || { bad "$1: live installer install exited non-zero"; return 1; }
   ready "$1" "$2" >/dev/null 2>&1 || { bad "$1: v1.5.0 install did not become Ready"; return 1; }
 }

@@ -1736,8 +1736,23 @@ choose_storage_mode() {
     return 0
   fi
   if [ "$(resolve_access list storageclasses)" = denied ]; then
-    ui_info "ℹ️ Cannot list StorageClasses; assuming the cluster has a default one."
-    STORAGE_MODE=pvc
+    ui_warn "⚠️ Cannot list StorageClasses, so kwatch cannot tell whether the cluster has a default one."
+    choice=$(ui_select 0 \
+      "💾 Use the cluster's default StorageClass (I know one exists)" \
+      "📦 Use an emptyDir (no StorageClass needed; state is lost when the Pod moves)" \
+      "💾 Name a StorageClass for the claim" \
+      "↩️  Cancel") || return 1
+    case "$choice" in
+      0) STORAGE_MODE=pvc ;;
+      1) STORAGE_MODE=emptydir ;;
+      2)
+        STORAGE_CLASS=$(ask "StorageClass name" "") || exit_expected
+        storage_class_exists "$STORAGE_CLASS" ||
+          die "StorageClass '$STORAGE_CLASS' does not exist"
+        STORAGE_MODE=pvc
+        ;;
+      *) return 1 ;;
+    esac
     return 0
   fi
   default_class=$(default_storage_class)
@@ -1753,7 +1768,7 @@ choose_storage_mode() {
     "💾 Name a StorageClass for the claim" \
     "↩️  Cancel") || return 1
   case "$choice" in
-    0) STORAGE_MODE=emptydir ;;
+    0) STORAGE_MODE=emptydir; STORAGE_HINT=true ;;
     1)
       STORAGE_CLASS=$(ask "StorageClass name" "") || exit_expected
       storage_class_exists "$STORAGE_CLASS" ||
@@ -4465,8 +4480,8 @@ configure_alert_flow() {
     die "could not restart kwatch after changing notification providers"
   fi
   ui_success "✅ Notification providers updated."
-  if ui_interactive && confirm_action "Send a test alert now" "y"; then
-    testalert_flow
+  if ui_interactive; then
+    test_alert_report
   fi
 }
 
@@ -4480,6 +4495,7 @@ configure_after_install() {
   license_install_prompt
   dashboard_after_install
   weekly_summary_after_install
+  alert_destination_step
   return 0
 }
 
@@ -5060,6 +5076,13 @@ deployment_name_uncached() {
     printf '%s' "$name"
     return
   fi
+  name=$(kubectl -n "$NAMESPACE" get deployment \
+    -l "app.kubernetes.io/instance=$RELEASE,app.kubernetes.io/managed-by=Helm" \
+    -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
+  if [ -n "$name" ]; then
+    printf '%s' "$name"
+    return
+  fi
   # Older releases did not add the managed-by label. The release name is the
   # manager's ownership boundary, so discover that exact Deployment as a
   # compatibility fallback and adopt its existing configuration Secret.
@@ -5614,6 +5637,11 @@ delete_owned() {
 
 remove_namespaced_workload() {
   invalidate_deployment_name
+  if [ "$(live_install_method "$(deployment_name || true)")" = helm ] && have_helm; then
+    # The chart keeps the state claim and Secrets (resource-policy keep).
+    helm uninstall "$RELEASE" --namespace "$NAMESPACE" >/dev/null 2>&1 || true
+  fi
+  INSTALL_METHOD=""
   delete_owned namespace deployment "$RELEASE"
   delete_owned namespace service "$RELEASE"
   delete_owned namespace serviceaccount "$RELEASE"
@@ -6464,6 +6492,466 @@ repair_self_check_rbac() {
   return 0
 }
 
+# ---- Install method, sizing and network policy ---------------------------------
+#
+# The installer is interactive, so nothing here reads an environment variable.
+# An existing install keeps the method that created it: a Deployment labelled
+# app.kubernetes.io/managed-by=Helm is upgraded with Helm, anything else with
+# the manifests. The only way across is the "Switch to Helm" menu entry.
+
+HELM_REPO_URL="https://kwatch.dev/charts"
+HELM_CHART_NAME="kwatch"
+INSTALL_METHOD=""
+SWITCH_TO_HELM=false
+SIZING_RECORD=false
+SIZING_PODS=""
+SIZING_NODES=""
+NETPOL_DECISION=""
+NETPOL_ANNOUNCE=""
+STORAGE_HINT=false
+DOCS_NETPOL_URL="https://docs.kwatch.dev/network-policy"
+
+have_helm() { command -v helm >/dev/null 2>&1; }
+
+live_install_method() {
+  local deployment="$1" manager
+  [ -n "$deployment" ] || { printf 'manifests'; return 0; }
+  manager=$(kubectl -n "$NAMESPACE" get deployment "$deployment" \
+    -o 'jsonpath={.metadata.labels.app\.kubernetes\.io/managed-by}' \
+    2>/dev/null || true)
+  if [ "$manager" = Helm ]; then
+    printf 'helm'
+  else
+    printf 'manifests'
+  fi
+}
+
+# Sets INSTALL_METHOD. Returns 1 when the install needs Helm and it is missing.
+resolve_install_method() {
+  local inst="$1" choice
+  if [ "$SWITCH_TO_HELM" = true ]; then
+    INSTALL_METHOD=helm
+    return 0
+  fi
+  if [ -n "$inst" ]; then
+    INSTALL_METHOD=$(live_install_method "$inst")
+    if [ "$INSTALL_METHOD" = helm ] && ! have_helm; then
+      LAST_COMMAND_ERROR="This kwatch install is managed by Helm, but helm is not on PATH. Install helm to upgrade it."
+      return 1
+    fi
+    return 0
+  fi
+  [ -z "$INSTALL_METHOD" ] || return 0
+  if ! have_helm; then
+    INSTALL_METHOD=manifests
+    return 0
+  fi
+  if ui_interactive; then
+    printf '%s%s%s%s\n' "$UI_BOLD" "$UI_BRAND" \
+      "📦 How should kwatch be installed?" "$UI_RESET" >&2
+  else
+    ui_info "📦 How should kwatch be installed?"
+  fi
+  choice=$(ui_select 0 "Helm (recommended)" "kubectl manifests") || return 1
+  if [ "$choice" = 0 ]; then
+    INSTALL_METHOD=helm
+    ui_detail "📦 Installing with Helm."
+  else
+    INSTALL_METHOD=manifests
+    ui_detail "📦 Installing with kubectl manifests."
+  fi
+}
+
+# ---- Cluster sizing ----------------------------------------------------------
+
+size_tier_for_pods() {
+  local pods="$1"
+  if [ "$pods" -le 3000 ]; then printf '512Mi'
+  elif [ "$pods" -le 8000 ]; then printf '768Mi'
+  elif [ "$pods" -le 15000 ]; then printf '1Gi'
+  elif [ "$pods" -le 30000 ]; then printf '1.5Gi'
+  else printf '2Gi'
+  fi
+}
+
+# Half of a memory quantity, in whole Mi.
+half_memory() {
+  local bytes
+  bytes=$(memory_to_bytes "$1")
+  awk -v b="$bytes" 'BEGIN { printf "%dMi", b / 2 / 1048576 }'
+}
+
+count_cluster() {
+  local pods nodes
+  SIZING_PODS=""
+  SIZING_NODES=""
+  pods=$(kubectl get pods -A --no-headers 2>/dev/null) || return 1
+  SIZING_PODS=$(printf '%s\n' "$pods" | grep -c . || true)
+  nodes=$(kubectl get nodes --no-headers 2>/dev/null || true)
+  SIZING_NODES=$(printf '%s\n' "$nodes" | grep -c . || true)
+  return 0
+}
+
+live_memory_limit() {
+  local deployment="$1"
+  [ -n "$deployment" ] || return 0
+  kubectl -n "$NAMESPACE" get deployment "$deployment" \
+    -o 'jsonpath={.spec.template.spec.containers[0].resources.limits.memory}' \
+    2>/dev/null || true
+}
+
+deployment_override_set() {
+  local key="$1" value="$2" entry kept=""
+  local IFS=';'
+  for entry in $DEPLOYMENT_OVERRIDES; do
+    [ -n "$entry" ] || continue
+    [ "${entry%%=*}" = "$key" ] && continue
+    kept="${kept:+$kept;}$entry"
+  done
+  DEPLOYMENT_OVERRIDES="${kept:+$kept;}$key=$value"
+}
+
+# Sizes the memory limit from the pod count. A fresh install records the tier.
+# An upgrade only ever raises: a limit already in place (an override, or what
+# the live Deployment runs with) that is at or above the tier is kept as is.
+plan_memory_sizing() {
+  local inst="$1" tier current effective explicit_request
+  SIZING_RECORD=false
+  if ! count_cluster; then
+    ui_info "ℹ️ Cannot count pods; using the default memory limit of 512Mi."
+    return 0
+  fi
+  tier=$(size_tier_for_pods "$SIZING_PODS")
+  current=$(deployment_override_get limits.memory || true)
+  [ -n "$current" ] || current=$(live_memory_limit "$inst")
+  effective="$tier"
+  if [ -n "$current" ] && valid_memory_quantity "$current" &&
+    [ "$(memory_to_bytes "$current")" -ge "$(memory_to_bytes "$tier")" ]; then
+    effective="$current"
+  fi
+  # The default tier never overrides something the operator already chose.
+  if [ -n "$inst" ] && [ "$tier" = 512Mi ] && [ -n "$current" ] &&
+    valid_memory_quantity "$current"; then
+    effective="$current"
+  fi
+  ui_info "📏 Found $SIZING_PODS pods on $SIZING_NODES nodes. Memory limit set to $effective."
+  if [ "$SIZING_PODS" -gt 30000 ]; then
+    ui_warn "⚠️ Clusters this large can need more than 2Gi. Watch kwatch's memory after install, and raise the limit if it restarts."
+  fi
+  if [ -n "$inst" ]; then
+    # Upgrade: nothing to record unless the limit goes up.
+    [ "$effective" != "${current:-512Mi}" ] || return 0
+    [ "$(memory_to_bytes "$effective")" -gt "$(memory_to_bytes "${current:-512Mi}")" ] ||
+      return 0
+  fi
+  explicit_request=$(deployment_override_get requests.memory || true)
+  deployment_override_set limits.memory "$effective"
+  if [ -z "$explicit_request" ] || [ -z "$inst" ]; then
+    deployment_override_set requests.memory "$(half_memory "$effective")"
+  fi
+  SIZING_RECORD=true
+}
+
+# ---- NetworkPolicy ------------------------------------------------------------
+
+# yes, no or unknown: does the cluster's network plugin enforce NetworkPolicy.
+cni_enforces_networkpolicy() {
+  local names
+  names=$(kubectl get daemonsets,deployments -A \
+    -o 'jsonpath={range .items[*]}{.metadata.name}{"\n"}{end}' 2>/dev/null) || {
+    printf 'unknown'
+    return 0
+  }
+  if printf '%s\n' "$names" |
+    grep -Eiq '(calico|cilium|antrea|weave|kube-router|azure-npm|anetd)'; then
+    printf 'yes'
+  elif printf '%s\n' "$names" | grep -Eiq '(kindnet|flannel)'; then
+    printf 'no'
+  else
+    printf 'unknown'
+  fi
+}
+
+# Sets NETPOL_DECISION to on or off. An existing install keeps whatever it has:
+# the policy is never added to an install that opted out, and never removed.
+plan_network_policy() {
+  local inst="$1" verdict choice
+  NETPOL_DECISION=off
+  NETPOL_ANNOUNCE=""
+  if [ -n "$inst" ]; then
+    if kubectl -n "$NAMESPACE" get networkpolicy "$RELEASE" >/dev/null 2>&1; then
+      NETPOL_DECISION=on
+    fi
+    return 0
+  fi
+  verdict=$(cni_enforces_networkpolicy)
+  case "$verdict" in
+    yes)
+      if ui_interactive; then
+        printf '%s%s%s%s\n' "$UI_BOLD" "$UI_BRAND" \
+          "🛡️ This cluster enforces NetworkPolicy. Let kwatch reach the API server and your alert destinations?" \
+          "$UI_RESET" >&2
+      else
+        ui_info "🛡️ This cluster enforces NetworkPolicy. Let kwatch reach the API server and your alert destinations?"
+      fi
+      choice=$(ui_select 0 "Yes, allow these (recommended)" \
+        "No, I will add rules myself") || choice=0
+      if [ "$choice" = 0 ]; then
+        NETPOL_DECISION=on
+        NETPOL_ANNOUNCE="🛡️ NetworkPolicy created: kwatch can reach the API server and your alert destinations."
+      else
+        NETPOL_ANNOUNCE="ℹ️ No rules added. kwatch cannot send alerts until you allow its egress. $DOCS_NETPOL_URL"
+      fi
+      ;;
+    no)
+      NETPOL_ANNOUNCE="ℹ️ This cluster does not enforce NetworkPolicy, so kwatch's policy is left off."
+      ;;
+    *)
+      NETPOL_ANNOUNCE="ℹ️ Cannot tell if NetworkPolicy is enforced; leaving kwatch's policy off. Turn it on under \"Settings\" if you need it."
+      ;;
+  esac
+}
+
+# Notes that come after the install, once kwatch is running.
+post_install_notes() {
+  [ -z "$NETPOL_ANNOUNCE" ] || ui_info "$NETPOL_ANNOUNCE"
+  NETPOL_ANNOUNCE=""
+  if [ "$STORAGE_HINT" = true ]; then
+    ui_info "ℹ️ No default StorageClass: kwatch is using an emptyDir, so incident history resets when the Pod moves. Set a default StorageClass and re-run the installer to keep it."
+    STORAGE_HINT=false
+  fi
+}
+
+# ---- Helm ----------------------------------------------------------------------
+
+# One "kind|name|namespace" line per object the chart renders.
+helm_rendered_objects() {
+  awk '
+    function emit() { if (kind != "" && name != "") print kind "|" name "|" ns }
+    /^---/ { emit(); kind = ""; name = ""; ns = ""; inmeta = 0; next }
+    /^kind:/ { kind = $2 }
+    /^metadata:/ { inmeta = 1; next }
+    /^[^ #]/ { inmeta = 0 }
+    inmeta && /^  name:/ && name == "" { name = $2; gsub(/"/, "", name) }
+    inmeta && /^  namespace:/ { ns = $2; gsub(/"/, "", ns) }
+    END { emit() }
+  '
+}
+
+helm_write_values() {
+  local file="$1" version="$2" existing_method="$3" inst="$4"
+  local value node_spec size class claim_class
+  {
+    printf 'fullnameOverride: "%s"\n' "$RELEASE"
+    printf 'configSecretName: "%s"\n' "$CONFIG_SECRET_NAME"
+    printf 'image:\n  tag: "%s"\n' "$version"
+    printf 'config:\n  crd:\n    enabled: false\n'
+    if [ "$NETPOL_DECISION" = on ]; then
+      printf 'networkPolicy:\n  enabled: true\n'
+    else
+      printf 'networkPolicy:\n  enabled: false\n'
+    fi
+    if [ "$SECRETS_ACCESS" = false ]; then
+      printf 'watch:\n  secrets: false\n'
+    fi
+    value=$(deployment_override_get limits.memory || true)
+    local req_mem lim_cpu req_cpu
+    req_mem=$(deployment_override_get requests.memory || true)
+    lim_cpu=$(deployment_override_get limits.cpu || true)
+    req_cpu=$(deployment_override_get requests.cpu || true)
+    if [ -n "$value$req_mem$lim_cpu$req_cpu" ]; then
+      printf 'resources:\n'
+      if [ -n "$value$lim_cpu" ]; then
+        printf '  limits:\n'
+        [ -z "$value" ] || printf '    memory: "%s"\n' "$value"
+        [ -z "$lim_cpu" ] || printf '    cpu: "%s"\n' "$lim_cpu"
+      fi
+      if [ -n "$req_mem$req_cpu" ]; then
+        printf '  requests:\n'
+        [ -z "$req_mem" ] || printf '    memory: "%s"\n' "$req_mem"
+        [ -z "$req_cpu" ] || printf '    cpu: "%s"\n' "$req_cpu"
+      fi
+    fi
+    node_spec=$(deployment_override_get nodeSelector || true)
+    if [ -n "$node_spec" ]; then
+      printf 'deployment:\n  nodeSelector:'
+      node_selector_yaml_lines "$node_spec" '    '
+      printf '\n'
+    fi
+    # Storage is written once, when kwatch moves to Helm or is installed with
+    # it. Later upgrades reuse what the release already holds.
+    if [ "$existing_method" != helm ]; then
+      if [ "$STORAGE_MODE" = emptydir ]; then
+        printf 'persistence:\n  emptyDir: true\n'
+      else
+        size="$STORAGE_SIZE"
+        class="$STORAGE_CLASS"
+        if [ -n "$inst" ]; then
+          claim_class=$(kubectl -n "$NAMESPACE" get pvc "${RELEASE}-data" \
+            -o 'jsonpath={.spec.storageClassName}' 2>/dev/null || true)
+          [ -z "$claim_class" ] || class="$claim_class"
+          value=$(kubectl -n "$NAMESPACE" get pvc "${RELEASE}-data" \
+            -o 'jsonpath={.spec.resources.requests.storage}' 2>/dev/null || true)
+          [ -z "$value" ] || size="$value"
+        fi
+        printf 'persistence:\n  size: "%s"\n' "$size"
+        [ -z "$class" ] || printf '  storageClass: "%s"\n' "$class"
+      fi
+    fi
+  } >"$file"
+}
+
+# Labels and annotations that make Helm treat an existing object as its own.
+# What it changed is written to $1, so a failed install can put it back.
+helm_adopt_object() {
+  local record="$1" kind="$2" name="$3" ns="$4" manager
+  kubectl -n "$ns" get "$kind" "$name" >/dev/null 2>&1 || return 0
+  manager=$(kubectl -n "$ns" get "$kind" "$name" \
+    -o 'jsonpath={.metadata.labels.app\.kubernetes\.io/managed-by}' \
+    2>/dev/null || true)
+  [ "$manager" != Helm ] || return 0
+  printf '%s|%s|%s|%s\n' "$kind" "$name" "$ns" "$manager" >>"$record"
+  kubectl -n "$ns" label "$kind" "$name" \
+    app.kubernetes.io/managed-by=Helm --overwrite >/dev/null &&
+    kubectl -n "$ns" annotate "$kind" "$name" \
+      "meta.helm.sh/release-name=$RELEASE" \
+      "meta.helm.sh/release-namespace=$NAMESPACE" --overwrite >/dev/null
+}
+
+helm_adopt_revert() {
+  local record="$1" kind name ns manager
+  [ -s "$record" ] || return 0
+  while IFS='|' read -r kind name ns manager; do
+    [ -n "$kind" ] || continue
+    if [ -n "$manager" ]; then
+      kubectl -n "$ns" label "$kind" "$name" \
+        "app.kubernetes.io/managed-by=$manager" --overwrite >/dev/null 2>&1 || true
+    else
+      kubectl -n "$ns" label "$kind" "$name" \
+        app.kubernetes.io/managed-by- >/dev/null 2>&1 || true
+    fi
+    kubectl -n "$ns" annotate "$kind" "$name" \
+      meta.helm.sh/release-name- meta.helm.sh/release-namespace- \
+      >/dev/null 2>&1 || true
+  done <"$record"
+}
+
+# Adopts every existing object the chart will render, and refuses when the
+# state volume is not one of them: a switch must not leave the claim behind.
+helm_adopt_existing() {
+  local hvals="$1" chartver="$2" record="$3" rendered kind name ns pvc_seen=false
+  rendered=$(helm template "$RELEASE" "$HELM_CHART_NAME" \
+    --repo "$HELM_REPO_URL" --version "$chartver" --namespace "$NAMESPACE" \
+    -f "$hvals" 2>&1) || {
+    LAST_COMMAND_ERROR="helm could not render chart $chartver from $HELM_REPO_URL: $(compact_reason "$rendered")"
+    return 1
+  }
+  while IFS='|' read -r kind name ns; do
+    [ -n "$kind" ] || continue
+    [ -n "$ns" ] || ns="$NAMESPACE"
+    case "$kind" in
+      PersistentVolumeClaim) [ "$name" = "${RELEASE}-data" ] && pvc_seen=true ;;
+    esac
+    helm_adopt_object "$record" "$kind" "$name" "$ns" || {
+      helm_adopt_revert "$record"
+      LAST_COMMAND_ERROR="could not hand $kind $name to Helm"
+      return 1
+    }
+  done < <(printf '%s\n' "$rendered" | helm_rendered_objects)
+  if [ "$STORAGE_MODE" != emptydir ] &&
+    kubectl -n "$NAMESPACE" get pvc "${RELEASE}-data" >/dev/null 2>&1 &&
+    [ "$pvc_seen" != true ]; then
+    helm_adopt_revert "$record"
+    LAST_COMMAND_ERROR="the chart would not keep the state volume ${RELEASE}-data, so nothing was changed"
+    return 1
+  fi
+  return 0
+}
+
+apply_helm_release() {
+  local version="$1" inst="$2" existing_method="$3"
+  local hvals record chartver deployment out
+  chartver="${version#v}"
+  have_helm || {
+    LAST_COMMAND_ERROR="helm is not on PATH"
+    return 1
+  }
+  hvals=$(mktemp) || return 1
+  record=$(mktemp) || return 1
+  trap 'rm -f "${hvals:-}" "${record:-}" 2>/dev/null || true' RETURN
+  helm_write_values "$hvals" "$version" "$existing_method" "$inst"
+  if [ "$existing_method" != helm ] && [ -n "$inst" ]; then
+    helm_adopt_existing "$hvals" "$chartver" "$record" || return 1
+  fi
+  local -a args=(upgrade --install "$RELEASE" "$HELM_CHART_NAME"
+    --repo "$HELM_REPO_URL" --version "$chartver"
+    --namespace "$NAMESPACE" -f "$hvals" --wait --timeout 5m)
+  [ "$existing_method" != helm ] || args+=(--reset-then-reuse-values)
+  invalidate_deployment_name
+  with_loading "Installing kwatch $version with Helm" helm "${args[@]}" ||
+    return 1
+  INSTALL_METHOD=helm
+  invalidate_deployment_name
+  if [ -n "$inst" ] && [ "$existing_method" != helm ]; then
+    # The chart names its cluster RBAC differently; the installer's own copies
+    # would otherwise stay bound to the ServiceAccount beside the chart's.
+    delete_owned cluster clusterrolebinding "$RELEASE"
+    delete_owned cluster clusterrole "$RELEASE"
+  fi
+  verify_runtime_dependencies || return 1
+  deployment=$(deployment_name)
+  [ -n "$deployment" ] || deployment="$RELEASE"
+  if [ "$SECRETS_RECORD" = true ]; then
+    secrets_overrides_set "$SECRETS_ACCESS"
+  fi
+  if { [ "$SIZING_RECORD" = true ] || [ "$SECRETS_RECORD" = true ] ||
+    [ "$DEPLOYMENT_OVERRIDES_SOURCE" = record ]; } &&
+    [ -n "$DEPLOYMENT_OVERRIDES" ]; then
+    deployment_overrides_write "$deployment" "$DEPLOYMENT_OVERRIDES" \
+      >/dev/null 2>&1 || true
+  fi
+  with_loading "Waiting for kwatch rollout" \
+    wait_for_kwatch_rollout "$deployment" || return 1
+  return 0
+}
+
+# Menu entry for a kubectl-manifest install. Everything the chart will own is
+# handed over in place, so the state claim and the configuration Secret stay.
+switch_to_helm_flow() {
+  local choice version
+  if ! have_helm; then
+    ui_warn "⚠️ helm is not on PATH, so this install cannot be switched."
+    return 0
+  fi
+  if [ "$(live_install_method "$(deployment_name || true)")" = helm ]; then
+    ui_info "ℹ️ kwatch is already managed by Helm."
+    return 0
+  fi
+  version="$INSTALL_VERSION"
+  [ -n "$version" ] || version=$(installed_version 2>/dev/null || true)
+  [ -n "$version" ] || {
+    ui_warn "⚠️ The installed kwatch version could not be read, so nothing was changed."
+    return 0
+  }
+  printf '%s%s%s%s\n' "$UI_BOLD" "$UI_BRAND" \
+    "Switch this install to Helm? kwatch keeps its settings and state, and restarts once." \
+    "$UI_RESET" >&2
+  choice=$(ui_select 1 "Switch" "Cancel") || choice=1
+  if [ "$choice" != 0 ]; then
+    ui_info "↩️ Nothing was changed."
+    return 0
+  fi
+  SWITCH_TO_HELM=true
+  if apply_manifests "$version"; then
+    SWITCH_TO_HELM=false
+    ui_success "✅ kwatch is now managed by Helm."
+  else
+    SWITCH_TO_HELM=false
+    ui_error "❌ Could not switch to Helm: $(compact_reason "${LAST_COMMAND_ERROR:-unknown error}")"
+    ui_detail "  The install keeps working as it was; settings and state were not touched."
+  fi
+}
+
 apply_manifests() {
   local version="$1" tmp crd_tmp deployment existing_deployment profile
   local rollout_error event_detail
@@ -6473,6 +6961,10 @@ apply_manifests() {
   if [ -n "$existing_deployment" ]; then
     adopt_existing_config_secret
   fi
+  resolve_install_method "$existing_deployment" || {
+    [ -n "$LAST_COMMAND_ERROR" ] || LAST_COMMAND_ERROR="no install method was chosen"
+    return 1
+  }
   choose_storage_mode "$existing_deployment" || {
     LAST_COMMAND_ERROR="no state volume was chosen"
     return 1
@@ -6502,6 +6994,16 @@ apply_manifests() {
     --timeout=60s >/dev/null || return 1
   preflight_config_resource
   ensure_config_resource
+  # Resources and placement first: sizing and the policy choice build on what
+  # the install already carries, and both install methods use the result.
+  deployment_overrides_read
+  plan_memory_sizing "$existing_deployment"
+  plan_network_policy "$existing_deployment"
+  if [ "$INSTALL_METHOD" = helm ]; then
+    apply_helm_release "$version" "$existing_deployment" \
+      "$(live_install_method "$existing_deployment")"
+    return
+  fi
   with_loading "Downloading deployment for $version" curl -fsSL --location \
     --retry 3 --retry-delay 2 --connect-timeout 10 \
     "$BASE_URL/$version/$manifest_path" -o "$tmp" || return 1
@@ -6512,6 +7014,9 @@ apply_manifests() {
   fi
   rewrite_release_names "$tmp" "$version"
   drop_namespace_document "$tmp"
+  if [ "$NETPOL_DECISION" != on ]; then
+    remove_manifest_document "$tmp" NetworkPolicy "$RELEASE"
+  fi
   ensure_config_volume_readable "$tmp"
   apply_storage_mode_to_manifest "$tmp" || {
     LAST_COMMAND_ERROR="the state volume could not be written into the manifest"
@@ -6526,7 +7031,6 @@ apply_manifests() {
   # Carry the operator's resources and placement into the new manifest. Without
   # this the upgrade silently reverts them: the manifest is downloaded fresh
   # every run and ships the release's own values.
-  deployment_overrides_read
   if [ -n "$DEPLOYMENT_OVERRIDES" ]; then
     if apply_deployment_overrides_to_manifest "$tmp"; then
       if [ -z "$(overrides_without_license)" ]; then
@@ -6535,7 +7039,7 @@ apply_manifests() {
         # Restoring sizing the operator set before an uninstall is helpful, but
         # only if they are told it happened.
         ui_detail "🧮 Restored the Deployment resources and placement recorded earlier."
-      else
+      elif [ -n "$DEPLOYMENT_OVERRIDES_SOURCE" ]; then
         ui_detail "🧮 Kept the configured Deployment resources and placement."
       fi
       if [ "$(deployment_override_get license || true)" = 1 ]; then
@@ -6613,7 +7117,8 @@ apply_manifests() {
   # The sizing came from the surviving record, so this Deployment does not carry
   # the annotation yet. Mirror it back, so the values stay visible on the
   # workload rather than only in the record.
-  if { [ "$DEPLOYMENT_OVERRIDES_SOURCE" = record ] || [ "$SECRETS_RECORD" = true ]; } &&
+  if { [ "$DEPLOYMENT_OVERRIDES_SOURCE" = record ] || [ "$SECRETS_RECORD" = true ] ||
+    [ "$SIZING_RECORD" = true ]; } &&
     [ -n "$DEPLOYMENT_OVERRIDES" ]; then
     deployment_overrides_write "$deployment" "$DEPLOYMENT_OVERRIDES" >/dev/null 2>&1 || true
   fi
@@ -6954,6 +7459,7 @@ install_flow() {
   FRESH_INSTALL=false
   ui_success "✅ kwatch is ready."
   secrets_summary_row
+  post_install_notes
   after_apply_checks "$version"
   configure_after_install
 }
@@ -7061,6 +7567,9 @@ upgrade_flow() {
   ui_success "✅ kwatch upgraded successfully."
   after_apply_checks "$version"
   cleanup_legacy_state_configmaps "$previous"
+  if [ -z "$(configured_alert_providers)" ]; then
+    alert_destination_warning
+  fi
 }
 
 legacy_reinstall_flow() {
@@ -12034,6 +12543,10 @@ show_supported_menu() {
     actions+=(restore)
     labels+=("♻️  Restore a previous configuration")
   fi
+  if have_helm && [ "$(live_install_method "$INSTALL_DEPLOYMENT")" = manifests ]; then
+    actions+=(helm)
+    labels+=("⎈ Switch to Helm")
+  fi
   actions+=(diagnostics uninstall exit)
   labels+=("🧰 Save diagnostics to file" "🧹 Uninstall kwatch" "🚪 Exit")
   # The Dashboard entry carries its state as a dim caption.
@@ -12058,6 +12571,7 @@ show_supported_menu() {
     testalert) testalert_flow; MENU_READ_ONLY=true ;;
     diagnostics) diagnostics_flow; MENU_READ_ONLY=true ;;
     upgrade) upgrade_flow ;;
+    helm) switch_to_helm_flow ;;
     providers)
       require_catalog_for "provider editing"
       configure_alert_flow
@@ -13373,6 +13887,7 @@ license_install_prompt() {
     return 0
   fi
   license_secret_exists && return 0
+  ui_detail "ℹ️ kwatch is source available under ELv2, which does not allow bypassing license checks."
   key=$(ask_secret "🔑 Have a Pro license key? (Enter to skip)") ||
     exit_expected
   key="${key//[[:space:]]/}"
@@ -13555,6 +14070,81 @@ checkins_flow() {
 }
 
 # Runs `kwatch test-alert` in the Pod through the live delivery path.
+# ---- Alert destination (the last step of an install) -------------------------
+
+# Provider names in the config Secret, one per line. Empty when none is set.
+configured_alert_providers() {
+  kubectl -n "$NAMESPACE" get secret "$CONFIG_SECRET_NAME" \
+    -o 'jsonpath={.data.config\.yaml}' 2>/dev/null | base64 -d 2>/dev/null |
+    awk '
+      $0 == "alert:" { in_alert = 1; next }
+      in_alert && $0 ~ /^[^ ]/ { exit }
+      in_alert && $0 ~ /^  [^ #][^:]*:/ {
+        name = $0
+        sub(/^  /, "", name)
+        sub(/:.*/, "", name)
+        print name
+      }
+    ' || true
+}
+
+alert_destination_warning() {
+  ui_warn "⚠️ No alert destination is set. kwatch is watching, but no alert will reach you."
+  ui_warn '  Add one any time: run this installer again and choose "Alerts".'
+}
+
+alert_destination_step() {
+  local choice
+  [ -z "$(configured_alert_providers)" ] || return 0
+  if ! ui_interactive; then
+    alert_destination_warning
+    return 0
+  fi
+  printf '%s%s%s%s\n' "$UI_BOLD" "$UI_BRAND" \
+    "📣 Where should kwatch send alerts?" "$UI_RESET" >&2
+  choice=$(ui_select 0 "Add an alert destination now" "Later") || choice=1
+  if [ "$choice" = 0 ]; then
+    require_catalog_for "provider editing" || true
+    configure_alert_flow || true
+    [ -z "$(configured_alert_providers)" ] || return 0
+  fi
+  alert_destination_warning
+}
+
+# Sends the test alert to every configured destination and says how each went.
+# The reason is the provider's own last line; it is never paraphrased.
+test_alert_report() {
+  local selector pod name out status reason
+  local -a names=()
+  selector=$(workload_selector)
+  pod=$(select_workload_pod "$selector" 2>/dev/null || true)
+  [ -n "$pod" ] || return 0
+  while IFS= read -r name; do
+    name="${name//[[:space:]]/}"
+    [ -n "$name" ] && names+=("$name")
+  done < <(kubectl -n "$NAMESPACE" exec "$pod" -- kwatch test-alert --provider "?" 2>/dev/null || true)
+  [ "${#names[@]}" -gt 0 ] || return 0
+  for name in "${names[@]}"; do
+    ui_info "📨 Sending a test alert to $name..."
+    status=0
+    out=$(kubectl -n "$NAMESPACE" exec "$pod" -- kwatch test-alert \
+      --from installer --provider "$name" 2>&1) || status=$?
+    if printf '%s' "$out" | grep -qi 'unknown command'; then
+      ui_warn "This kwatch version does not have test-alert yet. Choose Upgrade kwatch, then try again."
+      return 0
+    fi
+    if [ "$status" -eq 0 ]; then
+      ui_success "✅ Test alert sent to $name. Check the channel."
+    else
+      reason=$(printf '%s\n' "$out" | redact_stream | awk 'NF { line = $0 } END { print line }')
+      reason="${reason#"${reason%%[![:space:]]*}"}"
+      reason="${reason%.}"
+      [ -n "$reason" ] || reason="no reason was returned"
+      ui_warn "⚠️ Test alert to $name failed: $reason. Fix the setting under \"Alerts\" and run the test again."
+    fi
+  done
+}
+
 testalert_flow() {
   local selector pod rc=0 out status=0 count choice
   local -a args=() names=()

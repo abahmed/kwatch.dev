@@ -106,6 +106,7 @@ if old_install kwb kwb; then
   NP_UID=$(k -n kwb get networkpolicy kwb -o 'jsonpath={.metadata.uid}' 2>/dev/null)
   drive kwb kwb "$NEW" upgrade; rc=$?
   eqv "(b) upgrade exit code" "$rc" 0
+  check "(b) installer reports the upgrade" grep -q "kwatch upgraded successfully" "$LOGS/kwb-upgrade.log"
   check "(b) pod Ready" ready kwb kwb
   eqv "(b) still a manifest install" "$(manager kwb kwb)" kwatch.sh
   eqv "(b) PVC unchanged" "$(uid kwb kwb)" "$PVC_UID"
@@ -132,6 +133,7 @@ if old_install kwc kwc; then
   check "(c) old ClusterRole exists before" k get clusterrole kwc
   drive kwc kwc "$NEW" switch; rc=$?
   eqv "(c) switch exit code" "$rc" 0
+  check "(c) installer reports the switch" grep -q "kwatch is now managed by Helm" "$LOGS/kwc-switch.log"
   eqv "(c) managed by Helm" "$(manager kwc kwc)" Helm
   check "(c) pod Ready" ready kwc kwc
   eqv "(c) PVC unchanged" "$(uid kwc kwc)" "$PVC_UID"

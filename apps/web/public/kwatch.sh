@@ -6906,9 +6906,20 @@ apply_helm_release() {
     --repo "$HELM_REPO_URL" --version "$chartver"
     --namespace "$NAMESPACE" -f "$hvals" --wait --timeout 5m)
   [ "$existing_method" != helm ] || args+=(--reset-then-reuse-values)
+  # Helm 4 applies server-side and refuses objects another manager (kubectl)
+  # last wrote, unless told this is a deliberate hand-over.
+  if [ "$existing_method" != helm ] && [ -n "$inst" ] &&
+    helm upgrade --help 2>/dev/null | grep -q -- '--force-conflicts'; then
+    args+=(--force-conflicts)
+  fi
   invalidate_deployment_name
-  with_loading "Installing kwatch $version with Helm" helm "${args[@]}" ||
+  if ! with_loading "Installing kwatch $version with Helm" helm "${args[@]}"; then
+    # No release means Helm took nothing over, so give the objects back.
+    if ! helm status "$RELEASE" --namespace "$NAMESPACE" >/dev/null 2>&1; then
+      helm_adopt_revert "$record"
+    fi
     return 1
+  fi
   INSTALL_METHOD=helm
   invalidate_deployment_name
   if [ -n "$inst" ] && [ "$existing_method" != helm ]; then

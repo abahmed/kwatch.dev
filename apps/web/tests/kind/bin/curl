@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# CI only: shared runner addresses are rate limited by the unauthenticated
+# GitHub API, so requests to it carry the workflow token. Everything else
+# passes through untouched.
+real=$(PATH="${PATH#*:}" command -v curl)
+for arg in "$@"; do
+  case "$arg" in
+    https://api.github.com/*)
+      if [ -n "${GITHUB_TOKEN:-}" ]; then
+        exec "$real" -H "Authorization: Bearer $GITHUB_TOKEN" "$@"
+      fi ;;
+  esac
+done
+exec "$real" "$@"

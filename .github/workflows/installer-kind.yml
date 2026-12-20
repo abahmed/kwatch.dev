@@ -39,6 +39,7 @@ jobs:
         env:
           LOG_DIR: ${{ runner.temp }}/kind-logs
           KIND_CONTEXT: kind-kwatch
+          GITHUB_TOKEN: ${{ github.token }}
         run: bash apps/web/tests/kind/cases.sh
 
       - name: Upload installer logs

@@ -27,6 +27,7 @@ drive() { # namespace release installer action
   KWATCH_NAMESPACE="$1" KWATCH_RELEASE="$2" KWATCH_CONTEXT="$CTX" \
     KWATCH_PLAIN_UI=true KWATCH_NO_TITLE=1 KWATCH_ROLLOUT_TIMEOUT=6m \
     INSTALLER="$3" ACTION="$4" TERM=dumb \
+    PATH="$ROOT/apps/web/tests/kind/bin:$PATH" \
     expect -f "$ROOT/apps/web/tests/kind/drive.exp" >"$LOGS/$1-$4.log" 2>&1
   local rc=$?
   tail -n 40 "$LOGS/$1-$4.log"

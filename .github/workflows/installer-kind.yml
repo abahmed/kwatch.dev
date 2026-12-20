@@ -1,0 +1,50 @@
+name: Installer on Kind
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - apps/web/public/kwatch.sh
+      - apps/web/tests/kind/**
+      - .github/workflows/installer-kind.yml
+  workflow_dispatch:
+
+concurrency:
+  group: installer-kind-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  kind:
+    name: Installer on a real cluster
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out website
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Install expect
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq expect
+
+      - name: Create a Kind cluster
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          cluster_name: kwatch
+
+      - name: Run the installer cases
+        env:
+          LOG_DIR: ${{ runner.temp }}/kind-logs
+          KIND_CONTEXT: kind-kwatch
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash apps/web/tests/kind/cases.sh
+
+      - name: Upload installer logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: installer-kind-logs
+          path: ${{ runner.temp }}/kind-logs

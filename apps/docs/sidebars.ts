@@ -13,6 +13,8 @@ const sidebars: SidebarsConfig = {
         'reading-an-alert',
         'installation',
         'data-and-telemetry',
+        'providers',
+        'network-policy',
         'security-and-data',
         'accuracy',
         'glossary',

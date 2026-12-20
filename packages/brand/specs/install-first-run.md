@@ -42,7 +42,7 @@ One info line after counting. Tiers by pods: <=3k 512Mi, 3-8k 768Mi, 8-15k
 
 - Info: `📏 Found {pods} pods on {nodes} nodes. Memory limit set to {x}.`
 - Over 30k (warning, after the info line):
-  `⚠️ Clusters this large can need more than 2Gi. Watch kwatch's memory after install, and raise the limit if it restarts.`
+  `⚠️ Clusters this large can need more than 2Gi. If kwatch restarts, raise the limit under "Edit settings".`
 - Count failed (no list permission): `ℹ️ Cannot count pods; using the default memory limit of 512Mi.`
 
 ### 1c. Alert destination (final required step)
@@ -77,7 +77,7 @@ flannel, kindnet).
 - Enforcing, prompt: `🛡️ This cluster enforces NetworkPolicy. Let kwatch reach the API server and your alert destinations?`
 - Enforcing, choices: `Yes, allow these (recommended)` / `No, I will add rules myself`
 - Enforcing, after yes: `🛡️ NetworkPolicy created: kwatch can reach the API server and your alert destinations.`
-- Enforcing, after no: `ℹ️ No rules added. kwatch cannot send alerts until you allow its egress. <docs>/network-policy`
+- Enforcing, after no: `ℹ️ No rules added. Allow kwatch's egress to the API server and your alert destinations: <docs>/network-policy`
 - Not enforcing, info (no prompt): `ℹ️ This cluster does not enforce NetworkPolicy, so kwatch's policy is left off.`
 - Unknown: `ℹ️ Cannot tell if NetworkPolicy is enforced; leaving kwatch's policy off. Turn it on under "Edit settings" if you need it.`
 
@@ -132,7 +132,7 @@ NOTES.txt when configured: unchanged.
 One sentence, shown once under the "License / Pro" key prompt, plain text,
 no emoji in product; installer may prefix `ℹ️`:
 
-- `kwatch is source available under ELv2, which does not allow bypassing license checks.`
+- `kwatch is source available under ELv2. A Pro license key turns on Pro features.`
 
 ## Notes for engineers
 

@@ -4813,6 +4813,7 @@ preflight_access() {
       check_access patch clusterroles
       check_access create clusterrolebindings
       check_access patch clusterrolebindings
+      rbac_escalation_preflight
     fi
   fi
 }
@@ -6953,6 +6954,7 @@ install_flow() {
   FRESH_INSTALL=false
   ui_success "✅ kwatch is ready."
   secrets_summary_row
+  after_apply_checks "$version"
   configure_after_install
 }
 
@@ -7057,6 +7059,7 @@ upgrade_flow() {
   fi
   record_state complete "$version" "upgrade verified"
   ui_success "✅ kwatch upgraded successfully."
+  after_apply_checks "$version"
   cleanup_legacy_state_configmaps "$previous"
 }
 
@@ -11979,10 +11982,10 @@ dashboard_flow() {
     local -a acts=() labels=()
     case "$DASH_STATE" in
       off) acts=(local share mcp back); labels=("Turn on, local only" "Share with my team" "Connect an AI assistant (MCP)" "Back") ;;
-      local) acts=(open share show reset mcp off back)
-        labels=("Open the dashboard" "Share with my team" "Show my access link and password" "Reset password" "Connect an AI assistant (MCP)" "Turn off" "Back") ;;
-      shared) acts=(open show reset mcp change tolocal off back)
-        labels=("Open the dashboard" "Show my access link and password" "Reset password" "Connect an AI assistant (MCP)" "Change how it's shared" "Switch to local only" "Turn off" "Back") ;;
+      local) acts=(open share show reset sso mcp off back)
+        labels=("Open the dashboard" "Share with my team" "Show my access link and password" "Reset password" "Single sign-on" "Connect an AI assistant (MCP)" "Turn off" "Back") ;;
+      shared) acts=(open show reset sso mcp change tolocal off back)
+        labels=("Open the dashboard" "Show my access link and password" "Reset password" "Single sign-on" "Connect an AI assistant (MCP)" "Change how it's shared" "Switch to local only" "Turn off" "Back") ;;
       *) ui_error "I can't reach your cluster."
          ui_detail "Check that kubectl works: kubectl get nodes"
          ui_pause; break ;;
@@ -11996,6 +11999,7 @@ dashboard_flow() {
       show) dash_show_flow; ui_pause ;;
       reset) dash_reset_flow; ui_pause ;;
       mcp) dash_mcp_flow; ui_pause ;;
+      sso) pro_sso_flow; ui_pause ;;
       change) dash_change_flow ;;
       tolocal) dash_switch_local_flow; ui_pause ;;
       off) dash_off_flow; ui_pause ;;
@@ -13893,6 +13897,1022 @@ diagnostics_flow() {
   return 0
 }
 
+# ---------------------------------------------------------------------------
+# Pro features: dashboard sign-in (SSO) and metrics and logs
+#
+# Both live in the configuration kwatch reads (config.yaml in the config
+# Secret) under dashboard.auth and observability, the keys the Helm chart
+# renders. The OIDC client secret and backend tokens go into their own
+# Kubernetes Secrets and reach kwatch as an env var or a mounted file; no
+# secret value is written to config.yaml.
+
+pro_oidc_secret_name() { printf '%s-oidc' "$RELEASE"; }
+pro_obs_secret_name() { printf '%s-observability' "$RELEASE"; }
+
+# http(s)://host[:port][/path] with no credentials in it.
+pro_valid_url() {
+  local rest authority
+  case "$1" in http://*|https://*) ;; *) return 1 ;; esac
+  case "$1" in *[[:space:]]*) return 1 ;; esac
+  rest="${1#*://}"; authority="${rest%%/*}"
+  [ -n "$authority" ] || return 1
+  case "$authority" in *@*) return 1 ;; esac
+  return 0
+}
+
+# 15m to 168h, written like 90m or 2h.
+pro_valid_lifetime() {
+  local n minutes
+  [[ "$1" =~ ^([0-9]+)(m|h)$ ]] || return 1
+  n="${BASH_REMATCH[1]}"
+  if [ "${BASH_REMATCH[2]}" = h ]; then minutes=$((n * 60)); else minutes="$n"; fi
+  [ "$minutes" -ge 15 ] && [ "$minutes" -le 10080 ]
+}
+
+# "a, b" -> ["a", "b"]; empty entries dropped.
+pro_yaml_list() {
+  local item out="" first=true
+  while IFS= read -r item || [ -n "$item" ]; do
+    item=$(dash_trim "$item")
+    [ -n "$item" ] || continue
+    if [ "$first" = true ]; then first=false; else out="$out, "; fi
+    out="$out$(dash_yaml_quote "$item")"
+  done < <(printf '%s' "$1" | tr ',' '\n')
+  printf '[%s]' "$out"
+}
+
+# pro_cfg_set FILE PARENT KEY BLOCKFILE
+# Replaces (or removes, when BLOCKFILE is empty) KEY in a YAML file. With
+# PARENT, KEY sits one level under that top-level key and BLOCKFILE holds the
+# KEY block indented by two spaces; without it KEY is top level.
+pro_cfg_set() {
+  local file="$1" parent="$2" key="$3" block="$4" dropped merged ind=0
+  [ -z "$parent" ] || ind=2
+  dropped=$(mktemp) || return 1
+  merged=$(mktemp) || { rm -f "$dropped"; return 1; }
+  # Pass 1: drop the existing KEY block.
+  awk -v parent="$parent" -v key="$key" -v ind="$ind" '
+    function indent(s) { match(s, /^ */); return RLENGTH }
+    {
+      if (skip) {
+        if ($0 ~ /^[ \t]*$/ || indent($0) > ind) next
+        skip = 0
+      }
+      if (parent == "" && $0 ~ ("^" key ":")) { skip = 1; next }
+      if (parent != "") {
+        if ($0 ~ ("^" parent ":")) inparent = 1
+        else if ($0 ~ /^[^ \t#]/) inparent = 0
+        if (inparent && $0 ~ ("^  " key ":")) { skip = 1; next }
+      }
+      print
+    }' "$file" >"$dropped" || { rm -f "$dropped" "$merged"; return 1; }
+  # Pass 2: put the new block in.
+  awk -v parent="$parent" -v blockfile="$block" '
+    function emit(   line) {
+      if (blockfile == "") return
+      while ((getline line < blockfile) > 0) print line
+      close(blockfile)
+    }
+    { print }
+    parent != "" && $0 ~ ("^" parent ":") && !done { emit(); done = 1 }
+    END {
+      if (!done && blockfile != "") {
+        if (parent != "") { print parent ":"; emit() } else emit()
+      }
+    }' "$dropped" >"$merged" || { rm -f "$dropped" "$merged"; return 1; }
+  mv "$merged" "$file"
+  rm -f "$dropped"
+}
+
+pro_cfg_fetch() {
+  local file="$1" encoded
+  encoded=$(secret_data_base64 "$CONFIG_SECRET_NAME" config.yaml || true)
+  [ -n "$encoded" ] || return 1
+  decode_base64_file "$encoded" "$file"
+}
+
+pro_cfg_store() {
+  local file="$1" encoded
+  encoded=$(base64 <"$file" | tr -d '\n') || return 1
+  kubectl -n "$NAMESPACE" patch secret "$CONFIG_SECRET_NAME" --type merge \
+    -p "{\"data\":{\"config.yaml\":\"$encoded\"}}" >/dev/null
+}
+
+# pro_secret_put NAME KEY VALUE: the value goes through a private file, not
+# the command line.
+pro_secret_put() {
+  local name="$1" key="$2" value="$3" tmp rc=0
+  tmp=$(umask 077; mktemp) || return 1
+  printf '%s' "$value" >"$tmp"
+  kubectl -n "$NAMESPACE" create secret generic "$name" \
+    --from-file="$key=$tmp" --dry-run=client -o yaml 2>/dev/null |
+    kubectl -n "$NAMESPACE" apply -f - >/dev/null || rc=1
+  rm -f "$tmp"
+  return "$rc"
+}
+
+pro_restart() {
+  local deployment
+  deployment=$(deployment_name) || return 1
+  kubectl -n "$NAMESPACE" rollout restart "deployment/$deployment" >/dev/null || return 1
+  kubectl -n "$NAMESPACE" rollout status "deployment/$deployment" --timeout=90s >/dev/null 2>&1
+}
+
+# Wires (or unwires) the OIDC client secret env var on the kwatch container.
+pro_oidc_env_patch() {
+  local on="$1" deployment container
+  deployment=$(deployment_name) || return 1
+  container=$(kwatch_container_name "$deployment") || container=kwatch
+  if [ "$on" = true ]; then
+    kubectl -n "$NAMESPACE" patch deployment "$deployment" --type=strategic -p \
+      "{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"$container\",\"env\":[{\"name\":\"KWATCH_DASHBOARD_OIDC_CLIENT_SECRET\",\"value\":null,\"valueFrom\":{\"secretKeyRef\":{\"name\":\"$(pro_oidc_secret_name)\",\"key\":\"client-secret\",\"optional\":true}}}]}]}}}}" >/dev/null
+  else
+    kubectl -n "$NAMESPACE" patch deployment "$deployment" --type=strategic -p \
+      "{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"$container\",\"env\":[{\"name\":\"KWATCH_DASHBOARD_OIDC_CLIENT_SECRET\",\"\$patch\":\"delete\"}]}]}}}}" >/dev/null
+  fi
+}
+
+# Mounts the observability token Secret where the tokenFile paths point.
+pro_obs_mount_patch() {
+  local deployment container
+  deployment=$(deployment_name) || return 1
+  container=$(kwatch_container_name "$deployment") || container=kwatch
+  kubectl -n "$NAMESPACE" patch deployment "$deployment" --type=strategic -p \
+    "{\"spec\":{\"template\":{\"spec\":{\"volumes\":[{\"name\":\"observability-tokens\",\"secret\":{\"secretName\":\"$(pro_obs_secret_name)\",\"optional\":true}}],\"containers\":[{\"name\":\"$container\",\"volumeMounts\":[{\"name\":\"observability-tokens\",\"mountPath\":\"/var/run/secrets/kwatch-observability\",\"readOnly\":true}]}]}}}}" >/dev/null
+}
+
+pro_need_pro() {
+  LICENSE_COMMUNITY_CACHE=""
+  if license_is_community; then
+    ui_info "This is part of Pro, which is free during early access."
+    ui_info "Add your key first: choose \"License / Pro\" in the main menu."
+    return 1
+  fi
+  return 0
+}
+
+# ---- single sign-on ---------------------------------------------------------
+
+PRO_SSO_BLOCK=""
+PRO_OIDC_SECRET=""
+PRO_PASSWORD_KEEP=true
+PRO_ALLOW_DOMAINS="" PRO_ALLOW_EMAILS="" PRO_ALLOW_GROUPS=""
+PRO_FLOW_CHANGED=false
+
+# Asks who may sign in and fills PRO_ALLOW_*; returns 2 on back.
+pro_ask_allow() {
+  local domain emails groups
+  while true; do
+    domain=$(ask_or_back "Company domain, like example.com (empty for none)" "") || return 2
+    domain=$(dash_lower "$(dash_trim "$domain")")
+    case "$domain" in *@*|*/*|*" "*) ui_warn "Use the domain only, without @."; continue ;; esac
+    emails=$(ask_or_back "Specific people, comma separated (empty for none)" "") || return 2
+    groups=$(ask_or_back "Groups, comma separated (empty for none)" "") || return 2
+    if [ -z "$domain" ] && [ -z "$(dash_trim "$emails")" ] && [ -z "$(dash_trim "$groups")" ]; then
+      ui_warn "Choose at least one rule. With none, nobody can sign in."
+      continue
+    fi
+    PRO_ALLOW_DOMAINS="$domain"
+    PRO_ALLOW_EMAILS=$(dash_lower "$emails")
+    PRO_ALLOW_GROUPS="$groups"
+    return 0
+  done
+}
+
+pro_allow_yaml() {
+  printf '    allow:\n'
+  [ -z "$PRO_ALLOW_DOMAINS" ] || printf '      domains: %s\n' "$(pro_yaml_list "$PRO_ALLOW_DOMAINS")"
+  [ -z "$(dash_trim "$PRO_ALLOW_EMAILS")" ] || printf '      emails: %s\n' "$(pro_yaml_list "$PRO_ALLOW_EMAILS")"
+  [ -z "$(dash_trim "$PRO_ALLOW_GROUPS")" ] || printf '      groups: %s\n' "$(pro_yaml_list "$PRO_ALLOW_GROUPS")"
+}
+
+# Prints the issuer for a provider key, asking for the missing part.
+pro_oidc_issuer() {
+  local provider="$1" part
+  case "$provider" in
+    google) printf 'https://accounts.google.com' ;;
+    gitlab) printf 'https://gitlab.com' ;;
+    entra)
+      part=$(ask_or_back "Directory (tenant) ID" "") || return 2
+      printf 'https://login.microsoftonline.com/%s/v2.0' "$(dash_trim "$part")" ;;
+    okta)
+      part=$(ask_or_back "Okta address, like example.okta.com" "") || return 2
+      part=$(dash_trim "${part#https://}")
+      printf 'https://%s' "${part%/}" ;;
+    keycloak)
+      part=$(ask_or_back "Keycloak realm address, like https://sso.example.com/realms/team" "") || return 2
+      part=$(dash_trim "$part")
+      printf '%s' "${part%/}" ;;
+    auth0)
+      part=$(ask_or_back "Auth0 address, like example.auth0.com" "") || return 2
+      part=$(dash_trim "${part#https://}")
+      printf 'https://%s/' "${part%/}" ;;
+    *)
+      part=$(ask_or_back "Issuer address" "") || return 2
+      printf '%s' "$(dash_trim "$part")" ;;
+  esac
+}
+
+pro_ask_life() {
+  local life
+  life=$(ask_or_back "End sign-in sessions after (15m to 168h, empty keeps the dashboard's; 2h suits teams that offboard often)" "") || return 2
+  life=$(dash_trim "$life")
+  if [ -n "$life" ] && ! pro_valid_lifetime "$life"; then
+    ui_error "Use a time between 15m and 168h, like 2h."
+    return 1
+  fi
+  PRO_LIFE="$life"
+}
+
+pro_sso_oidc() {
+  local choice provider name issuer client_id client_secret addr redirect group_scope=""
+  local -a plabels=("Google" "Microsoft Entra ID" "Okta" "Keycloak" "GitLab" "Auth0" "Other (issuer address)")
+  local -a pkeys=(google entra okta keycloak gitlab auth0 other)
+  choice=$(ui_select 0 "${plabels[@]}") || return 2
+  provider="${pkeys[$choice]}"
+  issuer=$(pro_oidc_issuer "$provider") || return 2
+  case "$issuer" in https://?*) ;; *) ui_error "The issuer needs an https address."; return 1 ;; esac
+  name=$(ask_or_back "Button label" "${plabels[$choice]%% (*}") || return 2
+  client_id=$(ask_or_back "Client ID" "") || return 2
+  client_id=$(dash_trim "$client_id")
+  [ -n "$client_id" ] || { ui_error "kwatch needs the client ID."; return 1; }
+  client_secret=$(ask_secret_or_back "Client secret (leave empty for a public client)") || return 2
+  addr=$(ask_or_back "Address people open" "$DASH_STATE_ADDR") || return 2
+  addr=$(dash_trim "$addr"); addr="${addr%/}"
+  case "$addr" in https://?*) ;; *) ui_error "The sign-in address needs https."; return 1 ;; esac
+  redirect="$addr/auth/oidc/callback"
+  ui_info "Register this redirect address with your provider:"
+  printf '  %s\n' "$redirect" >&2
+  case "$provider" in okta|keycloak) group_scope=yes ;; esac
+  pro_ask_allow || return 2
+  PRO_PASSWORD_KEEP=true
+  ask_yes_no "Keep the shared password as a way in?" y || PRO_PASSWORD_KEEP=false
+  pro_ask_life || return $?
+  PRO_SSO_BLOCK=$(mktemp) || return 1
+  {
+    printf '  auth:\n'
+    printf '    password:\n      enabled: %s\n' "$PRO_PASSWORD_KEEP"
+    pro_allow_yaml
+    printf '    oidc:\n'
+    printf '      enabled: true\n'
+    printf '      name: %s\n' "$(dash_yaml_quote "$(dash_trim "$name")")"
+    printf '      issuer: %s\n' "$(dash_yaml_quote "$issuer")"
+    printf '      clientID: %s\n' "$(dash_yaml_quote "$client_id")"
+    printf '      redirectURL: %s\n' "$(dash_yaml_quote "$redirect")"
+    [ -z "$group_scope" ] || printf '      scopes: ["openid", "email", "profile", "groups"]\n'
+    [ -z "$PRO_LIFE" ] || printf '    sessionLifetime: %s\n' "$PRO_LIFE"
+  } >"$PRO_SSO_BLOCK"
+  PRO_OIDC_SECRET="$client_secret"
+  return 0
+}
+
+pro_sso_proxy() {
+  local choice team region arn audience="" header="" jwks="" issuer="" keyurl="" signer="" mode=assertion kind
+  local -a plabels=("Cloudflare Access" "Google IAP" "AWS load balancer" "oauth2-proxy or Pomerium")
+  choice=$(ui_select 0 "${plabels[@]}") || return 2
+  case "$choice" in
+    0) kind=signed
+       team=$(ask_or_back "Team domain, like example.cloudflareaccess.com" "") || return 2
+       team=$(dash_trim "${team#https://}"); team="${team%/}"
+       header="Cf-Access-Jwt-Assertion"; jwks="https://$team/cdn-cgi/access/certs"; issuer="https://$team"
+       audience=$(ask_or_back "Application audience tag" "") || return 2 ;;
+    1) kind=signed
+       header="X-Goog-IAP-JWT-Assertion"; jwks="https://www.gstatic.com/iap/verify/public_key-jwk"
+       issuer="https://cloud.google.com/iap"
+       audience=$(ask_or_back "IAP audience, like /projects/NUMBER/global/backendServices/ID" "") || return 2 ;;
+    2) kind=signed
+       region=$(ask_or_back "Region, like eu-west-1" "") || return 2
+       arn=$(ask_or_back "Load balancer ARN" "") || return 2
+       arn=$(dash_trim "$arn")
+       dash_valid_arn "$arn" || { ui_error "That is not a load balancer ARN."; return 1; }
+       header="x-amzn-oidc-data"
+       keyurl="https://public-keys.auth.elb.$(dash_trim "$region").amazonaws.com/{kid}"
+       signer="$arn"
+       audience=$(ask_or_back "The OIDC client ID of the authenticate rule" "") || return 2
+       [ -n "$(dash_trim "$audience")" ] || { ui_error "kwatch needs the client ID to pin your load balancer."; return 1; } ;;
+    *) kind=header; mode=header
+       header=$(ask_or_back "Header that carries the email" "X-Auth-Request-Email") || return 2 ;;
+  esac
+  audience=$(dash_trim "$audience")
+  if [ "$kind" = signed ] && [ -z "$audience" ]; then
+    ui_error "kwatch needs the audience to check who signed the request."
+    return 1
+  fi
+  ui_detail "kwatch believes a proxy only from the addresses the dashboard trusts. Let only the proxy reach the dashboard."
+  pro_ask_allow || return 2
+  PRO_PASSWORD_KEEP=true
+  ask_yes_no "Keep the shared password as a way in?" y || PRO_PASSWORD_KEEP=false
+  pro_ask_life || return $?
+  PRO_SSO_BLOCK=$(mktemp) || return 1
+  {
+    printf '  auth:\n'
+    printf '    password:\n      enabled: %s\n' "$PRO_PASSWORD_KEEP"
+    pro_allow_yaml
+    printf '    proxy:\n      enabled: true\n      mode: %s\n' "$mode"
+    printf '      header: %s\n' "$(dash_yaml_quote "$(dash_trim "$header")")"
+    [ -z "$jwks" ] || printf '      jwksURL: %s\n' "$(dash_yaml_quote "$jwks")"
+    [ -z "$keyurl" ] || printf '      keyURL: %s\n' "$(dash_yaml_quote "$keyurl")"
+    [ -z "$signer" ] || printf '      signer: %s\n' "$(dash_yaml_quote "$signer")"
+    [ -z "$issuer" ] || printf '      issuer: %s\n' "$(dash_yaml_quote "$issuer")"
+    [ -z "$audience" ] || printf '      audience: %s\n' "$(dash_yaml_quote "$audience")"
+    [ -z "$PRO_LIFE" ] || printf '    sessionLifetime: %s\n' "$PRO_LIFE"
+  } >"$PRO_SSO_BLOCK"
+  PRO_OIDC_SECRET=""
+  return 0
+}
+
+pro_sso_flow() {
+  local choice rc=0 had_block=false
+  ui_screen "single sign-on"
+  LICENSE_COMMUNITY_CACHE=""
+  if license_is_community; then
+    ui_info "Single sign-on needs Pro. Add or renew your key under \"License / Pro\"."
+    return 0
+  fi
+  dash_state
+  if [ "$DASH_STATE" = off ] || [ "$DASH_STATE" = unknown ]; then
+    ui_info "Turn on the dashboard first: choose \"Dashboard\" in the main menu."
+    return 0
+  fi
+  PRO_SSO_BLOCK=""; PRO_OIDC_SECRET=""; PRO_LIFE=""
+  ui_info "How should your team sign in?"
+  choice=$(ui_select 0 "With my identity provider (OpenID Connect)" \
+    "Through a proxy in front of kwatch" "Keep the shared password only" "Back") || return 0
+  case "$choice" in
+    0) pro_sso_oidc || rc=$? ;;
+    1) pro_sso_proxy || rc=$? ;;
+    2) : ;;
+    *) return 0 ;;
+  esac
+  if [ "$rc" -ne 0 ]; then
+    [ -z "$PRO_SSO_BLOCK" ] || rm -f "$PRO_SSO_BLOCK"
+    return 0
+  fi
+  if [ -n "$PRO_SSO_BLOCK" ]; then
+    had_block=true
+    ui_heading "Review"
+    ui_detail "$(cat "$PRO_SSO_BLOCK")"
+  else
+    ui_info "This removes single sign-on. The shared password and the API token keep working."
+  fi
+  if ! ask_yes_no "Apply?" y; then
+    [ -z "$PRO_SSO_BLOCK" ] || rm -f "$PRO_SSO_BLOCK"
+    return 0
+  fi
+  pro_sso_apply "$had_block"
+}
+
+# Applies PRO_SSO_BLOCK (empty removes single sign-on) and PRO_OIDC_SECRET.
+pro_sso_apply() {
+  local had_block="$1" cfg
+  cfg=$(mktemp) || return 1
+  if ! pro_cfg_fetch "$cfg"; then
+    ui_error "I can't read kwatch's configuration from the cluster."
+    rm -f "$cfg" "$PRO_SSO_BLOCK"; return 1
+  fi
+  if [ -n "$PRO_OIDC_SECRET" ]; then
+    if ! pro_secret_put "$(pro_oidc_secret_name)" client-secret "$PRO_OIDC_SECRET"; then
+      ui_error "I couldn't store the client secret. Check that you can create Secrets in $NAMESPACE."
+      rm -f "$cfg" "$PRO_SSO_BLOCK"; return 1
+    fi
+  fi
+  pro_cfg_set "$cfg" dashboard auth "${PRO_SSO_BLOCK:-}" || { ui_error "I couldn't update the configuration."; rm -f "$cfg" "$PRO_SSO_BLOCK"; return 1; }
+  if ! pro_cfg_store "$cfg"; then
+    ui_error "I couldn't save the configuration. Check that you can patch Secrets in $NAMESPACE."
+    rm -f "$cfg" "$PRO_SSO_BLOCK"; return 1
+  fi
+  if [ -n "$PRO_OIDC_SECRET" ]; then pro_oidc_env_patch true || true; else pro_oidc_env_patch false || true; fi
+  rm -f "$cfg" "${PRO_SSO_BLOCK:-}"
+  PRO_OIDC_SECRET=""
+  if pro_restart; then
+    if [ "$had_block" = true ]; then ui_success "Single sign-on is on. Open the dashboard and use the sign-in button."; else ui_success "Single sign-on is off."; fi
+  else
+    ui_warn "kwatch is restarting and hasn't settled yet. Check with \"View status\"."
+  fi
+  PRO_FLOW_CHANGED=true
+  return 0
+}
+
+# ---- permissions after install and upgrade ----------------------------------
+#
+# One line says whether kwatch can read what it needs. Two sources, both
+# optional: the release's deploy/access.tsv (checked with `kubectl auth can-i
+# --as` against kwatch's ServiceAccount) and the permission_denied kinds in
+# kwatch's own /health. Nothing is printed when neither can be read.
+
+# The Pro keys (dashboard.auth, observability) arrive in kwatch
+# v1.6.0-rc.1; older kwatch would ignore or reject them.
+PRO_MIN_VERSION="${KWATCH_PRO_MIN:-v1.6.0-rc.1}"
+
+# Succeeds when the installed kwatch knows the Pro config keys. An unreadable
+# version is let through: the cluster is the authority, not a guess.
+pro_version_supported() {
+  local version
+  version=$(installed_version 2>/dev/null || true)
+  valid_release_version "$version" || return 0
+  [ "$(compare_release_versions "$version" "$PRO_MIN_VERSION")" != -1 ]
+}
+
+pro_version_gate() {
+  pro_version_supported && return 0
+  ui_info "This needs a newer kwatch than ${INSTALL_VERSION:-the one installed}. Update kwatch first: choose \"Upgrade\" in the main menu."
+  return 1
+}
+
+# Prints the manifest documents that carry RBAC (roles and their bindings).
+rbac_documents_only() {
+  awk '
+    function flush() { if (keep) printf "%s", doc; doc = ""; keep = 0 }
+    /^---[[:space:]]*$/ { flush(); doc = $0 "\n"; next }
+    { doc = doc $0 "\n" }
+    /^kind: (ClusterRole|ClusterRoleBinding|Role|RoleBinding)[[:space:]]*$/ { keep = 1 }
+    END { flush() }
+  ' "$1"
+}
+
+# Downloads and verifies a release file; prints nothing. Returns 2 when the
+# release does not publish it (skip quietly) and 1 when it fails verification.
+release_asset_fetch() {
+  local version="$1" repo_path="$2" out="$3" code
+  code=$(curl -sSL --retry 2 --retry-delay 1 --connect-timeout 8 -o "$out" \
+    -w '%{http_code}' "$BASE_URL/$version/$repo_path" 2>/dev/null) || return 2
+  [ "$code" = 200 ] || return 2
+  # Never prompt from here: a release without SHA256SUMS just skips the check.
+  verify_release_file "$version" "$repo_path" "$out" </dev/null >/dev/null 2>&1 || return 1
+  return 0
+}
+
+# Prints the kubectl can-i arguments for each access.tsv line:
+# group, resource, verb, namespace, name, required (tab separated).
+perm_access_lines() {
+  # Rows starting with / are non-resource URLs (no group, no namespace). The
+  # catalog's own namespace "kwatch" means the install namespace.
+  awk -F'\t' -v inst="$NAMESPACE" '
+    /^[[:space:]]*#/ || NF < 3 || $1 == "group" { next }
+    { res = $2; if ($1 != "" && $1 != "-" && $1 != "core" && substr($2, 1, 1) != "/") res = res "." $1
+      ns = ($4 == "-" ? "" : $4); nm = ($5 == "-" ? "" : $5)
+      if (ns == "kwatch") ns = inst
+      print $3 "\t" res "\t" ns "\t" nm "\t" $2 }
+  ' "$1"
+}
+
+# Sets PERM_MISSING to the resources an access list says kwatch cannot use and
+# PERM_CHECKED to how many lines were asked. Lines the cluster cannot answer
+# (no impersonation) count as passing.
+perm_check_list() {
+  local file="$1" subject="system:serviceaccount:$NAMESPACE:$RELEASE"
+  local dir i=0 verb res ns name base args
+  dir=$(mktemp -d) || return 1
+  PERM_CHECKED=0 PERM_MISSING=""
+  while IFS=$'\t' read -r verb res ns name base; do
+    [ -n "$verb" ] || continue
+    if [ "$SECRETS_ACCESS" = false ] && [ "$base" = secrets ]; then continue; fi
+    i=$((i + 1))
+    args=(auth can-i "$verb" "$res" "--as=$subject")
+    [ -z "$ns" ] || args+=(-n "$ns")
+    [ -z "$name" ] || args+=("--resource-name=$name")
+    ( printf '%s\t%s\n' "$res" "$(kubectl "${args[@]}" 2>/dev/null | tail -n 1)" >"$dir/$i" ) &
+    [ $((i % 8)) -ne 0 ] || wait
+  done < <(perm_access_lines "$file")
+  wait
+  PERM_CHECKED=$i
+  PERM_MISSING=""
+  if [ "$i" -gt 0 ]; then
+    PERM_MISSING=$(cat "$dir"/* 2>/dev/null | awk -F'\t' '$2 ~ /^no/ { print $1 }')
+  fi
+  rm -rf "$dir"
+}
+
+# Prints the kinds kwatch itself reports as permission_denied, read through
+# the API server's Pod proxy like /status.
+perm_health_denied() {
+  local pod body
+  pod=$(kwatch_pod_name) || return 0
+  body=$(kubectl get --raw \
+    "/api/v1/namespaces/$NAMESPACE/pods/$pod:$LICENSE_HEALTH_PORT/proxy/health" \
+    --request-timeout=10s 2>/dev/null || true)
+  # coverage.unavailableKinds[]: {kind, reason, optional?}. Optional kinds
+  # do not count as missing.
+  printf '%s' "$body" | tr -d '\n' | sed 's/}/}\n/g' |
+    grep '"reason"[[:space:]]*:[[:space:]]*"permission_denied"' |
+    grep -v '"optional"[[:space:]]*:[[:space:]]*true' |
+    sed -n 's/.*"kind"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' || true
+}
+
+# Re-applies only the release's RBAC documents.
+perm_reapply_rbac() {
+  local version="$1" path=deploy/deploy.yaml tmp rbac
+  [ "$SECRETS_ACCESS" != false ] || path=deploy/deploy-no-secrets.yaml
+  tmp=$(mktemp) || return 1
+  rbac=$(mktemp) || { rm -f "$tmp"; return 1; }
+  if ! with_loading "Downloading permissions for $version" curl -fsSL --location \
+    --retry 3 --retry-delay 2 --connect-timeout 10 "$BASE_URL/$version/$path" -o "$tmp" ||
+    ! verify_release_file "$version" "$path" "$tmp"; then
+    rm -f "$tmp" "$rbac"; return 1
+  fi
+  rewrite_release_names "$tmp" "$version"
+  drop_namespace_document "$tmp"
+  strip_kube_system_rbac_if_denied "$tmp"
+  rbac_documents_only "$tmp" >"$rbac"
+  if [ ! -s "$rbac" ] || ! with_loading "Applying permissions" kubectl apply -f "$rbac" >/dev/null; then
+    rm -f "$tmp" "$rbac"; return 1
+  fi
+  rm -f "$tmp" "$rbac"
+}
+
+# One line after install or upgrade. Report only without a terminal, unless
+# KWATCH_FIX_PERMISSIONS=true.
+permissions_summary() {
+  local version="$1" access missing="" denied checked="" count list
+  access=$(mktemp) || return 0
+  PERM_CHECKED=0
+  if release_asset_fetch "$version" deploy/access.tsv "$access"; then
+    perm_check_list "$access" || true
+    missing="$PERM_MISSING"
+    checked="$PERM_CHECKED"
+  elif [ "$?" -eq 1 ]; then
+    ui_detail "Permissions: the access list for $version did not verify, so it was skipped."
+  fi
+  rm -f "$access"
+  denied=$(perm_health_denied || true)
+  list=$(printf '%s\n%s\n' "$missing" "$denied" | awk 'NF && !seen[$0]++')
+  if [ -z "$list" ]; then
+    if [ "${checked:-0}" -gt 0 ]; then
+      ui_success "Permissions: all $checked checks pass"
+    fi
+    return 0
+  fi
+  count=$(printf '%s\n' "$list" | wc -l | tr -d ' ')
+  local names
+  names=$(printf '%s\n' "$list" | head -n 5 | paste -sd, - | sed 's/,/, /g')
+  [ "$count" -le 5 ] || names="$names, ..."
+  if [ -t 0 ]; then
+    confirm_action "Permissions: $count missing ($names), fix" y || return 0
+  elif [ "${KWATCH_FIX_PERMISSIONS:-}" != true ]; then
+    ui_warn "Permissions: $count missing ($names). Re-run with KWATCH_FIX_PERMISSIONS=true to re-apply the release RBAC."
+    return 0
+  fi
+  if perm_reapply_rbac "$version"; then
+    ui_success "Permissions: release RBAC re-applied"
+  else
+    ui_warn "Permissions: the release RBAC could not be re-applied. $(compact_reason "${LAST_COMMAND_ERROR:-}")"
+  fi
+  return 0
+}
+
+# Before an upgrade applies new ClusterRole rules: Kubernetes only lets a user
+# grant rules they hold themselves, or that they may escalate.
+rbac_escalation_preflight() {
+  local escalate bind admin
+  admin=$(resolve_access '*' '*')
+  [ "$admin" != denied ] && return 0
+  escalate=$(resolve_access escalate clusterroles)
+  bind=$(resolve_access bind clusterroles)
+  [ "$escalate" = denied ] || [ "$bind" = denied ] || return 0
+  ui_warn "This upgrade grants kwatch new read rules through a ClusterRole."
+  ui_detail "Kubernetes needs you to hold cluster-admin, or the \"escalate\" and \"bind\" verbs on clusterroles (rbac.authorization.k8s.io), to do that."
+  ui_detail "Ask a cluster admin to run the upgrade, or to grant you those two verbs."
+  if [ -t 0 ] && confirm_action "Try the upgrade anyway" n; then return 0; fi
+  die "missing Kubernetes permission: escalate and bind clusterroles"
+}
+
+# Gatekeeper constraint kinds are per template, so only rbac.mode=full can name
+# them. With the CRDs installed and kwatch blocked from them, adds just those
+# rules from the release's full-mode manifest, if the release publishes one.
+gatekeeper_rules_offer() {
+  local version="$1" kinds kind subject tmp rules denied=""
+  kubectl get crd constrainttemplates.templates.gatekeeper.sh >/dev/null 2>&1 || return 0
+  subject="system:serviceaccount:$NAMESPACE:$RELEASE"
+  kinds=$(kubectl api-resources --api-group=constraints.gatekeeper.sh -o name 2>/dev/null || true)
+  [ -n "$kinds" ] || return 0
+  for kind in $kinds; do
+    case "$(kubectl auth can-i list "$kind" --as="$subject" 2>/dev/null | tail -n 1)" in
+      no*) denied="${denied:+$denied, }$kind" ;;
+    esac
+  done
+  [ -n "$denied" ] || return 0
+  tmp=$(mktemp) || return 0
+  if ! release_asset_fetch "$version" deploy/deploy-full.yaml "$tmp"; then
+    rm -f "$tmp"
+    ui_detail "Gatekeeper constraints ($denied) are not readable by kwatch: $version publishes no full-mode rules. Helm with rbac.mode=full adds them."
+    return 0
+  fi
+  rules=$(mktemp) || { rm -f "$tmp"; return 0; }
+  gatekeeper_rules_extract "$tmp" "$RELEASE" "$NAMESPACE" >"$rules"
+  rm -f "$tmp"
+  if [ ! -s "$rules" ]; then
+    rm -f "$rules"
+    ui_detail "Gatekeeper constraints ($denied) are not readable by kwatch: the full-mode manifest has no rules for them."
+    return 0
+  fi
+  if { [ -t 0 ] && confirm_action "Gatekeeper constraints are not readable ($denied). Add only those read rules" y; } ||
+    { [ ! -t 0 ] && [ "${KWATCH_FIX_PERMISSIONS:-}" = true ]; }; then
+    kubectl apply -f "$rules" >/dev/null 2>&1 &&
+      ui_success "Gatekeeper: read rules added" ||
+      ui_warn "Gatekeeper: the extra rules could not be applied."
+  else
+    ui_detail "Gatekeeper constraints ($denied) are not readable by kwatch."
+  fi
+  rm -f "$rules"
+}
+
+# From a full-mode manifest, prints a ClusterRole and binding that carry only
+# the rule blocks naming a gatekeeper API group.
+gatekeeper_rules_extract() {
+  local file="$1" release="$2" ns="$3" body
+  body=$(awk '
+    /^[[:space:]]*- apiGroups:/ { if (blk != "" && hit) printf "%s", blk; blk = ""; hit = 0; inrule = 1 }
+    /^kind:/ || /^---/ { if (blk != "" && hit) printf "%s", blk; blk = ""; hit = 0; inrule = 0 }
+    inrule { blk = blk $0 "\n"; if ($0 ~ /gatekeeper\.sh/) hit = 1 }
+    END { if (blk != "" && hit) printf "%s", blk }
+  ' "$file" | sed 's/^[[:space:]]*//; s/^/  /; s/^  - apiGroups/- apiGroups/')
+  [ -n "$body" ] || return 0
+  # Re-indent: rule list items at two spaces, their keys at four.
+  printf 'apiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nmetadata:\n  name: %s-gatekeeper\nrules:\n' "$release"
+  printf '%s\n' "$body" | awk '/^- apiGroups/ { print "  " $0; next } { sub(/^  /, ""); print "    " $0 }'
+  printf -- '---\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRoleBinding\nmetadata:\n  name: %s-gatekeeper\nroleRef:\n  apiGroup: rbac.authorization.k8s.io\n  kind: ClusterRole\n  name: %s-gatekeeper\nsubjects:\n  - kind: ServiceAccount\n    name: %s\n    namespace: %s\n' \
+    "$release" "$release" "$release" "$ns"
+}
+
+# kubectl apply merges the release manifest into the live Deployment, so the
+# OIDC env var and the observability token volume added by the Pro flows
+# should survive. If one went missing anyway, put it back.
+pro_wiring_restore() {
+  local cfg deployment env vols restored=false
+  cfg=$(mktemp) || return 0
+  if ! pro_cfg_fetch "$cfg" 2>/dev/null; then rm -f "$cfg"; return 0; fi
+  deployment=$(deployment_name 2>/dev/null || true)
+  [ -n "$deployment" ] || { rm -f "$cfg"; return 0; }
+  if grep -Eq '^[[:space:]]+oidc:' "$cfg"; then
+    env=$(kubectl -n "$NAMESPACE" get deployment "$deployment" \
+      -o 'jsonpath={.spec.template.spec.containers[*].env[*].name}' 2>/dev/null || true)
+    case " $env " in
+      *" KWATCH_DASHBOARD_OIDC_CLIENT_SECRET "*) ;;
+      *) pro_oidc_env_patch true && restored=true ;;
+    esac
+  fi
+  if grep -q 'tokenFile:' "$cfg"; then
+    vols=$(kubectl -n "$NAMESPACE" get deployment "$deployment" \
+      -o 'jsonpath={.spec.template.spec.volumes[*].name}' 2>/dev/null || true)
+    case " $vols " in
+      *" observability-tokens "*) ;;
+      *) pro_obs_mount_patch && restored=true ;;
+    esac
+  fi
+  rm -f "$cfg"
+  [ "$restored" != true ] || ui_detail "Pro settings (sign-in secret, metrics tokens) re-attached after the upgrade."
+  return 0
+}
+
+# Runs after "ready": quiet when all is well.
+after_apply_checks() {
+  local version="$1"
+  pro_wiring_restore || true
+  permissions_summary "$version" || true
+  gatekeeper_rules_offer "$version" || true
+}
+
+# ---- metrics and logs -------------------------------------------------------
+
+# Prints "kind|namespace/name|port" for the Services kwatch looks for.
+pro_obs_discover() {
+  local ns name ports port kind path
+  # shellcheck disable=SC2016  # go-template variables, not shell
+  kubectl get services -A -o \
+    'go-template={{range .items}}{{.metadata.namespace}} {{.metadata.name}} {{range .spec.ports}}{{.port}} {{end}}{{"\n"}}{{end}}' \
+    2>/dev/null | while read -r ns name ports; do
+    [ -n "$name" ] || continue
+    kind=""
+    case "$name" in
+      prometheus-operated|*-prometheus|prometheus|prometheus-server|*thanos-query|*thanos-query-frontend|vmsingle-*|*victoria-metrics-single*|*vmselect*|*mimir-gateway|*mimir-query-frontend)
+        kind=metrics ;;
+      loki-gateway|loki|loki-read)
+        kind=logs ;;
+    esac
+    [ -n "$kind" ] || continue
+    for port in $ports; do
+      if pro_obs_answers "$kind" "$ns" "$name" "$port"; then
+        printf '%s|%s/%s|%s\n' "$kind" "$ns" "$name" "$port"
+        break
+      fi
+    done
+  done
+}
+
+# True when the Service answers a plain request through the API server's
+# Service proxy, which is how kwatch reaches it: no credentials, 2xx.
+pro_obs_answers() {
+  local kind="$1" ns="$2" name="$3" port="$4" path
+  case "$kind:$name" in
+    metrics:*vmselect*) path="select/0/prometheus/api/v1/query?query=1" ;;
+    metrics:*) path="api/v1/query?query=1" ;;
+    *) path="loki/api/v1/labels" ;;
+  esac
+  kubectl get --raw "/api/v1/namespaces/$ns/services/$name:$port/proxy/$path" \
+    --request-timeout=3s >/dev/null 2>&1
+}
+
+# Asks one backend; sets PRO_OBS_<KIND>_{URL,PREFIX,TENANT,TOKEN}.
+pro_obs_ask() {
+  local kind="$1" label="$2" url prefix="" tenant="" token=""
+  while true; do
+    url=$(ask_or_back "$label address (empty to look in the cluster)" "") || return 2
+    url=$(dash_trim "$url")
+    if [ -n "$url" ] && ! pro_valid_url "$url"; then
+      ui_warn "Use an http or https address with no password in it."
+      continue
+    fi
+    break
+  done
+  if [ -n "$url" ]; then
+    while true; do
+      prefix=$(ask_or_back "Path before the API (Mimir and Cortex use /prometheus; empty for none)" "") || return 2
+      prefix=$(dash_trim "$prefix")
+      case "$prefix" in ""|/*) break ;; *) ui_warn "Start the path with /." ;; esac
+    done
+    tenant=$(ask_or_back "Tenant (sent as X-Scope-OrgID; empty for none)" "") || return 2
+    tenant=$(dash_trim "$tenant")
+    token=$(ask_secret_or_back "Bearer token (empty for none)") || return 2
+  fi
+  printf -v "PRO_OBS_${kind}_URL" '%s' "$url"
+  printf -v "PRO_OBS_${kind}_PREFIX" '%s' "$prefix"
+  printf -v "PRO_OBS_${kind}_TENANT" '%s' "$tenant"
+  printf -v "PRO_OBS_${kind}_TOKEN" '%s' "$token"
+}
+
+pro_obs_backend_yaml() {
+  local name="$1" url="$2" prefix="$3" tenant="$4" token="$5"
+  [ -n "$url" ] || return 0
+  printf '  %s:\n    url: %s\n' "$name" "$(dash_yaml_quote "$url")"
+  [ -z "$prefix" ] || printf '    pathPrefix: %s\n' "$(dash_yaml_quote "$prefix")"
+  [ -z "$tenant" ] || printf '    tenant: %s\n' "$(dash_yaml_quote "$tenant")"
+  [ -z "$token" ] || printf '    tokenFile: %s\n' "$(dash_yaml_quote "/var/run/secrets/kwatch-observability/$name-token")"
+}
+
+pro_obs_flow() {
+  local choice block="" found kind where port
+  ui_screen "metrics and logs"
+  pro_need_pro || return 0
+  ui_info "Looking for Prometheus, Thanos, VictoriaMetrics and Loki..."
+  found=$(pro_obs_discover)
+  if [ -n "$found" ]; then
+    while IFS='|' read -r kind where port; do
+      [ -n "$where" ] || continue
+      printf '  %-8s %s:%s\n' "$kind" "$where" "$port" >&2
+    done <<<"$found"
+    ui_detail "kwatch reads one when it answers without credentials."
+  else
+    ui_detail "Nothing found in the cluster. You can point kwatch at your own."
+  fi
+  choice=$(ui_select 0 "Use what kwatch found" "Set the metrics and logs addresses" \
+    "Turn metrics and logs off" "Back") || return 0
+  PRO_OBS_METRICS_URL="" PRO_OBS_LOGS_URL="" PRO_OBS_METRICS_TOKEN="" PRO_OBS_LOGS_TOKEN=""
+  PRO_OBS_METRICS_PREFIX="" PRO_OBS_LOGS_PREFIX="" PRO_OBS_METRICS_TENANT="" PRO_OBS_LOGS_TENANT=""
+  case "$choice" in
+    0) : ;;
+    1)
+      pro_obs_ask METRICS "Metrics (Prometheus-compatible)" || return 0
+      pro_obs_ask LOGS "Logs (Loki)" || return 0
+      if [ -n "$PRO_OBS_METRICS_URL$PRO_OBS_LOGS_URL" ]; then
+        block=$(mktemp) || return 1
+        {
+          printf 'observability:\n'
+          pro_obs_backend_yaml metrics "$PRO_OBS_METRICS_URL" "$PRO_OBS_METRICS_PREFIX" "$PRO_OBS_METRICS_TENANT" "$PRO_OBS_METRICS_TOKEN"
+          pro_obs_backend_yaml logs "$PRO_OBS_LOGS_URL" "$PRO_OBS_LOGS_PREFIX" "$PRO_OBS_LOGS_TENANT" "$PRO_OBS_LOGS_TOKEN"
+        } >"$block"
+      fi
+      ;;
+    2)
+      block=$(mktemp) || return 1
+      printf 'observability:\n  disabled: true\n' >"$block"
+      ;;
+    *) return 0 ;;
+  esac
+  pro_obs_apply "$choice" "$block"
+}
+
+# choice: 0 keep discovery, 1 own addresses, 2 off. block: the observability
+# YAML (empty clears the setting).
+pro_obs_apply() {
+  local choice="$1" block="$2" cfg have_token=false
+  cfg=$(mktemp) || return 1
+  if ! pro_cfg_fetch "$cfg"; then
+    ui_error "I can't read kwatch's configuration from the cluster."
+    rm -f "$cfg" "$block"; return 1
+  fi
+  if [ -n "$PRO_OBS_METRICS_URL" ] && [ -n "$PRO_OBS_METRICS_TOKEN" ]; then
+    pro_secret_put "$(pro_obs_secret_name)" metrics-token "$PRO_OBS_METRICS_TOKEN" || { ui_error "I couldn't store the token."; rm -f "$cfg" "$block"; return 1; }
+    have_token=true
+  fi
+  if [ -n "$PRO_OBS_LOGS_URL" ] && [ -n "$PRO_OBS_LOGS_TOKEN" ]; then
+    pro_secret_put "$(pro_obs_secret_name)" logs-token "$PRO_OBS_LOGS_TOKEN" || { ui_error "I couldn't store the token."; rm -f "$cfg" "$block"; return 1; }
+    have_token=true
+  fi
+  pro_cfg_set "$cfg" "" observability "$block" || { ui_error "I couldn't update the configuration."; rm -f "$cfg" "$block"; return 1; }
+  if ! pro_cfg_store "$cfg"; then
+    ui_error "I couldn't save the configuration. Check that you can patch Secrets in $NAMESPACE."
+    rm -f "$cfg" "$block"; return 1
+  fi
+  [ "$have_token" != true ] || pro_obs_mount_patch || true
+  rm -f "$cfg" "$block"
+  PRO_OBS_METRICS_TOKEN="" PRO_OBS_LOGS_TOKEN=""
+  if pro_restart; then
+    case "$choice" in
+      2) ui_success "Metrics and logs are off." ;;
+      *) ui_success "Metrics and logs are on. Open an incident to see memory, CPU and logs." ;;
+    esac
+  else
+    ui_warn "kwatch is restarting and hasn't settled yet. Check with \"View status\"."
+  fi
+  PRO_FLOW_CHANGED=true
+  return 0
+}
+
+# ---- without questions ------------------------------------------------------
+#
+# setup-sso and setup-observability read KWATCH_SSO_* and KWATCH_OBS_*; a
+# problem is reported as the cause, then the fix, like dash_headless_fail.
+
+pro_headless_fail() {
+  ui_error "$1"
+  [ -z "${2:-}" ] || ui_detail "$2"
+  return 1
+}
+
+# Fills PRO_ALLOW_* from KWATCH_SSO_ALLOW_{DOMAINS,EMAILS,GROUPS}.
+pro_headless_allow() {
+  PRO_ALLOW_DOMAINS=$(dash_lower "$(dash_trim "${KWATCH_SSO_ALLOW_DOMAINS:-}")")
+  PRO_ALLOW_EMAILS=$(dash_lower "${KWATCH_SSO_ALLOW_EMAILS:-}")
+  PRO_ALLOW_GROUPS="${KWATCH_SSO_ALLOW_GROUPS:-}"
+  case "$PRO_ALLOW_DOMAINS" in *@*|*/*|*" "*|*,*)
+    pro_headless_fail "KWATCH_SSO_ALLOW_DOMAINS: use one domain without @, like example.com." \
+      "Put people in KWATCH_SSO_ALLOW_EMAILS." || return 1 ;;
+  esac
+  if [ -z "$PRO_ALLOW_DOMAINS" ] && [ -z "$(dash_trim "$PRO_ALLOW_EMAILS")" ] && [ -z "$(dash_trim "$PRO_ALLOW_GROUPS")" ]; then
+    pro_headless_fail "Nobody would be allowed to sign in." \
+      "Set KWATCH_SSO_ALLOW_DOMAINS, KWATCH_SSO_ALLOW_EMAILS or KWATCH_SSO_ALLOW_GROUPS." || return 1
+  fi
+}
+
+# Builds PRO_SSO_BLOCK and PRO_OIDC_SECRET from the environment.
+pro_headless_sso_build() {
+  local method="${KWATCH_SSO:-}" issuer client_id addr life="" name team arn region
+  local header="" jwks="" keyurl="" signer="" pissuer="" audience="" mode=assertion
+  PRO_SSO_BLOCK=""; PRO_OIDC_SECRET=""
+  PRO_PASSWORD_KEEP=true
+  case "${KWATCH_SSO_PASSWORD:-keep}" in
+    keep) ;;
+    off) PRO_PASSWORD_KEEP=false ;;
+    *) pro_headless_fail "KWATCH_SSO_PASSWORD=${KWATCH_SSO_PASSWORD} isn't known." "Use keep or off." || return 1 ;;
+  esac
+  life=$(dash_trim "${KWATCH_SSO_SESSION:-}")
+  if [ -n "$life" ] && ! pro_valid_lifetime "$life"; then
+    pro_headless_fail "KWATCH_SSO_SESSION: use a time between 15m and 168h, like 2h." || return 1
+  fi
+  case "$method" in
+    password) return 0 ;;
+    oidc|proxy) ;;
+    *) pro_headless_fail "Set KWATCH_SSO to oidc, proxy or password." || return 1 ;;
+  esac
+  pro_headless_allow || return 1
+  if [ "$method" = oidc ]; then
+    issuer=$(dash_trim "${KWATCH_SSO_ISSUER:-}")
+    case "$issuer" in https://?*) ;; *) pro_headless_fail "KWATCH_SSO_ISSUER needs your provider's https address." || return 1 ;; esac
+    client_id=$(dash_trim "${KWATCH_SSO_CLIENT_ID:-}")
+    [ -n "$client_id" ] || pro_headless_fail "Set KWATCH_SSO_CLIENT_ID." || return 1
+    addr=$(dash_trim "${KWATCH_SSO_ADDRESS:-}"); addr="${addr%/}"
+    case "$addr" in https://?*) ;; *) pro_headless_fail "Set KWATCH_SSO_ADDRESS to the https address people open." || return 1 ;; esac
+    name=$(dash_trim "${KWATCH_SSO_NAME:-}"); [ -n "$name" ] || name="your provider"
+    PRO_OIDC_SECRET="${KWATCH_SSO_CLIENT_SECRET:-}"
+    PRO_SSO_BLOCK=$(mktemp) || return 1
+    {
+      printf '  auth:\n    password:\n      enabled: %s\n' "$PRO_PASSWORD_KEEP"
+      pro_allow_yaml
+      printf '    oidc:\n      enabled: true\n'
+      printf '      name: %s\n' "$(dash_yaml_quote "$name")"
+      printf '      issuer: %s\n' "$(dash_yaml_quote "$issuer")"
+      printf '      clientID: %s\n' "$(dash_yaml_quote "$client_id")"
+      printf '      redirectURL: %s\n' "$(dash_yaml_quote "$addr/auth/oidc/callback")"
+      [ -z "${KWATCH_SSO_GROUPS_SCOPE:-}" ] || printf '      scopes: ["openid", "email", "profile", "groups"]\n'
+      [ -z "$life" ] || printf '    sessionLifetime: %s\n' "$life"
+    } >"$PRO_SSO_BLOCK"
+    return 0
+  fi
+  audience=$(dash_trim "${KWATCH_SSO_AUDIENCE:-}")
+  case "${KWATCH_SSO_PROXY:-}" in
+    cloudflare)
+      team=$(dash_trim "${KWATCH_SSO_TEAM:-}"); team="${team#https://}"; team="${team%/}"
+      [ -n "$team" ] || pro_headless_fail "Set KWATCH_SSO_TEAM to your Cloudflare Access team domain." || return 1
+      header="Cf-Access-Jwt-Assertion"; jwks="https://$team/cdn-cgi/access/certs"; pissuer="https://$team" ;;
+    iap)
+      header="X-Goog-IAP-JWT-Assertion"; jwks="https://www.gstatic.com/iap/verify/public_key-jwk"
+      pissuer="https://cloud.google.com/iap" ;;
+    alb)
+      arn=$(dash_trim "${KWATCH_SSO_ARN:-}"); region=$(dash_trim "${KWATCH_SSO_REGION:-}")
+      dash_valid_arn "$arn" || pro_headless_fail "KWATCH_SSO_ARN isn't a load balancer ARN." || return 1
+      [ -n "$region" ] || pro_headless_fail "Set KWATCH_SSO_REGION, like eu-west-1." || return 1
+      header="x-amzn-oidc-data"; keyurl="https://public-keys.auth.elb.$region.amazonaws.com/{kid}"; signer="$arn" ;;
+    header)
+      mode=header
+      header=$(dash_trim "${KWATCH_SSO_HEADER:-X-Auth-Request-Email}") ;;
+    *) pro_headless_fail "Set KWATCH_SSO_PROXY to cloudflare, iap, alb or header." || return 1 ;;
+  esac
+  if [ "$mode" = assertion ] && [ -z "$audience" ]; then
+    pro_headless_fail "Set KWATCH_SSO_AUDIENCE so kwatch can check who signed the request." || return 1
+  fi
+  PRO_SSO_BLOCK=$(mktemp) || return 1
+  {
+    printf '  auth:\n    password:\n      enabled: %s\n' "$PRO_PASSWORD_KEEP"
+    pro_allow_yaml
+    printf '    proxy:\n      enabled: true\n      mode: %s\n' "$mode"
+    printf '      header: %s\n' "$(dash_yaml_quote "$header")"
+    [ -z "$jwks" ] || printf '      jwksURL: %s\n' "$(dash_yaml_quote "$jwks")"
+    [ -z "$keyurl" ] || printf '      keyURL: %s\n' "$(dash_yaml_quote "$keyurl")"
+    [ -z "$signer" ] || printf '      signer: %s\n' "$(dash_yaml_quote "$signer")"
+    [ -z "$pissuer" ] || printf '      issuer: %s\n' "$(dash_yaml_quote "$pissuer")"
+    [ -z "$audience" ] || printf '      audience: %s\n' "$(dash_yaml_quote "$audience")"
+    [ -z "$life" ] || printf '    sessionLifetime: %s\n' "$life"
+  } >"$PRO_SSO_BLOCK"
+}
+
+pro_headless_sso() {
+  local had=false
+  pro_version_supported || { pro_headless_fail "This kwatch is too old for single sign-on." "Update kwatch first with the upgrade action." || return 1; }
+  if license_is_community; then
+    pro_headless_fail "Single sign-on needs Pro." "Add or renew your key with KWATCH_LICENSE_KEY or under \"License / Pro\"." || return 1
+  fi
+  dash_state
+  if [ "$DASH_STATE" = off ] || [ "$DASH_STATE" = unknown ]; then
+    pro_headless_fail "The dashboard is off." "Turn it on first (share-dashboard or the Dashboard menu)." || return 1
+  fi
+  pro_headless_sso_build || { [ -z "$PRO_SSO_BLOCK" ] || rm -f "$PRO_SSO_BLOCK"; return 1; }
+  [ -z "$PRO_SSO_BLOCK" ] || had=true
+  pro_sso_apply "$had"
+}
+
+# Sets PRO_OBS_<KIND>_* from KWATCH_OBS_<KIND>_{URL,PATH_PREFIX,TENANT,TOKEN}.
+pro_headless_obs_backend() {
+  local kind="$1" url prefix tenant token
+  eval "url=\${KWATCH_OBS_${kind}_URL:-} prefix=\${KWATCH_OBS_${kind}_PATH_PREFIX:-} tenant=\${KWATCH_OBS_${kind}_TENANT:-} token=\${KWATCH_OBS_${kind}_TOKEN:-}"
+  url=$(dash_trim "$url"); prefix=$(dash_trim "$prefix"); tenant=$(dash_trim "$tenant")
+  if [ -n "$url" ] && ! pro_valid_url "$url"; then
+    pro_headless_fail "KWATCH_OBS_${kind}_URL: use an http or https address with no password in it." \
+      "Give a token with KWATCH_OBS_${kind}_TOKEN." || return 1
+  fi
+  case "$prefix" in ""|/*) ;; *) pro_headless_fail "KWATCH_OBS_${kind}_PATH_PREFIX must start with /." || return 1 ;; esac
+  if [ -z "$url" ]; then prefix="" tenant="" token=""; fi
+  printf -v "PRO_OBS_${kind}_URL" '%s' "$url"
+  printf -v "PRO_OBS_${kind}_PREFIX" '%s' "$prefix"
+  printf -v "PRO_OBS_${kind}_TENANT" '%s' "$tenant"
+  printf -v "PRO_OBS_${kind}_TOKEN" '%s' "$token"
+}
+
+pro_headless_obs() {
+  local mode="${KWATCH_OBS:-auto}" block="" choice
+  pro_version_supported || { pro_headless_fail "This kwatch is too old for metrics and logs." "Update kwatch first with the upgrade action." || return 1; }
+  if license_is_community; then
+    pro_headless_fail "Metrics and logs need Pro." "Add or renew your key with KWATCH_LICENSE_KEY or under \"License / Pro\"." || return 1
+  fi
+  PRO_OBS_METRICS_URL="" PRO_OBS_LOGS_URL="" PRO_OBS_METRICS_TOKEN="" PRO_OBS_LOGS_TOKEN=""
+  PRO_OBS_METRICS_PREFIX="" PRO_OBS_LOGS_PREFIX="" PRO_OBS_METRICS_TENANT="" PRO_OBS_LOGS_TENANT=""
+  case "$mode" in
+    auto) choice=0 ;;
+    off) choice=2; block=$(mktemp) || return 1; printf 'observability:\n  disabled: true\n' >"$block" ;;
+    custom)
+      choice=1
+      pro_headless_obs_backend METRICS || return 1
+      pro_headless_obs_backend LOGS || return 1
+      if [ -z "$PRO_OBS_METRICS_URL$PRO_OBS_LOGS_URL" ]; then
+        pro_headless_fail "KWATCH_OBS=custom needs an address." "Set KWATCH_OBS_METRICS_URL or KWATCH_OBS_LOGS_URL." || return 1
+      fi
+      block=$(mktemp) || return 1
+      {
+        printf 'observability:\n'
+        pro_obs_backend_yaml metrics "$PRO_OBS_METRICS_URL" "$PRO_OBS_METRICS_PREFIX" "$PRO_OBS_METRICS_TENANT" "$PRO_OBS_METRICS_TOKEN"
+        pro_obs_backend_yaml logs "$PRO_OBS_LOGS_URL" "$PRO_OBS_LOGS_PREFIX" "$PRO_OBS_LOGS_TENANT" "$PRO_OBS_LOGS_TOKEN"
+      } >"$block" ;;
+    *) pro_headless_fail "KWATCH_OBS=$mode isn't known." "Use auto, custom or off." || return 1 ;;
+  esac
+  pro_obs_apply "$choice" "$block"
+}
+
+pro_features_flow() {
+  local choice
+  PRO_FLOW_CHANGED=false
+  pro_version_gate || { ui_pause; return 0; }
+  while true; do
+    ui_screen "pro features"
+    choice=$(ui_select 0 "Single sign-on for the dashboard" "Metrics and logs" "Back") || break
+    case "$choice" in
+      0) pro_sso_flow; ui_pause ;;
+      1) pro_obs_flow; ui_pause ;;
+      *) break ;;
+    esac
+  done
+  [ "$PRO_FLOW_CHANGED" != true ] || LICENSE_FLOW_CHANGED=true
+  return 0
+}
+
 license_flow() {
   local choice
   LICENSE_FLOW_CHANGED=false
@@ -13905,12 +14925,17 @@ license_flow() {
       lacts+=(checkins)
       llabels+=("📡 Cluster check-ins: $(checkins_state)   (change)")
     fi
+    if ! license_is_community; then
+      lacts+=(pro)
+      llabels+=("✨ Set up Pro features")
+    fi
     lacts+=(add move remove back)
     llabels+=("🔑 Add or replace key" "🚚 Move license to this cluster" "🗑️  Remove key" "↩️  Back")
     choice=$(ui_select 0 "${llabels[@]}") || break
     case "${lacts[$choice]}" in
       status) license_show_status; ui_pause ;;
       checkins) checkins_flow; ui_pause ;;
+      pro) pro_features_flow ;;
       add) license_add_flow; ui_pause ;;
       move) license_move_flow || true; ui_pause ;;
       remove) license_remove_flow; ui_pause ;;
@@ -13964,6 +14989,11 @@ Run it with no arguments; every action is chosen from the menu.
                     KWATCH_DASHBOARD_* variables below (Pro; kwatch must
                     already be installed). Setting KWATCH_DASHBOARD_EXPOSE
                     does the same without the argument.
+  setup-sso         Set up dashboard sign-in without questions, from the
+                    KWATCH_SSO_* variables below (Pro)
+  setup-observability
+                    Set up metrics and logs without questions, from the
+                    KWATCH_OBS_* variables below (Pro)
 
 Environment:
   KWATCH_CONTEXT                   kubeconfig context to manage; skips the
@@ -13979,6 +15009,8 @@ Environment:
   KWATCH_SHOW_DIFF=true            Print what an upgrade will change in the
                                    cluster before applying it
   KWATCH_NO_TITLE=1                Leave the terminal tab title alone
+  KWATCH_FIX_PERMISSIONS=true      Without a terminal, re-apply the release RBAC
+                                   when the permission check finds gaps
   KWATCH_ROLLOUT_TIMEOUT           How long to wait for a rollout
                                    (default: 5m)
   KWATCH_BACKUP_KEEP               Configuration backups to retain
@@ -13992,6 +15024,22 @@ Environment:
                                    and upgrade store it in the ${RELEASE}-license
                                    Secret and apply it without prompting. Manage
                                    it later from License / Pro in the menu
+
+Pro features without questions:
+  KWATCH_SSO                       oidc | proxy | password (password removes
+                                   single sign-on)
+  KWATCH_SSO_ISSUER, _CLIENT_ID, _CLIENT_SECRET, _NAME, _ADDRESS
+                                   OpenID Connect; _ADDRESS is the https
+                                   address people open
+  KWATCH_SSO_PROXY                 cloudflare | iap | alb | header, with
+                                   _TEAM, _AUDIENCE, _ARN, _REGION, _HEADER
+  KWATCH_SSO_ALLOW_DOMAINS, _EMAILS, _GROUPS
+                                   who may sign in (at least one)
+  KWATCH_SSO_PASSWORD=keep|off     keep the shared password (default keep)
+  KWATCH_SSO_SESSION               session length, 15m to 168h, like 2h
+  KWATCH_OBS                       auto | custom | off (default auto)
+  KWATCH_OBS_METRICS_URL, KWATCH_OBS_LOGS_URL, and _PATH_PREFIX, _TENANT,
+  _TOKEN after either           your own metrics and logs backends
 
 Sharing the dashboard without questions:
   KWATCH_DASHBOARD_EXPOSE          auto | ingress | gateway | lb | route |
@@ -14401,6 +15449,7 @@ main() {
       [ -n "${KWATCH_DASHBOARD_EXPOSE:-}" ] ||
         die "share-dashboard needs KWATCH_DASHBOARD_EXPOSE (see --help)"
       ;;
+    setup-sso|setup-observability) ;;
     *) die "kwatch.sh is interactive; run it without an action argument" ;;
   esac
   require_tools
@@ -14415,6 +15464,14 @@ main() {
   ui_busy "Checking the kwatch installation"
   assess_installation
   ui_busy_done
+  case "$action" in
+    setup-sso|setup-observability)
+      [ "$INSTALL_STATE" = supported ] ||
+        die "kwatch must be installed and current before Pro features can be set up; run the installer first"
+      if [ "$action" = setup-sso ]; then pro_headless_sso || exit 1; else pro_headless_obs || exit 1; fi
+      return 0
+      ;;
+  esac
   if [ -n "${KWATCH_DASHBOARD_EXPOSE:-}" ]; then
     [ "$INSTALL_STATE" = supported ] ||
       die "kwatch must be installed and current before the dashboard can be shared; run the installer without KWATCH_DASHBOARD_EXPOSE first"

@@ -27,6 +27,8 @@ page to open when someone asks "is anything wrong?"
   log lines kwatch captured.
 - **Resolved.** Issues that recovered in the last 7 days, so you can check that
   a fix held.
+- **Noisy workloads.** The Overview points out a workload that keeps
+  producing alerts, so you can fix or silence it.
 - **kwatch status.** The version, when kwatch last checked your cluster, which
   namespaces it watches, and whether each alert channel is delivering.
 

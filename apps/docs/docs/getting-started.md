@@ -87,7 +87,7 @@ the rest.
 | Jobs and CronJobs, HPAs, PDBs | Failed, suspended or missed work, stuck autoscalers, blocked disruption | <span className="kw-pro">Pro</span> |
 | Storage | Claim, volume and attachment failures, volumes nearly full | <span className="kw-pro">Pro</span> |
 | Services, Ingress, network policy | Missing or unhealthy backends | <span className="kw-pro">Pro</span> |
-| Certificates, admission, quota | Expiring certificates, webhook failures, exhausted quota | <span className="kw-pro">Pro</span> |
+| Certificates, admission, quota | Expired certificates, webhook failures, exhausted quota | <span className="kw-pro">Pro</span> |
 | Control plane | API server, etcd, DNS, scheduler and controller-manager | <span className="kw-pro">Pro</span> |
 
 Pro also adds full root-cause proof, who changed what, impact, log excerpts,
@@ -149,6 +149,8 @@ kwatch also redacts credentials and random-looking tokens from logs and messages
 ## What next
 
 - Running kwatch v0.10.x? Follow [Upgrade from v0.10.x](/upgrade-from-0-10).
+- Want to read each line of an alert? See [What an alert tells you](/reading-an-alert).
+- Curious what kwatch can access? See [Permissions](/operations/rbac-and-security#permissions).
 - Need the full lifecycle and troubleshooting guide? Read [Installation](/installation).
 - Want Slack, Discord, email, or PagerDuty? Open [Channels](/channels).
 - See the [incident lifecycle](/incident-lifecycle).

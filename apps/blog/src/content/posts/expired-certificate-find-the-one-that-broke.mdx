@@ -1,0 +1,89 @@
+---
+title: 'Expired certificates: find the one that broke'
+description: 'Clients reject a certificate and a cluster holds dozens of them. Find the expired TLS Secret by hand, tie it to the failing apps, and renew it.'
+date: 2026-12-20
+author: abdelrahman
+tags: ['Root cause', 'Certificates']
+draft: false
+---
+Clients start rejecting connections with a certificate error. The cluster holds TLS Secrets for ingresses, client certificates mounted into pods, cert-manager Certificates and the control plane's own certificates. The question is which one expired and who uses it.
+
+## Where certificates hide
+
+- **Ingress TLS Secrets.** Listed under `spec.tls[].secretName` on each Ingress.
+- **Mounted client or server certificates.** A Secret mounted into a pod, used by the app to talk to a database, a bank or another service.
+- **cert-manager Certificates.** A `Certificate` object that cert-manager keeps filled into a Secret.
+- **The control plane.** On kubeadm clusters, the API server and kubelet certificates have their own expiry.
+
+## Inspect one by hand
+
+Read the certificate out of a Secret and print its dates.
+
+```bash
+kubectl get secret bank-client-tls -n shop -o jsonpath='{.data.tls\.crt}' | base64 -d | openssl x509 -noout -subject -enddate
+```
+
+`notAfter` in the past means it has expired. To check every TLS Secret in a namespace, loop over them.
+
+```bash
+for s in $(kubectl get secret -n shop --field-selector type=kubernetes.io/tls -o name); do
+  echo "$s"; kubectl get "$s" -n shop -o jsonpath='{.data.tls\.crt}' | base64 -d | openssl x509 -noout -enddate
+done
+```
+
+## Tie it to the apps that use it
+
+An expired Secret matters only through the pods and ingresses that read it.
+
+```bash
+kubectl get pods -o yaml -n shop | grep -n -B2 -E '(name|secretName): bank-client-tls$'
+kubectl get ingress -A -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name}{"\t"}{.spec.tls[*].secretName}{"\n"}{end}'
+```
+
+Mounts show up as a `secretName` under `volumes`, and env references as `secretKeyRef`. Match them to the failing apps.
+
+## Renew it
+
+If cert-manager owns the Secret, find out why it did not renew.
+
+```bash
+kubectl get certificate -A
+kubectl describe certificate <name> -n <ns>
+kubectl get certificaterequest,order,challenge -n <ns>
+```
+
+A `Certificate` that is not `Ready` carries the reason in its conditions: an issuer that is not ready, a failed ACME challenge, or an expired CA. Fix that cause. With the `cmctl` tool you can request a renewal, `cmctl renew <name> -n <ns>`.
+
+If you manage the certificate yourself, issue a new one and update the Secret.
+
+Renewing the Secret is not always enough. Apps that read the certificate at start need a restart to load it, and a Secret mounted with `subPath` or injected as an environment variable is never refreshed in a running pod.
+
+```bash
+kubectl rollout restart deployment/<name> -n <ns>
+```
+
+## What kwatch sends
+
+kwatch finds the expired Secret and the apps that use it, in one message:
+
+```text
+🟠 Secret bank-client-tls in shop (prod-eu-1) has a TLS certificate that expired one hour ago. Every app that uses it is failing. The last run of container app in pod service-b-c594b0d7-a lasted ten seconds. Clients are rejecting it now. Affected: service-b. Fix: renew the certificate in secret/bank-client-tls.
+Related alerts: 2 crash loops
+To see where the pods use the Secret and which keys they expect from it, run kubectl get pods -o yaml -n shop | grep -n -B2 -E '(name|secretName): bank-client-tls$'
+```
+
+The first line names the Secret and says it expired one hour ago. `Every app that uses it is failing.` ties the certificate to the damage, and `Affected:` lists the app. The fix names the Secret to renew, and the command shows where the pods use it. Two crash loops are counted inside the message instead of paging separately.
+
+For an ingress certificate the same check shows the host side:
+
+```text
+🟠 Secret shop-tls in shop (prod-eu-1) has a TLS certificate that expired one day ago. Clients are rejecting it now. To see which hosts use the Secret, run kubectl get ingress shop -n shop
+```
+
+This one expired one day ago, and the command lists the hosts that use the Secret.
+
+{/* TODO-near-expiry: hold this paragraph until detection of certificates close to their expiry date ships, with its alert text and a golden from kwatch-core. Word it as what kwatch flags ("flags a certificate close to its expiry date that has not renewed"), not as a prediction. */}
+
+## Install
+
+The install command is below. Read-only across the cluster. Writes only its own Lease and Secrets. [Permissions](https://docs.kwatch.dev/rbac). Community is free. Pro is free during early access. kwatch is source available under ELv2. To read every line of an alert like the one above, see [What an alert tells you](https://docs.kwatch.dev/reading-an-alert).

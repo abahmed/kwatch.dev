@@ -14,6 +14,26 @@ Starting from `v0.10.x`? The short version is on [Upgrade from v0.10.x](/upgrade
 tells you what to expect when you move to it. The upgrade runs through the
 [`kwatch.sh` installer](/kwatch-sh), like every other lifecycle action.
 
+## Upgrading to v1.6
+
+Run **Upgrade** in the [installer](/kwatch-sh). It re-applies the RBAC, which
+adds the read access to the tool CRDs (Argo CD, Flux, cert-manager and the
+rest), and it now checks permissions after the upgrade. Without that, a
+least-privilege install shows those tools as `not_readable` under
+`coverage.tools`. Nothing else needs a change. New and optional:
+
+- **Metric history and logs** <span className="kw-pro">Pro</span>:
+  `observability.*`. See [General configuration](/general-configuration).
+- **Dashboard single sign-on** <span className="kw-pro">Pro</span>:
+  `dashboard.auth.*`. See [Dashboard sign-in](/dashboard-sso).
+- **Certificates that are about to end**: `certExpiryDays` (default 14,
+  `0` turns it off). See [TLS certificates](/tls-monitor-configuration).
+- **Dependency TLS and slow connects** <span className="kw-pro">Pro</span>:
+  `activeProbeMonitor.dependencyTLS` and `dependencySlowMs`.
+- **Resolve hold.** A notification that came back soon after its recovery now
+  waits 1 hour of health, not 30 minutes, before "healthy again". A page still
+  waits 30 minutes.
+
 ## Upgrading to v1.5
 
 Run **Upgrade** in the [installer](/kwatch-sh) as usual. Nothing in an existing

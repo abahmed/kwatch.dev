@@ -25,6 +25,7 @@ exception is the anonymous telemetry ping described below.
 | License usage: license ID, hashed cluster ID, cluster proof hash, instance public key, kwatch version, node count, last renewal time | A licensed kwatch activates, or checks its license once a day | To bind one license to one cluster, prevent key sharing and show the cluster on your account page |
 | License event log: activations, moves, renewals that failed, emails sent | License changes | To enforce transfer and free-license limits and investigate abuse |
 | Free-license records: a one-way hash of your email and, for work email domains, the domain name (for example `acme.com`) | You get a free Pro license | To limit free Pro licenses to 5 clusters per company domain with a work email, 2 per account with a personal email |
+| Page views and install-button counts on `kwatch.dev`, `docs.kwatch.dev` and `blog.kwatch.dev` | You open a page or copy the install command | To see which pages are read. Cloudflare Web Analytics is cookieless and sets no identifier. Button counts are a bare event name and a 1, with no IP address or user agent |
 | IP address | Any request to `api.kwatch.dev` | Abuse prevention only. Kept as a one-way scramble, deleted within 9 days, never stored with your account or licenses. |
 
 We never receive workload names, logs, secrets, alerts or any other content

@@ -1,0 +1,138 @@
+---
+// "Read the alert": real kwatch alerts with each line explained.
+// Alert text is copied verbatim from kwatch golden files (branch
+// enhance-kwatch11); source paths are in each figcaption. Never retype.
+type Ann = { frag: string; text: string; tag?: string };
+type Card = { id: string; tab: string; source: string; alert: string; anns: Ann[]; note?: [string, string] };
+
+const cards: Card[] = [
+  {
+    id: 'changed', tab: 'Also changed before it broke',
+    source: 'internal/scenarios/testdata/messages/ambiguous-image-and-config-image.golden',
+    alert: `🟠 checkout is failing in shop (prod-eu-1) after the 10:10 UTC release of registry.example.com/checkout:2.4. The previous image was registry.example.com/checkout:2.3. It fails with "panic: runtime error: index out of range at checkout/v2/pricing.go:88 (new in 2.4)". Also changed before it broke: bob changed config map checkout-config at 10:10 UTC. Fix: change the image of container app in deployment/checkout. To see the rollout state, run kubectl rollout status deployment/checkout -n shop
+Proof: both replicas fail, on 2 nodes.`,
+    anns: [
+      { frag: 'after the 10:10 UTC release of registry.example.com/checkout:2.4', text: 'The release that matches the failure, with the previous image so you can compare.' },
+      { frag: 'It fails with "panic: runtime error: index out of range at checkout/v2/pricing.go:88 (new in 2.4)"', text: 'The error from the crash, quoted, with the version it first appeared in.' },
+      { frag: 'Also changed before it broke: bob changed config map checkout-config at 10:10 UTC.', text: 'A second change near the same minute, so you do not stop at the first suspect.', tag: 'Pro' },
+      { frag: 'Fix: change the image of container app in deployment/checkout. To see the rollout state, run kubectl rollout status deployment/checkout -n shop', text: 'The next step, a command you can paste.' },
+      { frag: 'Proof: both replicas fail, on 2 nodes.', text: 'What kwatch saw to say this.' },
+    ],
+  },
+  {
+    id: 'seen', tab: 'Seen before',
+    source: 'internal/notification/compose/testdata/recurrence_pro.golden',
+    alert: `🔴 service-b is down in shop after the 14:02 UTC release of service-b:2.3. alice released it; the previous image was service-b:2.2. Only pods of the new revision fail. Service service-b and ingress storefront can't serve traffic. Affected: checkout. Seen 3 times in the last 30 days. Last fixed by alice, rollback to revision 13 (2d ago). Rolling back to revision 13, the one before this release, undoes it (changes the cluster): kubectl rollout undo deployment/service-b -n shop --to-revision=13`,
+    anns: [
+      { frag: 'Seen 3 times in the last 30 days.', text: 'Whether this is new or a repeat.', tag: 'Community and Pro' },
+      { frag: 'Last fixed by alice, rollback to revision 13 (2d ago).', text: 'Who fixed it last time, and how.', tag: 'Pro' },
+      { frag: 'Rolling back to revision 13, the one before this release, undoes it (changes the cluster): kubectl rollout undo deployment/service-b -n shop --to-revision=13', text: 'The command says plainly that it changes the cluster before you run it.' },
+    ],
+  },
+  {
+    id: 'related', tab: 'Related alerts',
+    source: 'internal/scenarios/testdata/messages/node-pid-pressure.golden',
+    alert: `🟠 Node n1 (prod-eu-1) is low on process IDs. Every app that uses it is failing. Replicas that do not depend on it are healthy. Affected: cart, orders and service-b in shop.
+Related alerts: 3 crash loops, 1 node problem
+To check the node's conditions and recent events, run kubectl describe node n1`,
+    anns: [
+      { frag: 'Node n1 (prod-eu-1) is low on process IDs.', text: 'The one cause, named first.' },
+      { frag: 'Affected: cart, orders and service-b in shop.', text: 'Who is hurt.' },
+      { frag: 'Related alerts: 3 crash loops, 1 node problem', text: 'The pages you would otherwise have received, folded into this one message.' },
+      { frag: "To check the node's conditions and recent events, run kubectl describe node n1", text: 'Where to look first.' },
+    ],
+  },
+  {
+    id: 'unclear', tab: 'The cause is not clear yet',
+    source: 'internal/notification/compose/testdata/alert_cause_not_clear.golden',
+    alert: `🟡 Prometheus alert HighErrorRate fired for checkout in shop. The cause is not clear yet. kwatch sees it failing too. To see the object's state and events, run kubectl describe deployment checkout -n shop`,
+    anns: [
+      { frag: 'The cause is not clear yet.', text: 'kwatch says so instead of guessing, so you know to look yourself.' },
+      { frag: 'kwatch sees it failing too.', text: 'Confirms the external alert against the cluster.' },
+    ],
+    note: ['Pro', 'The dashboard lists what kwatch checked.'],
+  },
+];
+
+// Wrap each annotated fragment in <mark>. Fails the build if a fragment
+// is not in the alert, so the text can never drift from the golden.
+const parts = (c: Card) => {
+  let out: { t: string; k?: number }[] = [{ t: c.alert }];
+  c.anns.forEach((a, k) => {
+    const next: typeof out = [];
+    let hit = false;
+    for (const p of out) {
+      const i = p.k === undefined && !hit ? p.t.indexOf(a.frag) : -1;
+      if (i < 0) { next.push(p); continue; }
+      hit = true;
+      if (i) next.push({ t: p.t.slice(0, i) });
+      next.push({ t: a.frag, k });
+      if (i + a.frag.length < p.t.length) next.push({ t: p.t.slice(i + a.frag.length) });
+    }
+    if (!hit) throw new Error(`ReadAlert: fragment not in alert: ${a.frag}`);
+    out = next;
+  });
+  return out;
+};
+---
+<div class="ra">
+  {cards.map((c, i) => <input class="ra-r" type="radio" name="ra-tab" id={`ra-${c.id}`} checked={i === 0} />)}
+  <div class="ra-tabs" role="group" aria-label="Choose an alert">
+    {cards.map((c) => (<label for={`ra-${c.id}`} data-for={c.id}><span class="ra-dot" aria-hidden="true"></span>{c.tab}</label>))}
+  </div>
+  {cards.map((c) => (
+    <figure class={`ra-card ra-card-${c.id}`}>
+      <div class="ra-grid">
+        <pre class="ra-alert" tabindex="0"><code>{parts(c).map((p) => p.k === undefined ? p.t : <mark data-k={p.k}>{p.t}</mark>)}</code></pre>
+        <ol class="ra-anns">
+          {c.anns.map((a, k) => (
+            <li data-k={k}>
+              <q class="ra-frag">{a.frag}</q>
+              <p>{a.text}{a.tag && <span class="ra-tag">{a.tag}</span>}</p>
+            </li>
+          ))}
+          {c.note && <li class="ra-note"><p>{c.note[1]}<span class="ra-tag">{c.note[0]}</span></p></li>}
+        </ol>
+      </div>
+      <figcaption>Real kwatch output. Source: <code>{c.source}</code></figcaption>
+    </figure>
+  ))}
+</div>
+
+<style>
+  .ra { margin-top: 32px; }
+  .ra-r { position: absolute; opacity: 0; pointer-events: none; }
+  .ra-tabs { display: flex; flex-wrap: wrap; gap: 4px 24px; border-bottom: 1px solid var(--line); }
+  .ra-tabs label { display: inline-flex; align-items: center; gap: 8px; padding: 12px 0; margin-bottom: -1px; border-bottom: 2px solid transparent; font-weight: 600; font-size: 15px; color: var(--text-soft); cursor: pointer; }
+  .ra-tabs label:hover { color: var(--text); border-bottom-color: var(--line); }
+  .ra-dot { width: 8px; height: 8px; border-radius: 50%; background: transparent; }
+  .ra-card { display: none; margin: 24px 0 0; }
+  .ra-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 32px; align-items: start; }
+  .ra-alert { margin: 0; padding: 22px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; font-family: var(--font-mono); font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+  .ra-alert code { font: inherit; }
+  .ra-alert mark { background: transparent; color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  .ra-anns { list-style: none; padding: 0; margin: 0; }
+  .ra-anns li { padding: 14px 0; border-top: 1px solid var(--line); }
+  .ra-anns li:hover { border-top-color: var(--text); }
+  .ra-frag { display: block; font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; quotes: none; }
+  .ra-anns p { margin-top: 6px; color: var(--text-soft); }
+  .ra-note p { margin-top: 0; }
+  .ra-tag { display: inline-block; margin-left: 8px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; }
+  figcaption { margin-top: 16px; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
+  figcaption code { font-family: var(--font-mono); font-size: 12px; }
+  #ra-changed:checked ~ .ra-card-changed, #ra-seen:checked ~ .ra-card-seen,
+  #ra-related:checked ~ .ra-card-related, #ra-unclear:checked ~ .ra-card-unclear { display: block; }
+  #ra-changed:checked ~ .ra-tabs [data-for='changed'], #ra-seen:checked ~ .ra-tabs [data-for='seen'],
+  #ra-related:checked ~ .ra-tabs [data-for='related'], #ra-unclear:checked ~ .ra-tabs [data-for='unclear'] { color: var(--text); border-bottom-color: var(--text); }
+  #ra-changed:checked ~ .ra-tabs [data-for='changed'] .ra-dot, #ra-seen:checked ~ .ra-tabs [data-for='seen'] .ra-dot,
+  #ra-related:checked ~ .ra-tabs [data-for='related'] .ra-dot, #ra-unclear:checked ~ .ra-tabs [data-for='unclear'] .ra-dot { background: var(--signal); }
+  .ra-r:focus-visible ~ .ra-tabs label { outline: var(--focus-width, 2px) solid currentColor; outline-offset: 2px; }
+  .ra-card:has(li[data-k='0']:hover) mark[data-k='0'], .ra-card:has(li[data-k='1']:hover) mark[data-k='1'],
+  .ra-card:has(li[data-k='2']:hover) mark[data-k='2'], .ra-card:has(li[data-k='3']:hover) mark[data-k='3'],
+  .ra-card:has(li[data-k='4']:hover) mark[data-k='4'] { text-decoration-color: var(--text); background: var(--bg); }
+  @media (max-width: 900px) {
+    .ra-grid { grid-template-columns: 1fr; gap: 20px; }
+    .ra-tabs { flex-direction: column; gap: 0; }
+    .ra-tabs label { padding: 12px 0; }
+  }
+</style>

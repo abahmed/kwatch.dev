@@ -24,3 +24,5 @@ part of Pro, which is free during early access.
 Name your Jira close step with `closeTransition`.
 
 To see when an incident resolves, read [Incident lifecycle](/incident-lifecycle).
+
+For the tools kwatch reads as evidence, see [Kubernetes coverage](/kubernetes-coverage#tools).

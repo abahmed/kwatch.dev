@@ -1,3 +1,6 @@
 # Docs used to live under /docs on kwatch.dev. Keep old docs.kwatch.dev/docs links working.
 /docs / 301
 /docs/* /:splat 301
+
+# Short link used by the install-command line on kwatch.dev.
+/rbac /operations/rbac-and-security#permissions 302

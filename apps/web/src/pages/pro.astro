@@ -24,6 +24,9 @@ const groups: { name: string; rows: [string, Cell, Cell?][] }[] = [
     ['Full proof and confidence', false],
     ['One machine behind many failures', false],
     ['Recent changes and who made them', false],
+    ['What else changed before it broke: config, secret and release changes near the failure, with who and when.', false],
+    ['Seen before: seen 3 times in the last 30 days, last fixed by alice, rollback to revision 13.', 'Count', 'Count and who fixed it last'],
+    ['Fixed last time by: the rollback or edit that worked, with who did it.', false],
     ['Who changed it: changes to configs, secrets, permissions, images, replicas, taints, labels, network rules, quotas and disruption budgets, with the author and a link to the commit in your GitOps setup.', false],
     ['Runbook per cause: each cause links to your own runbook.', false],
     ['Affected services and logs', false],
@@ -45,6 +48,7 @@ const groups: { name: string; rows: [string, Cell, Cell?][] }[] = [
   { name: 'Look back', rows: [
     ['Incident history', false],
     ['Read-only dashboard', false],
+    ['Metrics and logs in the incident: memory, CPU and the logs of pods that are gone.', false],
     ['Releases view in the dashboard', false],
     ['MCP endpoint', false],
     ['Prometheus metrics', false],
@@ -55,6 +59,7 @@ const groups: { name: string; rows: [string, Cell, Cell?][] }[] = [
   ]},
   { name: 'Support', rows: [
     ['GitHub issues and Discussions', true],
+    ['Single sign-on for the dashboard (Google, Microsoft, Okta or your own provider).', false],
     ['Dedicated support', false],
   ]},
 ];
@@ -125,6 +130,9 @@ const faq: [string, string][] = [
       <li><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 8h28v24H6z"/><path d="M6 16h28M16 16v16"/></svg><h3>Releases at a glance.</h3><p>The dashboard lists the last 24 hours of releases, how many went wrong, and the undo command.</p></li>
       <li><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="14"/><path d="M20 20h14"/></svg><h3>The week in one line.</h3><p>Median time to resolve and how the week went.</p></li>
       <li><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 20h10M15 20l10-10h10M15 20h20M15 20l10 10h10"/></svg><h3>Keep Prometheus.</h3><p>Point Alertmanager at kwatch and each alert arrives with its cause.</p></li>
+      <li><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 33V7M5 33h30"/><path d="M10 26l8-8 6 5 10-12"/></svg><h3>Memory, CPU and logs, right in the incident.</h3><p>kwatch finds Prometheus, Thanos, VictoriaMetrics and Loki in your cluster and shows the history, including logs of pods that are gone.</p></li>
+      <li><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="14" r="6"/><path d="M8 34c1-8 6-12 12-12s11 4 12 12"/></svg><h3>Sign in with Google, Microsoft, Okta or your own provider.</h3><p>Your team opens the dashboard with the account they already use, and the log names who signed in.</p></li>
+      <li><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 21l8 8 16-17"/></svg><h3>A quiet "fix confirmed" in the thread.</h3><p>Thirty minutes healthy, and the thread hears it once, without a ping.</p></li>
       <li><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 20h10M15 20l10-10h10M15 20l10 10h10"/></svg><h3>Read by your tools.</h3><p>Claude Code, Cursor and other MCP clients read incidents through the dashboard.</p></li>
       </ul>
     </div>

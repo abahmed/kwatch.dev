@@ -9,6 +9,44 @@ sidebar_position: 4
 
 kwatch never needs write access to monitored workloads. Its ClusterRole is read-only for observed resources. The chart value `rbac.mode` selects `least-privilege` (the chart default: an explicit `list`/`watch` set for the kinds kwatch understands; custom resources and kinds added later show as `permission_denied` in `/health` coverage) or `full` (`list` and `watch` on every resource). To watch custom resources and kinds added later, opt in with `--set rbac.mode=full`. The installer's `deploy.yaml` carries the same `least-privilege` list, and `deploy-no-secrets.yaml` is the same list without Secrets. Use the [General configuration](/general-configuration#-kubernetes-permissions-and-graceful-degradation) permission section as the starting point rather than granting a cluster-admin role.
 
+## Permissions
+
+The installer applies the least-privilege default. This is what it grants.
+
+| What | Permission |
+|---|---|
+| Read the cluster | `list` and `watch` on a named set of kinds: workloads, nodes, events, Services and Ingresses, storage, admission and certificate kinds, and the tool CRDs (the chart value `rbac.tools: false` drops the tool CRD reads, and those tools show as `not_readable` in `coverage.tools`). With `rbac.mode=full`, `list` and `watch` on every resource, never `get` on a wildcard and never `nodes/proxy`. |
+| Read single objects | `get` only on namespaces, nodes, `nodes/stats`, `nodes/metrics` and `pods/log`. |
+| Check its own access | `create` on `selfsubjectaccessreviews`, so kwatch can show what it cannot see. |
+| Leader election | `create` on Leases in its own namespace, and `get` and `update` on its own Lease. |
+| Its own Secrets | `get` and `update` (no `create`) on three named Secrets in its namespace: `kwatch-state-key`, `kwatch-digest-key` and `kwatch-license-instance` (the last only when a license is configured). |
+
+kwatch never writes to your workloads.
+
+### Secrets
+
+By default kwatch reads Secrets cluster-wide (`list` and `watch`;
+`watch.secrets: true`). Values are hashed in memory and never stored or sent.
+This feeds the checks for missing Secret references and expired or expiring certificates.
+
+To turn it off, answer No to the installer's Secrets question (or set the Helm
+value `watch.secrets: false`). Every Secret permission is removed cluster-wide;
+the three named Secrets above stay. kwatch then reports that it cannot verify
+missing Secret references or an expired certificate, and Secret shows as
+`disabled_by_config` in the `/health` coverage.
+
+### The KwatchConfig CRD
+
+The `KwatchConfig` CRD (`kwatchconfigs.kwatch.abahmed.dev`) is kept when you
+uninstall (`helm.sh/resource-policy: keep` in the chart), so your configuration
+objects survive a reinstall.
+
+### Check it yourself
+
+```bash
+kubectl auth can-i --list --as=system:serviceaccount:<namespace>:kwatch
+```
+
 ## Review checklist
 
 - Confirm the namespaced Role for the state lock Lease is limited to kwatch's own Lease name (`get`/`update`); `create` on Leases in kwatch's namespace cannot be limited by name.

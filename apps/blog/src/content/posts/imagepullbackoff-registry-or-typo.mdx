@@ -1,0 +1,81 @@
+---
+title: 'ImagePullBackOff: wrong tag, wrong credentials, or the registry?'
+description: 'One pod status, three causes. Read the registry answer in the pod events, tell a typo from bad credentials and rate limits, and fix the right one.'
+date: 2026-12-20
+author: abdelrahman
+tags: ['Root cause', 'ImagePullBackOff']
+draft: false
+---
+After a deploy, new pods sit in `ErrImagePull` or `ImagePullBackOff`. That one status covers a mistyped tag, missing credentials and a registry that is throttling you. The registry's own answer tells them apart.
+
+## ErrImagePull and ImagePullBackOff
+
+`ErrImagePull` is the failed pull. `ImagePullBackOff` is the kubelet waiting before it tries again, and the wait grows with each failure up to a cap of five minutes. They are the same problem at two moments. The event holds the reason.
+
+```bash
+kubectl describe pod <pod> -n <ns>
+kubectl get events -n <ns> --sort-by=.lastTimestamp
+```
+
+Read the `Failed to pull image` event. The text after the image name is the registry's answer.
+
+## Decide from the answer
+
+| The event says | Likely cause | Check |
+|---|---|---|
+| `not found`, `manifest unknown` | Wrong tag or repository name | Compare the tag to what is in the registry, character by character |
+| `unauthorized`, `401`, `authentication required` | No credentials, or wrong ones | Which pull secret the pod uses |
+| `denied`, `403`, `pull access denied ... may require authorization` | Credentials lack access, or the repository does not exist | Same, plus the repository name |
+| `toomanyrequests`, `429` | The registry is rate limiting | Who else pulls from the same address |
+| `i/o timeout`, `no such host` | Network or DNS to the registry | Try a lookup from the node |
+
+Some registries answer a private repository with the same text as a missing one, so `denied` can mean either. If the tag looks right, check the credentials next.
+
+## Fix each one
+
+**Typo.** Compare the failing image to the previous working one. A capital letter O in place of a zero is easy to miss. Fix the image and let the rollout continue.
+
+```bash
+kubectl set image deployment/<name> <container>=registry.example.com/app:1.9.0 -n <ns>
+```
+
+**Credentials.** Pods pull with the `imagePullSecrets` on the pod spec or on its ServiceAccount, in the pod's own namespace. Check both.
+
+```bash
+kubectl get pod <pod> -n <ns> -o jsonpath='{.spec.imagePullSecrets}'
+kubectl get serviceaccount default -n <ns> -o jsonpath='{.imagePullSecrets}'
+```
+
+If neither names a secret, the registry sees anonymous pulls. Create a `docker-registry` Secret in that namespace and reference it.
+
+**Rate limit.** Authenticate the pulls, since limits are usually looser for logged-in accounts, or pull through a registry mirror or cache that you control. Rolling the pods again only adds requests.
+
+## What kwatch sends
+
+The registry's answer goes in the alert, so you do not have to find the event. A typo:
+
+```text
+🟠 checkout is failing in shop (prod-eu-1) after the 10:01 UTC release of registry.corp.example/shop/checkout:1.9.O. The previous image was registry.corp.example/shop/checkout:1.9.0. Its image cannot be pulled: registry.corp.example answers "not found". Fix: change the image of container app in deployment/checkout. To see why the container cannot start, run kubectl describe pods checkout- -n shop
+```
+
+The alert names the release, the previous image that worked, and what the registry said: `not found`. Compare `1.9.O` with `1.9.0` and the fix is one character.
+
+Missing credentials:
+
+```text
+🟠 ledger in service-c (prod-eu-1) cannot pull its image because registry registry.corp.example rejects the credentials. Its pods name no pull secret, so the registry sees anonymous pulls, and the registry answers "401 Unauthorized". All three failing apps use it. Affected: api and worker in shop. To see why the container cannot start, run kubectl describe pods ledger- -n service-c
+```
+
+It says the pods name no pull secret, so the registry sees anonymous pulls, and quotes `401 Unauthorized`. The affected apps share the same registry.
+
+Rate limiting:
+
+```text
+🟠 api in shop (prod-eu-1) cannot pull its image because registry registry.corp.example is rate limiting pulls. Both failing apps use it. Affected: worker. To see why the container cannot start, run kubectl describe pods api- -n shop
+```
+
+No tag to fix here. The alert says the registry is rate limiting pulls, and lists the apps that depend on it. Each alert ends with the command that shows why the container cannot start.
+
+## Install
+
+The install command is below. Read-only across the cluster. Writes only its own Lease and Secrets. [Permissions](https://docs.kwatch.dev/rbac). Community is free. Pro is free during early access. kwatch is source available under ELv2. To read every line of an alert like the one above, see [What an alert tells you](https://docs.kwatch.dev/reading-an-alert).

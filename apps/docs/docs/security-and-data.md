@@ -26,7 +26,7 @@ more. It never needs write access to the workloads it watches.
 
 | Kind | Checks that use it |
 | --- | --- |
-| Secrets | TLS certificate expiry, a missing image pull Secret, a workload pointing at a Secret or key that does not exist, a rotated Secret that broke a rollout |
+| Secrets | an expired, expiring or invalid TLS certificate, a missing image pull Secret, a workload pointing at a Secret or key that does not exist, a rotated Secret that broke a rollout |
 | ConfigMaps | A missing ConfigMap or key a workload references, a configuration change that lines up with a failure, dependency hosts named in configuration |
 
 ### Secrets: the installer asks

@@ -164,6 +164,7 @@ case.
 | `dashboard.trustedProxies` | Addresses or ranges of the Ingress, Gateway or proxy in front of kwatch; any entry makes the dashboard https only | `[]` (local only) |
 | `dashboard.tls.secretName` | TLS Secret kwatch serves https from itself | empty |
 | `dashboard.existingSecret` | Your Secret with `password` and `token` | empty |
+| `dashboard.auth` | Single sign-on, see [Dashboard sign-in](/dashboard-sso) | `{}` |
 | `dashboard.networkPolicyFrom` | Extra NetworkPolicy peers allowed to reach the port | `[]` |
 
 The full chart reference lives with the chart, in `deploy/chart/README.md` in

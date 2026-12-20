@@ -29,6 +29,16 @@ generated: true
 | `investigation.sampleLogs` | boolean | `true` | active | Sample a bounded slice of the logs of Running and Ready pods for a burst of errors (redacted); false reads none. |
 | `watch.configmaps` | boolean | `true` | active | Watch ConfigMaps (values hashed; host and endpoint values kept); false removes ConfigMap RBAC and ConfigMap-based checks report that they cannot verify. |
 | `alertmanager.namespaces` | list | `null` | active | Namespaces the receiver accepts alerts for; empty means every namespace kwatch watches. |
+| `observability.disabled` | boolean | `false` | active | Turn off detection of the cluster's metrics and log backends and every read of them; Pro only. |
+| `observability.metrics.url` | string | `empty` | active | Base URL of a Prometheus-compatible API (Prometheus, Thanos, Mimir, Cortex, VictoriaMetrics); empty looks for one in the cluster. Pro only. |
+| `observability.metrics.pathPrefix` | string | `empty` | active | Path before the metrics API, such as /prometheus for Mimir. |
+| `observability.metrics.tenant` | string | `empty` | active | Tenant sent as the X-Scope-OrgID header to the metrics backend. |
+| `observability.logs.url` | string | `empty` | active | Base URL of a Loki API; empty looks for one in the cluster. Pro only. |
+| `observability.logs.pathPrefix` | string | `empty` | active | Path before the Loki API. |
+| `observability.logs.tenant` | string | `empty` | active | Tenant sent as the X-Scope-OrgID header to the log backend. |
+| `observability.logs.labels.namespace` | string | `empty` | active | Stream label that holds the namespace, when kwatch cannot find it (default namespace or k8s_namespace_name). |
+| `observability.logs.labels.pod` | string | `empty` | active | Stream label that holds the pod name; set together with the namespace label. |
+| `observability.logs.labels.container` | string | `empty` | active | Stream label that holds the container name. |
 
 ## Alerts
 
@@ -36,6 +46,7 @@ generated: true
 | --- | --- | --- | --- | --- |
 | `severityByOwnerKind` | json | `&#123;&#125;` | active | Pro only. JSON map overriding severity by workload owner kind. |
 | `severityByReason` | json | `&#123;&#125;` | active | Pro only. JSON map overriding severity by detected reason. |
+| `certExpiryDays` | integer | `14` | active | Days before expiry at which a TLS Secret certificate that nothing renews is reported as a low finding; zero turns it off. |
 
 ## Monitors
 
@@ -53,6 +64,8 @@ generated: true
 | `activeProbeMonitor.tcp` | json | `[]` | active | Pro only. JSON array of TCP probe targets. |
 | `activeProbeMonitor.dns` | json | `[]` | active | Pro only. JSON array of DNS probe targets. |
 | `activeProbeMonitor.autoDependencies` | boolean | `false` | active | Pro only. Probe the endpoints outside the cluster that pod environments name, over TCP; a refused dependency explains its callers. |
+| `activeProbeMonitor.dependencyTLS` | boolean | `false` | active | Pro only. Also start a TLS handshake (a ClientHello, no application bytes) with the probed dependencies on a TLS port, so an expired or mismatched certificate is seen from kwatch's pod. |
+| `activeProbeMonitor.dependencySlowMs` | integer | `1000` | active | Pro only. Connect time in milliseconds past which a probed dependency counts as slow from kwatch's pod; zero turns it off. |
 
 ## Operations
 
@@ -121,6 +134,39 @@ generated: true
 | `alertmanager.token` | string | `empty` | active | Bearer token Alertmanager sends, at least 24 characters; required when the receiver is on. Use $&#123;file:/path&#125; to read it from a mounted Secret. |
 | `alertmanager.tls.certFile` | string | `empty` | active | Certificate file kwatch serves on the receiver port itself (with keyFile). |
 | `alertmanager.tls.keyFile` | string | `empty` | active | Key file for alertmanager.tls.certFile. |
+| `observability.metrics.tokenFile` | string | `empty` | active | Path of a mounted file holding a bearer token for the metrics backend; read on every request. |
+| `observability.logs.tokenFile` | string | `empty` | active | Path of a mounted file holding a bearer token for the log backend; read on every request. |
+| `dashboard.auth.password.enabled` | boolean | `empty` | active | Sign in with the shared dashboard password; false (only with oidc or proxy enabled) turns it off. Default true. |
+| `dashboard.auth.proxy.enabled` | boolean | `false` | active | Pro only. Accept the user a trusted authenticating proxy names (needs dashboard.trustedProxies and an allow rule); off by default. |
+| `dashboard.auth.proxy.mode` | string | `empty` | active | assertion (a signed JWT the proxy adds; preferred) or header (a plain header; believed only from dashboard.trustedProxies). |
+| `dashboard.auth.proxy.header` | string | `empty` | active | Header that carries the proxy's signed assertion, or in header mode the user's email. |
+| `dashboard.auth.proxy.jwksURL` | string | `empty` | active | Where the assertion's signing keys are published (Cloudflare Access, Google IAP); needs audience. |
+| `dashboard.auth.proxy.keyURL` | string | `empty` | active | Public key address with &#123;kid&#125; in it, for AWS ALB assertions; needs signer. |
+| `dashboard.auth.proxy.issuer` | string | `empty` | active | Issuer the assertion must carry; checked when set. |
+| `dashboard.auth.proxy.audience` | string | `empty` | active | Audience the assertion must carry; required with jwksURL. |
+| `dashboard.auth.proxy.signer` | string | `empty` | active | AWS ALB load balancer ARN the assertion must be signed by; required with keyURL. |
+| `dashboard.auth.proxy.emailClaim` | string | `empty` | active | Assertion claim that holds the email address; default email. |
+| `dashboard.auth.proxy.nameClaim` | string | `empty` | active | Assertion claim that holds the display name; default name. |
+| `dashboard.auth.proxy.groupsClaim` | string | `empty` | active | Assertion claim that holds the groups; default groups. |
+| `dashboard.auth.proxy.nameHeader` | string | `empty` | active | Header that holds the display name in header mode. |
+| `dashboard.auth.proxy.groupsHeader` | string | `empty` | active | Header that holds comma-separated groups in header mode. |
+| `dashboard.auth.oidc.enabled` | boolean | `false` | active | Pro only. Sign people in with an OpenID Connect provider (Authorization Code with PKCE); off by default. |
+| `dashboard.auth.oidc.name` | string | `empty` | active | Provider name on the sign-in button (Sign in with NAME); default SSO. |
+| `dashboard.auth.oidc.issuer` | string | `empty` | active | OpenID Connect issuer URL (https); discovery reads its .well-known/openid-configuration. |
+| `dashboard.auth.oidc.clientID` | string | `empty` | active | OAuth client ID registered with the provider. |
+| `dashboard.auth.oidc.clientSecret` | string | `empty` | active | OAuth client secret as a $&#123;file:/path&#125; reference to a mounted Secret (or KWATCH_DASHBOARD_OIDC_CLIENT_SECRET); empty for a public PKCE client. |
+| `dashboard.auth.oidc.redirectURL` | string | `empty` | active | Address people reach kwatch at plus /auth/oidc/callback; register it with the provider. |
+| `dashboard.auth.oidc.scopes` | list | `null` | active | OAuth scopes requested; default openid, email and profile. Add groups where the provider needs it. |
+| `dashboard.auth.oidc.emailClaim` | string | `empty` | active | ID token claim that holds the email address; default email. |
+| `dashboard.auth.oidc.nameClaim` | string | `empty` | active | ID token claim that holds the display name; default name. |
+| `dashboard.auth.oidc.groupsClaim` | string | `empty` | active | ID token claim that holds the groups; default groups. |
+| `dashboard.auth.allow.emails` | list | `null` | active | Email addresses allowed to sign in with oidc or proxy (case-insensitive). |
+| `dashboard.auth.allow.domains` | list | `null` | active | Email domains allowed to sign in with oidc or proxy (exact, case-insensitive). |
+| `dashboard.auth.allow.groups` | list | `null` | active | Provider groups allowed to sign in with oidc or proxy (case-sensitive). |
+| `dashboard.auth.proxy.secretHeader` | string | `empty` | active | Header the proxy adds with a shared secret; a request without it names nobody. Set with secret. |
+| `dashboard.auth.proxy.secret` | string | `empty` | active | Shared secret the proxy sends in secretHeader, as a $&#123;file:/path&#125; reference (or KWATCH_DASHBOARD_PROXY_SECRET). |
+| `dashboard.auth.oidc.hostedDomain` | string | `empty` | active | Google Workspace domain the ID token hd claim must name; empty checks nothing. |
+| `dashboard.auth.sessionLifetime` | string | `empty` | active | How long a single sign-on session lasts at most, as a duration between 15m and 168h; empty keeps dashboard.sessionLifetime. |
 
 ## Noise reduction
 

@@ -29,7 +29,7 @@ generated: true
 | `core.storage.usage` | runtime | Detect volumes nearly full | `core.detection.storage` |
 | `core.detection.network` | runtime | Detect Service, Ingress and NetworkPolicy failures | `none` |
 | `core.detection.admission` | runtime | Detect admission webhook and policy failures | `none` |
-| `core.detection.certificates` | runtime | Detect expiring and invalid TLS certificates | `none` |
+| `core.detection.certificates` | runtime | Detect expired, expiring and invalid TLS certificates | `none` |
 | `core.detection.quota` | runtime | Detect exhausted ResourceQuotas and LimitRange rejections | `none` |
 | `core.detection.custom-resources` | runtime | Detect failing conditions on custom and built-in resources | `none` |
 | `core.detection.control-plane` | runtime | Check API server, etcd, DNS, scheduler and controller-manager | `none` |
@@ -41,6 +41,7 @@ generated: true
 | `analysis.changes` | runtime | Relate incidents to recent changes and who made them | `analysis.root-cause` |
 | `analysis.impact` | runtime | Show which workloads and services an incident affects | `analysis.root-cause` |
 | `analysis.investigation` | runtime | Attach a redacted log excerpt to announcements | `none` |
+| `analysis.observability` | runtime | Add metric history and logs from the cluster's Prometheus-compatible and Loki backends to the evidence | `analysis.investigation` |
 | `incidents.noise-control` | runtime | Settle, group related alerts into one incident and send only material changes | `analysis.root-cause` |
 | `incidents.flapping` | runtime | Recognise flapping and routine recurring incidents | `incidents.noise-control` |
 | `incidents.startup-summary` | startup | Summarise pre-existing incidents once at cold start | `none` |
@@ -60,3 +61,4 @@ generated: true
 | `security.rbac-audit` | runtime | Report missing permissions | `none` |
 | `alertmanager-receiver` | runtime | Receive Alertmanager alerts and attach them to the incident of the workload they name | `analysis.root-cause` |
 | `dashboard.mcp` | runtime | Serve read-only incident tools to MCP clients on the dashboard listener | `analysis.root-cause` |
+| `dashboard.sso` | runtime | Sign in to the dashboard with an OpenID Connect provider or an authenticating proxy | `none` |

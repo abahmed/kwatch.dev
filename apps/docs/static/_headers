@@ -4,8 +4,8 @@
 # and color-mode bootstrap that runs before first paint, and the route
 # manifest) and inline style attributes, and Pages gives us no per-request
 # nonce. 'unsafe-inline' is therefore required for script-src and style-src.
-# Everything else is locked to 'self': fonts are self-hosted, there are no
-# third-party scripts, and no connect-src other than same-origin (the search
+# Everything else is locked to 'self': fonts are self-hosted, the only
+# third-party script is the cookieless Cloudflare Web Analytics beacon, and no connect-src other than same-origin (the search
 # index is a same-origin JSON file). img-src allows https: because some doc
 # pages embed external badges and screenshots.
 /*
@@ -16,7 +16,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Cross-Origin-Opener-Policy: same-origin
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
 
 # Hashed build assets never change.
 /assets/*

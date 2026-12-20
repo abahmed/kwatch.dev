@@ -6672,7 +6672,7 @@ plan_memory_sizing() {
   fi
   ui_info "📏 Found $SIZING_PODS pods on $SIZING_NODES nodes. Memory limit set to $effective."
   if [ "$SIZING_PODS" -gt 30000 ]; then
-    ui_warn "⚠️ Clusters this large can need more than 2Gi. Watch kwatch's memory after install, and raise the limit if it restarts."
+    ui_warn "⚠️ Clusters this large can need more than 2Gi. If kwatch restarts, raise the limit under \"Edit settings\"."
   fi
   if [ -n "$inst" ]; then
     # Upgrade: nothing to record unless the limit goes up.
@@ -6736,7 +6736,7 @@ plan_network_policy() {
         NETPOL_DECISION=on
         NETPOL_ANNOUNCE="🛡️ NetworkPolicy created: kwatch can reach the API server and your alert destinations."
       else
-        NETPOL_ANNOUNCE="ℹ️ No rules added. kwatch cannot send alerts until you allow its egress. $DOCS_NETPOL_URL"
+        NETPOL_ANNOUNCE="ℹ️ No rules added. Allow kwatch's egress to the API server and your alert destinations: $DOCS_NETPOL_URL"
       fi
       ;;
     no)
@@ -13998,7 +13998,7 @@ license_install_prompt() {
     return 0
   fi
   license_secret_exists && return 0
-  ui_detail "ℹ️ kwatch is source available under ELv2, which does not allow bypassing license checks."
+  ui_detail "ℹ️ kwatch is source available under ELv2. A Pro license key turns on Pro features."
   key=$(ask_secret "🔑 Have a Pro license key? (Enter to skip)") ||
     exit_expected
   key="${key//[[:space:]]/}"

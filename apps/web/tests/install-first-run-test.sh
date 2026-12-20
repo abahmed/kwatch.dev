@@ -128,7 +128,7 @@ eq "fresh install records limit and request" "$DEPLOYMENT_OVERRIDES" "limits.mem
 eq "fresh install marks the record" "$SIZING_RECORD" true
 DEPLOYMENT_OVERRIDES=""; FAKE_PODS=31000; : >"$OUT"
 plan_memory_sizing ""
-has "over 30k warns" "$(cat "$OUT")" "⚠️ Clusters this large can need more than 2Gi. Watch kwatch's memory after install, and raise the limit if it restarts."
+has "over 30k warns" "$(cat "$OUT")" "⚠️ Clusters this large can need more than 2Gi. If kwatch restarts, raise the limit under \"Edit settings\"."
 DEPLOYMENT_OVERRIDES=""; FAKE_PODS=20; FAKE_PODS_FAIL=1; : >"$OUT"
 plan_memory_sizing ""
 has "count failure line" "$(cat "$OUT")" "ℹ️ Cannot count pods; using the default memory limit of 512Mi."
@@ -194,7 +194,7 @@ FAKE_WORKLOADS=""; eq "denied listing is unknown" "$(cni_enforces_networkpolicy)
 FAKE_WORKLOADS=$'cilium'; CHOICE=1; NETPOL_DECISION=""; : >"$OUT"
 plan_network_policy ""
 eq "enforcing, declined" "$NETPOL_DECISION" off
-has "declined line" "$NETPOL_ANNOUNCE" "ℹ️ No rules added. kwatch cannot send alerts until you allow its egress."
+has "declined line" "$NETPOL_ANNOUNCE" "ℹ️ No rules added. Allow kwatch's egress to the API server and your alert destinations:"
 CHOICE=0; plan_network_policy ""
 eq "enforcing, accepted" "$NETPOL_DECISION" on
 FAKE_WORKLOADS=$'flannel'; plan_network_policy ""

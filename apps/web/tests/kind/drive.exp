@@ -1,0 +1,38 @@
+#!/usr/bin/expect -f
+# Drives the interactive installer on a pty with KWATCH_PLAIN_UI=true, so every
+# menu is a numbered list. ACTION is one of install, upgrade, switch.
+#   INSTALLER   path to kwatch.sh
+set timeout 900
+set action $env(ACTION)
+set acted 0
+set sends 0
+spawn bash $env(INSTALLER)
+expect {
+  -re {Do you want to continue[^\n]*: $} { send "y\r"; exp_continue }
+  -re {Configure notification providers now[^\n]*: $} { send "n\r"; exp_continue }
+  -re {Configure additional kwatch settings now[^\n]*: $} { send "n\r"; exp_continue }
+  -re {([0-9]+)\) [^\n]*Install kwatch[^\n]*\n[^\n]*Exit[^\n]*\n[^\n]*Choice \[[0-9]+\]: $} {
+    if {$action eq "install" && $acted == 0} {
+      set acted 1; send "\r"
+    } else { send "2\r" }
+    exp_continue
+  }
+  -re {View status.*Choice \[[0-9]+\]: $} {
+    set buf $expect_out(0,string)
+    set want "Exit"
+    if {$acted == 0 && $action eq "upgrade"} { set want "Upgrade kwatch" }
+    if {$acted == 0 && $action eq "switch"} { set want "Switch to Helm" }
+    if {$want ne "Exit"} { set acted 1 }
+    if {![regexp "(\[0-9\]+)\\) \[^\n\]*$want" $buf -> n]} { puts "\nDRIVER: no menu entry $want"; exit 96 }
+    send "$n\r"; exp_continue
+  }
+  -re {: $} {
+    incr sends
+    if {$sends > 400} { puts "\nDRIVER: too many prompts"; exit 97 }
+    send "\r"; exp_continue
+  }
+  timeout { puts "\nDRIVER: timeout"; exit 98 }
+  eof
+}
+catch wait result
+exit [lindex $result 3]

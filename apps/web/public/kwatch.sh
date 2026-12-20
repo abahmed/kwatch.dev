@@ -6754,6 +6754,9 @@ helm_write_values() {
     if [ "$SECRETS_ACCESS" = false ]; then
       printf 'watch:\n  secrets: false\n'
     fi
+    if [ "$(deployment_override_get license || true)" = 1 ]; then
+      printf 'license:\n  existingSecret: "%s"\n' "$(license_secret_name)"
+    fi
     value=$(deployment_override_get limits.memory || true)
     local req_mem lim_cpu req_cpu
     req_mem=$(deployment_override_get requests.memory || true)

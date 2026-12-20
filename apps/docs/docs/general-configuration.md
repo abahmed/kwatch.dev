@@ -469,6 +469,7 @@ kwatch never needs write access to monitored workloads. The chart value
 | Mode | What it grants |
 |:---|---|
 | `full` (opt in with `--set rbac.mode=full`) | `list` and `watch` on every resource in every API group, so any built-in kind and any CRD, including ones installed later, can be watched |
+| `rbac.tools` (chart default `true`) | Adds the read grants for the tool CRDs (Argo CD, Flux, cert-manager and the rest). With `false` they are dropped and those tools show as `not_readable` under `coverage.tools` |
 | `least-privilege` (chart default, and the list in the installer's `deploy.yaml`; `deploy-no-secrets.yaml` is the same without Secrets) | An explicit `list`/`watch` set for the kinds kwatch understands. Kinds outside it are reported as `permission_denied` in `/health` coverage, detectors that need them stay silent, and custom resources are not covered |
 
 In both modes:
@@ -685,6 +686,8 @@ never leave the value) and opens a TCP connection from its own Pod. A
 dependency that refuses connections is then named as the cause of the pods
 that call it, with the probe as proof.
 
+<span className="kw-pro">Pro</span> With `dependencyTLS: true`, kwatch also starts a TLS handshake with a dependency on a TLS port, sending no application bytes. An expired certificate, a certificate for another name or a route that does not exist names the dependency as the cause. A connect slower than `dependencySlowMs` is noted. A slow connect, or a certificate kwatch does not trust, is blamed only when the callers' own errors say the same, worded "from kwatch".
+
 Explicit `http`, `tcp`, and `dns` targets are the recommended low-noise mode.
 `autoServices` is opt-in. It reads Services from kwatch's in-memory
 inventory, so it adds no API requests.
@@ -698,6 +701,8 @@ inventory, so it adds no API requests.
 | `activeProbeMonitor.autoServices` | 🔗 Probe each ClusterIP Service's first TCP port automatically, at most 200 per round (default: false) |
 | `activeProbeMonitor.excludeNamespaces` | 🚫 Namespaces `autoServices` and `autoDependencies` skip entirely |
 | `activeProbeMonitor.autoDependencies` | 🔌 Probe the endpoints outside the cluster that pod environments name, over TCP (default: false) |
+| `activeProbeMonitor.dependencyTLS` <span className="kw-pro">Pro</span> | 🔐 Also handshake TLS, with no application bytes, with dependencies on a TLS port (default: false) |
+| `activeProbeMonitor.dependencySlowMs` <span className="kw-pro">Pro</span> | 🐢 Connect time in milliseconds past which a dependency counts as slow; `0` turns it off (default: 1000) |
 | `activeProbeMonitor.http` | 🌐 Explicit HTTP targets with optional status and latency limits |
 | `activeProbeMonitor.tcp` | 🔌 Explicit TCP targets |
 | `activeProbeMonitor.dns` | 🔎 Explicit DNS targets |

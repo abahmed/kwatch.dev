@@ -199,6 +199,10 @@ dashboard:
       secret: ${file:/var/run/secrets/kwatch-dashboard/proxy-secret}
 ```
 
+With Helm, keep the shared secret in your own Secret instead:
+`dashboard.auth.proxy.existingSecret: my-proxy-secret` (key `proxy-secret`, or
+set `.secretKey`). The chart mounts it and drops `proxy.secret`.
+
 Header mode asks more of you:
 
 - Every `trustedProxies` entry must be a single address (`/32` or `/128`).
@@ -238,6 +242,7 @@ Removing the person from `dashboard.auth.allow` works at once.
 | `dashboard.auth.proxy.enabled`, `.mode`, `.header` | Proxy sign-in, `assertion` or `header` |
 | `dashboard.auth.proxy.jwksURL`, `.keyURL`, `.issuer`, `.audience`, `.signer` | Assertion checks |
 | `dashboard.auth.proxy.groupsHeader`, `.secretHeader`, `.secret` | Header mode |
+| `dashboard.auth.proxy.existingSecret`, `.secretKey` | Your Secret with the shared secret (key defaults to `proxy-secret`); the chart mounts it, and `proxy.secret` is dropped when it is set |
 | `dashboard.auth.password.enabled` | Keep or turn off the shared password |
 | `dashboard.auth.sessionLifetime` | Shorter lifetime for single sign-on sessions |
 | `dashboard.existingSecret` | Your Secret with the shared `password` and `token` |

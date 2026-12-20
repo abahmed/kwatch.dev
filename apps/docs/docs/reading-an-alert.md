@@ -106,6 +106,12 @@ You know to look yourself, and the alert gives the command to start with:
 "kwatch sees it failing too" confirms an external alert against the cluster.
 The [dashboard](/dashboard) lists what kwatch checked.
 
+## Node findings
+
+With node-problem-detector running, kwatch reads the conditions it reports and
+names a node finding (disk pressure, a failing kernel or runtime) as the cause
+of the pods on that node.
+
 ## When kwatch goes quiet
 
 When the problem ends, kwatch closes the alert and says what ended it:

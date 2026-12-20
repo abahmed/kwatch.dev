@@ -50,9 +50,19 @@ apply as for any message.
 A failure that comes back inside the hold returns the incident to Open without
 a message. After 3 recoveries in 30 minutes the incident becomes Flapping and
 sends one update. Flapping gets one thread, not fifty alerts. A failure that
-returns within an hour reopens the same incident.
+returns within an hour reopens the same incident. A notification that came back
+soon after its recovery waits an hour of health, not 30 minutes, before it says
+"healthy again"; a page still waits 30 minutes.
 
 ## Reminders
+
+A notification nobody fixed rides in the daily digest as one line, such as
+"mailer in shop keeps crashing; still failing, for three days now". It never
+interrupts.
+
+When metrics arrive after the first message and change the cause, the thread
+gets a "cause revised" update.
+
 
 A still-open page is said again after 6 hours, then weekly. Other incidents are
 reminded weekly. A problem with no news for 7 days is lowered from urgent to

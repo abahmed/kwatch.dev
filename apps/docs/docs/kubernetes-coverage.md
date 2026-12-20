@@ -39,7 +39,7 @@ free during early access. See [Community vs Pro](/editions).
 | Storage | PVC Pending or Lost, PV Released or Failed, resize and attach errors, volumes nearly full | <span className="kw-pro">Pro</span> |
 | Network | Services without ready endpoints, workloads whose logs show calls timing out or refused while every pod stays Ready, Ingress and Gateway backends, NetworkPolicy problems | <span className="kw-pro">Pro</span> |
 | Admission | Webhook and admission policy failures, unreachable webhook backends | <span className="kw-pro">Pro</span> |
-| Certificates | Expired and invalid TLS certificates | <span className="kw-pro">Pro</span> |
+| Certificates | Expired, expiring and invalid TLS certificates | <span className="kw-pro">Pro</span> |
 | Quota | Exhausted ResourceQuotas and LimitRange rejections | <span className="kw-pro">Pro</span> |
 | Custom resources | Failure-shaped conditions on built-in and custom resources | <span className="kw-pro">Pro</span> |
 | Control plane | API server, etcd, DNS, scheduler and controller-manager checks | <span className="kw-pro">Pro</span> |

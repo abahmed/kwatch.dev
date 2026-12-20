@@ -2,7 +2,7 @@
 sidebar_position: 6
 title: "Kubernetes TLS certificate expiry alerts"
 sidebar_label: "Certificate expiry alerts"
-description: "An expired TLS certificate makes clients reject your service. See how to check certificates with kubectl and how kwatch alerts you."
+description: "An expired TLS certificate makes clients reject your service. See how to check certificates with kubectl and how kwatch tells you about expired, expiring and invalid ones."
 keywords: [TLS certificate expiry, expired certificate, Kubernetes Secret, openssl, kwatch Pro]
 howto: {"name": "Kubernetes TLS certificate expiry alerts", "step": [{"@type": "HowToStep", "name": "Read the expiry date", "text": "kubectl get secret <name> -n <namespace> -o jsonpath='{.data.tls\\.crt}' | base64 -d | openssl x509 -noout -enddate This decodes the certificate in the Secret and prints its expiry date."}]}
 faq: [["What happens when a TLS certificate expires?", "Clients refuse the connection and everything that uses it fails, often with no change on your side."], ["How do I check when a certificate in a Secret expires?", "Decode tls.crt from the Secret and pass it to openssl x509 -noout -enddate."]]
@@ -11,6 +11,12 @@ faq: [["What happens when a TLS certificate expires?", "Clients refuse the conne
 # 🧭 Kubernetes TLS certificate expiry alerts
 
 TLS certificates stored in Secrets expire. When one does, clients refuse the connection and everything that uses it fails, often with no change on your side.
+
+## Before it expires <span className="kw-pro">Pro</span>
+
+A certificate in a Secret that nothing renews is reported in the daily summary
+`certExpiryDays` days before it ends (default 14, `0` turns it off), with the
+end date and what renews it. See [TLS certificates](/tls-monitor-configuration).
 
 ## 🔎 Check it by hand
 

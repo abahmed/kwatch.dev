@@ -15,7 +15,7 @@ The installer applies the least-privilege default. This is what it grants.
 
 | What | Permission |
 |---|---|
-| Read the cluster | `list` and `watch` on a named set of kinds: workloads, nodes, events, Services and Ingresses, storage, admission and certificate kinds, and the tool CRDs. With `rbac.mode=full`, `list` and `watch` on every resource, never `get` on a wildcard and never `nodes/proxy`. |
+| Read the cluster | `list` and `watch` on a named set of kinds: workloads, nodes, events, Services and Ingresses, storage, admission and certificate kinds, and the tool CRDs (the chart value `rbac.tools: false` drops the tool CRD reads, and those tools show as `not_readable` in `coverage.tools`). With `rbac.mode=full`, `list` and `watch` on every resource, never `get` on a wildcard and never `nodes/proxy`. |
 | Read single objects | `get` only on namespaces, nodes, `nodes/stats`, `nodes/metrics` and `pods/log`. |
 | Check its own access | `create` on `selfsubjectaccessreviews`, so kwatch can show what it cannot see. |
 | Leader election | `create` on Leases in its own namespace, and `get` and `update` on its own Lease. |
@@ -27,7 +27,7 @@ kwatch never writes to your workloads.
 
 By default kwatch reads Secrets cluster-wide (`list` and `watch`;
 `watch.secrets: true`). Values are hashed in memory and never stored or sent.
-This feeds the checks for missing Secret references and expired certificates.
+This feeds the checks for missing Secret references and expired or expiring certificates.
 
 To turn it off, answer No to the installer's Secrets question (or set the Helm
 value `watch.secrets: false`). Every Secret permission is removed cluster-wide;

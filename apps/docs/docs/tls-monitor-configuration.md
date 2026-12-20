@@ -2,7 +2,7 @@
 sidebar_position: 16
 title: Kubernetes TLS certificate expiry alerts with kwatch
 sidebar_label: TLS Monitor
-description: configure kwatch to detect expired TLS certificates stored in Kubernetes Secrets
+description: how kwatch detects expired, expiring and invalid TLS certificates stored in Kubernetes Secrets, and the certExpiryDays setting
 keywords: [kwatch, kubernetes, configuration, monitor, tls, certificate, ssl, expiry]
 pagination_next: null
 pagination_prev: null
@@ -15,10 +15,10 @@ This feature is part of kwatch Pro, which is free during early access. See [Comm
 :::
 
 TLS certificates protect HTTPS connections. This detector alerts when
-a certificate stored in a Kubernetes Secret has expired.
+a certificate stored in a Kubernetes Secret has expired, is about to expire with nothing to renew it, or is invalid.
 
 Watches for TLS/SSL certificates in `kubernetes.io/tls` Secrets that have
-expired, or are invalid. It needs Secret read access, which is on by default
+expired, are about to expire, or are invalid. It needs Secret read access, which is on by default
 (`watch.secrets: true`); with `watch.secrets: false` kwatch reports that it
 cannot verify certificates.
 
@@ -26,11 +26,22 @@ cannot verify certificates.
 
 1. kwatch reads the `kubernetes.io/tls` Secrets it watches
 2. Parses the `tls.crt` field (PEM-encoded X.509 certificate)
-3. Checks `NotAfter` against the current time and reports expired certificates
+3. Checks `NotAfter` against the current time and reports expired certificates, and the ones that end within `certExpiryDays` when nothing renews them
 
 ## Settings
 
-There are no TLS settings: certificate detection is part of kwatch Pro and always on, and the earlier `tlsMonitor.*` keys no longer exist. Use `silences` for a certificate you intentionally leave expired.
+One setting controls near-expiry reporting:
+
+| Parameter | What it does |
+|:---|:---|
+| `certExpiryDays` <span className="kw-pro">Pro</span> | How many days before its end a certificate that nothing renews is reported (default: 14). `0` turns it off |
+
+A certificate that is about to end is a low finding that rides in the daily
+summary and states the end date and what renews it. kwatch reports it only
+when nothing renews it: the certificate is not managed by cert-manager, or its
+cert-manager Certificate is missing, not Ready or has been renewing for over an
+hour, and a pod or Ingress uses it. Expired and invalid certificates alert as
+before. The earlier `tlsMonitor.*` keys no longer exist. Use `silences` for a certificate you intentionally leave expired.
 
 ## Required RBAC
 

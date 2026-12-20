@@ -143,7 +143,7 @@
   {
     "id": "core.detection.certificates",
     "lifecycle": "runtime",
-    "description": "Detect expiring and invalid TLS certificates",
+    "description": "Detect expired, expiring and invalid TLS certificates",
     "deps": [],
     "tier": "pro"
   },
@@ -230,6 +230,15 @@
     "lifecycle": "runtime",
     "description": "Attach a redacted log excerpt to announcements",
     "deps": [],
+    "tier": "pro"
+  },
+  {
+    "id": "analysis.observability",
+    "lifecycle": "runtime",
+    "description": "Add metric history and logs from the cluster's Prometheus-compatible and Loki backends to the evidence",
+    "deps": [
+      "analysis.investigation"
+    ],
     "tier": "pro"
   },
   {
@@ -375,6 +384,13 @@
     "deps": [
       "analysis.root-cause"
     ],
+    "tier": "pro"
+  },
+  {
+    "id": "dashboard.sso",
+    "lifecycle": "runtime",
+    "description": "Sign in to the dashboard with an OpenID Connect provider or an authenticating proxy",
+    "deps": [],
     "tier": "pro"
   }
 ]

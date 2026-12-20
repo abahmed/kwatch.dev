@@ -14300,9 +14300,9 @@ pro_sso_apply() {
 # --as` against kwatch's ServiceAccount) and the permission_denied kinds in
 # kwatch's own /health. Nothing is printed when neither can be read.
 
-# The Pro keys (dashboard.auth, observability) arrive in the first release
-# after this one; older kwatch would ignore or reject them.
-PRO_MIN_AFTER="${KWATCH_PRO_MIN_AFTER:-v1.5.0}"
+# The Pro keys (dashboard.auth, observability) arrive in kwatch
+# v1.6.0-rc.1; older kwatch would ignore or reject them.
+PRO_MIN_VERSION="${KWATCH_PRO_MIN:-v1.6.0-rc.1}"
 
 # Succeeds when the installed kwatch knows the Pro config keys. An unreadable
 # version is let through: the cluster is the authority, not a guess.
@@ -14310,7 +14310,7 @@ pro_version_supported() {
   local version
   version=$(installed_version 2>/dev/null || true)
   valid_release_version "$version" || return 0
-  [ "$(compare_release_versions "$version" "$PRO_MIN_AFTER")" = 1 ]
+  [ "$(compare_release_versions "$version" "$PRO_MIN_VERSION")" != -1 ]
 }
 
 pro_version_gate() {

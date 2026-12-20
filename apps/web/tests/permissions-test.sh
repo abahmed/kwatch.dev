@@ -28,7 +28,7 @@ ui_pause() { :; }
 
 # ---- version gate -----------------------------------------------------------
 installed_version() { printf '%s' "$FAKE_VERSION"; }
-for v in "v1.5.0:no" "v1.5.0-rc.2:no" "v1.4.1:no" "v1.6.0-rc.1:yes" "v1.6.0:yes" "v2.0.0:yes" ":yes"; do
+for v in "v1.5.9:no" "v1.5.0:no" "v1.5.0-rc.2:no" "v1.4.1:no" "v1.6.0-rc.1:yes" "v1.6.0:yes" "v2.0.0:yes" ":yes"; do
   FAKE_VERSION="${v%%:*}"
   pro_version_supported && got=yes || got=no
   eq "gate ${v%%:*} -> ${v##*:}" "$got" "${v##*:}"

@@ -6872,6 +6872,21 @@ helm_adopt_existing() {
   return 0
 }
 
+# The manifest names its ClusterRole and binding after the release and does not
+# always label them, so ownership is read from what the binding points at: this
+# release's own ServiceAccount.
+retire_installer_cluster_rbac() {
+  local subjects manager
+  manager=$(kubectl get clusterrolebinding "$RELEASE" \
+    -o 'jsonpath={.metadata.labels.app\.kubernetes\.io/managed-by}' 2>/dev/null || true)
+  [ "$manager" != Helm ] || return 0
+  subjects=$(kubectl get clusterrolebinding "$RELEASE" \
+    -o 'jsonpath={range .subjects[*]}{.namespace}/{.name}{"\n"}{end}' 2>/dev/null || true)
+  printf '%s\n' "$subjects" | grep -qx "$NAMESPACE/$RELEASE" || return 0
+  kubectl delete clusterrolebinding "$RELEASE" --ignore-not-found >/dev/null 2>&1 || true
+  kubectl delete clusterrole "$RELEASE" --ignore-not-found >/dev/null 2>&1 || true
+}
+
 apply_helm_release() {
   local version="$1" inst="$2" existing_method="$3"
   local hvals record chartver deployment out
@@ -6899,8 +6914,7 @@ apply_helm_release() {
   if [ -n "$inst" ] && [ "$existing_method" != helm ]; then
     # The chart names its cluster RBAC differently; the installer's own copies
     # would otherwise stay bound to the ServiceAccount beside the chart's.
-    delete_owned cluster clusterrolebinding "$RELEASE"
-    delete_owned cluster clusterrole "$RELEASE"
+    retire_installer_cluster_rbac
   fi
   verify_runtime_dependencies || return 1
   deployment=$(deployment_name)

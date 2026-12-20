@@ -57,7 +57,10 @@ FAKE_MANAGER=kwatch.sh; eq "kwatch.sh label -> manifests" "$(live_install_method
 FAKE_MANAGER=""; eq "no label (v1.5.0 era) -> manifests" "$(live_install_method kwatch)" manifests
 eq "no deployment -> manifests" "$(live_install_method "")" manifests
 
+REAL_CHART_PUBLISHED=$(declare -f chart_published)
 have_helm() { return 0; }
+PUBLISHED=yes
+chart_published() { [ "$PUBLISHED" = yes ]; }
 FAKE_MANAGER=kwatch.sh; INSTALL_METHOD=""; : >"$OUT"
 resolve_install_method kwatch
 eq "existing manifest install is never switched" "$INSTALL_METHOD" manifests
@@ -83,6 +86,32 @@ INSTALL_METHOD=""; CHOICE=1; : >"$OUT"
 resolve_install_method ""
 eq "fresh install, manifests chosen" "$INSTALL_METHOD" manifests
 has "echo for manifests" "$(cat "$OUT")" "📦 Installing with kubectl manifests."
+
+# ---- the chart must be published for the release ---------------------------------
+PUBLISHED=no; FAKE_MANAGER=""; INSTALL_METHOD=""; : >"$OUT"
+resolve_install_method "" v1.6.0
+eq "fresh install, chart not published -> manifests" "$INSTALL_METHOD" manifests
+eq "fresh install, chart not published: no prompt, no error" "$(cat "$OUT")" ""
+FAKE_MANAGER=Helm; INSTALL_METHOD=""; LAST_COMMAND_ERROR=""
+resolve_install_method kwatch v1.6.0; rc=$?
+eq "helm upgrade, chart not published -> stop" "$rc" 1
+has "names the version" "$LAST_COMMAND_ERROR" "kwatch chart 1.6.0 is not published"
+has "says nothing was changed" "$LAST_COMMAND_ERROR" "Nothing was changed."
+PUBLISHED=yes; INSTALL_METHOD=""; LAST_COMMAND_ERROR=""
+resolve_install_method kwatch v1.5.0
+eq "helm upgrade, chart published" "$INSTALL_METHOD" helm
+eval "$REAL_CHART_PUBLISHED"
+chart_index() { printf 'entries:\n  kwatch:\n  - appVersion: v1.5.0\n    version: 1.5.0\n  - version: "1.4.1"\n'; }
+CHART_PUBLISHED_CACHE=""
+chart_published v1.5.0; eq "index lists 1.5.0" "$?" 0
+chart_published 1.4.1; eq "index lists quoted 1.4.1" "$?" 0
+chart_published v1.6.0; eq "index lacks 1.6.0" "$?" 1
+chart_published v1.5; eq "prefix is not a match" "$?" 1
+chart_index() { return 1; }
+CHART_PUBLISHED_CACHE=""
+chart_published v1.5.0; eq "unreachable index -> not published" "$?" 1
+have_helm() { return 0; }
+chart_published() { return 0; }
 
 # ---- sizing tiers -----------------------------------------------------------
 for t in "1:512Mi" "3000:512Mi" "3001:768Mi" "8000:768Mi" "8001:1Gi" "15000:1Gi" \

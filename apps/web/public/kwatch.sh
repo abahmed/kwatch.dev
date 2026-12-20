@@ -6513,6 +6513,38 @@ DOCS_NETPOL_URL="https://docs.kwatch.dev/network-policy"
 
 have_helm() { command -v helm >/dev/null 2>&1; }
 
+# True when the chart repository lists this release's chart. Helm is offered
+# only then: the chart is published after the release, so a new release can
+# exist for a while without one. Asked once per version per run.
+CHART_PUBLISHED_CACHE=""
+chart_index() {
+  curl -fsSL --retry 2 --connect-timeout 10 --max-time 20 \
+    "$HELM_REPO_URL/index.yaml" 2>/dev/null
+}
+chart_published() {
+  local chartver="${1#v}" entry index
+  [ -n "$chartver" ] || return 1
+  for entry in $CHART_PUBLISHED_CACHE; do
+    case "$entry" in
+      "$chartver:yes") return 0 ;;
+      "$chartver:no") return 1 ;;
+    esac
+  done
+  index=$(chart_index || true)
+  if printf '%s\n' "$index" |
+    grep -Eq "^[[:space:]]+version:[[:space:]]*[\"']?${chartver//./\\.}[\"']?[[:space:]]*$"; then
+    CHART_PUBLISHED_CACHE="$CHART_PUBLISHED_CACHE $chartver:yes"
+    return 0
+  fi
+  CHART_PUBLISHED_CACHE="$CHART_PUBLISHED_CACHE $chartver:no"
+  return 1
+}
+
+chart_missing_line() {
+  printf '⚠️ kwatch chart %s is not published at %s yet, so this Helm install cannot move to %s. Nothing was changed.' \
+    "${1#v}" "$HELM_REPO_URL" "$1"
+}
+
 live_install_method() {
   local deployment="$1" manager
   [ -n "$deployment" ] || { printf 'manifests'; return 0; }
@@ -6528,7 +6560,7 @@ live_install_method() {
 
 # Sets INSTALL_METHOD. Returns 1 when the install needs Helm and it is missing.
 resolve_install_method() {
-  local inst="$1" choice
+  local inst="$1" version="${2:-}" choice
   if [ "$SWITCH_TO_HELM" = true ]; then
     INSTALL_METHOD=helm
     return 0
@@ -6539,10 +6571,14 @@ resolve_install_method() {
       LAST_COMMAND_ERROR="This kwatch install is managed by Helm, but helm is not on PATH. Install helm to upgrade it."
       return 1
     fi
+    if [ "$INSTALL_METHOD" = helm ] && ! chart_published "$version"; then
+      LAST_COMMAND_ERROR="$(chart_missing_line "$version")"
+      return 1
+    fi
     return 0
   fi
   [ -z "$INSTALL_METHOD" ] || return 0
-  if ! have_helm; then
+  if ! have_helm || ! chart_published "$version"; then
     INSTALL_METHOD=manifests
     return 0
   fi
@@ -6994,6 +7030,10 @@ switch_to_helm_flow() {
   fi
   version="$INSTALL_VERSION"
   [ -n "$version" ] || version=$(installed_version 2>/dev/null || true)
+  if [ -n "$version" ] && ! chart_published "$version"; then
+    ui_info "ℹ️ kwatch chart ${version#v} is not published at $HELM_REPO_URL yet, so Helm is not available for this release."
+    return 0
+  fi
   [ -n "$version" ] || {
     ui_warn "⚠️ The installed kwatch version could not be read, so nothing was changed."
     return 0
@@ -7026,7 +7066,7 @@ apply_manifests() {
   if [ -n "$existing_deployment" ]; then
     adopt_existing_config_secret
   fi
-  resolve_install_method "$existing_deployment" || {
+  resolve_install_method "$existing_deployment" "$version" || {
     [ -n "$LAST_COMMAND_ERROR" ] || LAST_COMMAND_ERROR="no install method was chosen"
     return 1
   }
@@ -7546,6 +7586,11 @@ upgrade_flow() {
     }
   elif ! version=$(select_modern_release_version); then
     ui_info "↩️ No release was selected; nothing was changed."
+    return 0
+  fi
+  if [ "$(live_install_method "${INSTALL_DEPLOYMENT:-}")" = helm ] &&
+    ! chart_published "$version"; then
+    ui_warn "$(chart_missing_line "$version")"
     return 0
   fi
   maybe_load_catalog "$version" ||
@@ -12608,7 +12653,8 @@ show_supported_menu() {
     actions+=(restore)
     labels+=("♻️  Restore a previous configuration")
   fi
-  if have_helm && [ "$(live_install_method "$INSTALL_DEPLOYMENT")" = manifests ]; then
+  if have_helm && [ "$(live_install_method "$INSTALL_DEPLOYMENT")" = manifests ] &&
+    chart_published "$INSTALL_VERSION"; then
     actions+=(helm)
     labels+=("⎈ Switch to Helm")
   fi

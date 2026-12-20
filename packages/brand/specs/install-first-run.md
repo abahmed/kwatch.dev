@@ -57,13 +57,13 @@ Runs last, after kwatch is running. Title: `📣 Where should kwatch send alerts
 "Later" warning (warn style, two lines):
 
 - `⚠️ No alert destination is set. kwatch is watching, but no alert will reach you.`
-- `  Add one any time: run this installer again and choose "Alerts".`
+- `  Add one any time: run this installer again and choose "Edit notification providers".`
 
 Test alert after a destination is saved (automatic, no prompt):
 
 - Sending: `📨 Sending a test alert to {provider}...`
 - Sent: `✅ Test alert sent to {provider}. Check the channel.`
-- Failed: `⚠️ Test alert to {provider} failed: {reason}. Fix the setting under "Alerts" and run the test again.`
+- Failed: `⚠️ Test alert to {provider} failed: {reason}. Fix the setting under "Edit notification providers" and run the test again.`
 
 Reasons are the provider's own short error (for example `401 unauthorized`,
 `channel not found`, `connection timed out`); never paraphrase them into
@@ -79,7 +79,7 @@ flannel, kindnet).
 - Enforcing, after yes: `🛡️ NetworkPolicy created: kwatch can reach the API server and your alert destinations.`
 - Enforcing, after no: `ℹ️ No rules added. kwatch cannot send alerts until you allow its egress. <docs>/network-policy`
 - Not enforcing, info (no prompt): `ℹ️ This cluster does not enforce NetworkPolicy, so kwatch's policy is left off.`
-- Unknown: `ℹ️ Cannot tell if NetworkPolicy is enforced; leaving kwatch's policy off. Turn it on under "Settings" if you need it.`
+- Unknown: `ℹ️ Cannot tell if NetworkPolicy is enforced; leaving kwatch's policy off. Turn it on under "Edit settings" if you need it.`
 
 ### 1e. No default StorageClass
 

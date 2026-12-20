@@ -6707,7 +6707,7 @@ plan_network_policy() {
       NETPOL_ANNOUNCE="ℹ️ This cluster does not enforce NetworkPolicy, so kwatch's policy is left off."
       ;;
     *)
-      NETPOL_ANNOUNCE="ℹ️ Cannot tell if NetworkPolicy is enforced; leaving kwatch's policy off. Turn it on under \"Settings\" if you need it."
+      NETPOL_ANNOUNCE="ℹ️ Cannot tell if NetworkPolicy is enforced; leaving kwatch's policy off. Turn it on under \"Edit settings\" if you need it."
       ;;
   esac
 }
@@ -6745,7 +6745,7 @@ helm_write_values() {
     printf 'fullnameOverride: "%s"\n' "$RELEASE"
     printf 'configSecretName: "%s"\n' "$CONFIG_SECRET_NAME"
     printf 'image:\n  tag: "%s"\n' "$version"
-    printf 'config:\n  crd:\n    enabled: false\n'
+    printf 'crd:\n  install: false\n'
     if [ "$NETPOL_DECISION" = on ]; then
       printf 'networkPolicy:\n  enabled: true\n'
     else
@@ -6774,8 +6774,9 @@ helm_write_values() {
     fi
     node_spec=$(deployment_override_get nodeSelector || true)
     if [ -n "$node_spec" ]; then
-      printf 'deployment:\n  nodeSelector:'
-      node_selector_yaml_lines "$node_spec" '    '
+      # The top-level key works in every chart; newer charts keep it too.
+      printf 'nodeSelector:'
+      node_selector_yaml_lines "$node_spec" '  '
       printf '\n'
     fi
     # Storage is written once, when kwatch moves to Helm or is installed with
@@ -14090,7 +14091,7 @@ configured_alert_providers() {
 
 alert_destination_warning() {
   ui_warn "⚠️ No alert destination is set. kwatch is watching, but no alert will reach you."
-  ui_warn '  Add one any time: run this installer again and choose "Alerts".'
+  ui_warn '  Add one any time: run this installer again and choose "Edit notification providers".'
 }
 
 alert_destination_step() {
@@ -14140,7 +14141,7 @@ test_alert_report() {
       reason="${reason#"${reason%%[![:space:]]*}"}"
       reason="${reason%.}"
       [ -n "$reason" ] || reason="no reason was returned"
-      ui_warn "⚠️ Test alert to $name failed: $reason. Fix the setting under \"Alerts\" and run the test again."
+      ui_warn "⚠️ Test alert to $name failed: $reason. Fix the setting under \"Edit notification providers\" and run the test again."
     fi
   done
 }

@@ -150,7 +150,7 @@ has "values: node selector" "$v" 'disk: "ssd"'
 has "values: policy on" "$v" "enabled: true"
 has "values: claim size from the live PVC" "$v" 'size: "10Gi"'
 has "values: claim class from the live PVC" "$v" 'storageClass: "gp3"'
-has "values: crd stays with the installer" "$v" "crd:"
+has "values: crd stays with the installer" "$v" "install: false"
 NETPOL_DECISION=off
 helm_write_values "$T/v2.yaml" v1.5.0 helm kwatch
 hasnt "helm upgrade does not rewrite storage" "$(cat "$T/v2.yaml")" "persistence"
@@ -179,7 +179,7 @@ configured_alert_providers() { printf '%s' "$FAKE_PROVIDERS"; }
 FAKE_PROVIDERS=""
 : >"$OUT"; alert_destination_step
 has "non-interactive: warning" "$(cat "$OUT")" "⚠️ No alert destination is set. kwatch is watching, but no alert will reach you."
-has "non-interactive: how to add" "$(cat "$OUT")" 'choose "Alerts".'
+has "non-interactive: how to add" "$(cat "$OUT")" 'choose "Edit notification providers".'
 ui_interactive() { return 0; }
 UI_BOLD="" UI_BRAND="" UI_RESET=""
 CHOICE=1; : >"$OUT"; alert_destination_step 2>/dev/null
@@ -213,7 +213,7 @@ kubectl() {
 has "sending line" "$(cat "$OUT")" "📨 Sending a test alert to slack..."
 has "sent line" "$(cat "$OUT")" "✅ Test alert sent to slack. Check the channel."
 TA_FAIL=1; : >"$OUT"; test_alert_report
-has "failed line carries the provider's reason" "$(cat "$OUT")" '⚠️ Test alert to slack failed: 401 unauthorized. Fix the setting under "Alerts" and run the test again.'
+has "failed line carries the provider's reason" "$(cat "$OUT")" '⚠️ Test alert to slack failed: 401 unauthorized. Fix the setting under "Edit notification providers" and run the test again.'
 
 # Storage listing denied: ask, do not assume.
 resolve_access() { printf denied; }

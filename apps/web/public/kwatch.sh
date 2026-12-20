@@ -7182,7 +7182,7 @@ verify_operational_security() {
   enforce=$(kubectl get namespace "$NAMESPACE" \
     -o 'jsonpath={.metadata.labels.pod-security\.kubernetes\.io/enforce}')
   fields=$(kubectl -n "$NAMESPACE" get deployment "$deployment" \
-    -o "jsonpath={.spec.template.spec.containers[?(@.name==\"$RELEASE\")].securityContext.runAsNonRoot}{\"|\"}{.spec.template.spec.containers[?(@.name==\"$RELEASE\")].securityContext.readOnlyRootFilesystem}{\"|\"}{.spec.template.spec.containers[?(@.name==\"$RELEASE\")].securityContext.allowPrivilegeEscalation}{\"|\"}{.spec.template.spec.containers[?(@.name==\"$RELEASE\")].securityContext.seccompProfile.type}{\"|\"}{.spec.template.spec.containers[?(@.name==\"$RELEASE\")].securityContext.capabilities.drop[0]}{\"|\"}{.spec.template.spec.volumes[?(@.name==\"config-volume\")].secret.defaultMode}")
+    -o "jsonpath={.spec.template.spec.containers[0].securityContext.runAsNonRoot}{\"|\"}{.spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem}{\"|\"}{.spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation}{\"|\"}{.spec.template.spec.containers[0].securityContext.seccompProfile.type}{\"|\"}{.spec.template.spec.containers[0].securityContext.capabilities.drop[0]}{\"|\"}{.spec.template.spec.volumes[?(@.name==\"config-volume\")].secret.defaultMode}")
   IFS='|' read -r non_root read_only no_escalation seccomp dropped secret_mode \
     <<< "$fields"
   ui_busy_done

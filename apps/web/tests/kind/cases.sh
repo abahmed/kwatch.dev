@@ -49,9 +49,11 @@ kind: Pod
 metadata: { name: $pod }
 spec:
   restartPolicy: Never
+  securityContext: { runAsNonRoot: true, runAsUser: 1000, fsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
   containers:
   - name: m
     image: busybox:1.36
+    securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: ["ALL"] } }
     command: ["sh","-c","if [ $mode = write ]; then echo kept-by-test > /d/marker.txt; else cat /d/marker.txt; fi"]
     volumeMounts: [{ name: d, mountPath: /d }]
   volumes: [{ name: d, persistentVolumeClaim: { claimName: $rel-data } }]
@@ -60,6 +62,19 @@ YAML
   out=$(k -n "$ns" logs "$pod" 2>/dev/null)
   k -n "$ns" delete pod "$pod" --wait=false >/dev/null 2>&1
   printf '%s' "$out"
+}
+
+# v1.5.0 keeps its state in ConfigMaps, so it has no claim of its own. Create the
+# one a later release (and the chart) uses, so that keeping it can be checked.
+state_claim() { # namespace release
+  k -n "$1" apply -f - >/dev/null <<YAML
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: $2-data, namespace: $1 }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 2Gi } }
+YAML
 }
 
 old_install() { # namespace release  (live installer from origin/main, v1.5.0 stable)
@@ -84,6 +99,7 @@ check "(e) how to add printed" grep -q 'choose "Edit notification providers"' "$
 echo "## (b) v1.5.0 manifest install upgraded" >>"$SUMMARY"
 if old_install kwb kwb; then
   eqv "(b) starts as v1.5.0" "$(k -n kwb get deployment kwb -o 'jsonpath={.spec.template.spec.containers[0].image}')" "ghcr.io/abahmed/kwatch:v1.5.0"
+  state_claim kwb kwb
   marker kwb kwb write >/dev/null
   k -n kwb annotate deployment kwb 'kwatch.sh/deployment-overrides=limits.memory=768Mi;requests.cpu=200m' --overwrite >/dev/null
   PVC_UID=$(uid kwb kwb); SEC_HASH=$(secret_hash kwb kwb)
@@ -105,6 +121,7 @@ fi
 # ---- (c) Switch to Helm on a v1.5.0 manifest install ---------------------------
 echo "## (c) Switch to Helm" >>"$SUMMARY"
 if old_install kwc kwc; then
+  state_claim kwc kwc
   marker kwc kwc write >/dev/null
   # The license wiring the installer makes: Secret, env reference and marker.
   k -n kwc create secret generic kwc-license --from-literal=license-key=KW1-ci-test >/dev/null

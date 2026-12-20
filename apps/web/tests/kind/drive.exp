@@ -17,6 +17,7 @@ expect {
     } else { send "2\r" }
     exp_continue
   }
+  -re {Switch this install to Helm[^\n]*\n[^\n]*1\) Switch[^\n]*\n[^\n]*2\) Cancel[^\n]*\n[^\n]*Choice \[[0-9]+\]: $} { send "1\r"; exp_continue }
   -re {View status.*Choice \[[0-9]+\]: $} {
     set buf $expect_out(0,string)
     set want "Exit"

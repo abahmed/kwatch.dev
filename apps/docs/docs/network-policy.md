@@ -37,7 +37,7 @@ Inbound, only pods in kwatch's own namespace can reach the health port, plus any
 
 | Message | Meaning | Fix |
 |---|---|---|
-| `No rules added. kwatch cannot send alerts until you allow its egress.` | You chose to write the rules yourself, so outbound traffic is blocked. | Allow the traffic above, or run the installer again and choose **Yes, allow these**. |
+| `No rules added. Allow kwatch's egress to the API server and your alert destinations` | You chose to write the rules yourself, so kwatch's outbound traffic is blocked until you allow it. | Allow the traffic above, or run the installer again and choose **Yes, allow these**. |
 | `kwatch could not verify the license recently; Pro keeps working for now` | kwatch cannot reach `api.kwatch.dev` on 443. Pro keeps working for a grace period. | Allow HTTPS egress to `api.kwatch.dev`. |
 | A provider never delivers | The provider uses a port other than 443, for example SMTP on 587 for email. | Open that port with `networkPolicy.extraEgressPorts`, or add a full rule with `networkPolicy.extraEgress`. |
 | Active probes report every external target down | The target or your proxy is outside the cluster on a port the policy does not open. | Open the port with `extraEgressPorts`, or set `networkPolicy.allowProbeEgressAll: true`. |

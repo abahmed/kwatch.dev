@@ -6887,6 +6887,31 @@ retire_installer_cluster_rbac() {
   kubectl delete clusterrole "$RELEASE" --ignore-not-found >/dev/null 2>&1 || true
 }
 
+# A Deployment's selector cannot change, and the chart selects on labels the
+# manifest does not carry. The workload is the only thing replaced: the state
+# claim, the configuration Secret and the KwatchConfig stay where they are. The
+# old object is kept on disk so a failed install can put it back.
+helm_replace_workload() {
+  local backup="$1" deployment="$2" name
+  name=$(kubectl -n "$NAMESPACE" get deployment "$deployment" \
+    -o 'jsonpath={.spec.selector.matchLabels.app\.kubernetes\.io/name}' \
+    2>/dev/null || true)
+  [ -z "$name" ] || return 0
+  kubectl -n "$NAMESPACE" get deployment "$deployment" -o yaml >"$backup.raw" ||
+    return 1
+  awk '
+    /^status:/ { skip = 1; next }
+    skip && /^[^ ]/ { skip = 0 }
+    skip { next }
+    /^  (resourceVersion|uid|creationTimestamp|generation):/ { next }
+    { print }
+  ' "$backup.raw" >"$backup"
+  rm -f "$backup.raw"
+  kubectl -n "$NAMESPACE" delete deployment "$deployment" --wait=true \
+    >/dev/null || return 1
+  HELM_WORKLOAD_REPLACED=true
+}
+
 apply_helm_release() {
   local version="$1" inst="$2" existing_method="$3"
   local hvals record chartver deployment out
@@ -6897,7 +6922,7 @@ apply_helm_release() {
   }
   hvals=$(mktemp) || return 1
   record=$(mktemp) || return 1
-  trap 'rm -f "${hvals:-}" "${record:-}" 2>/dev/null || true' RETURN
+  trap 'rm -f "${hvals:-}" "${hvals:-}.deployment" "${record:-}" 2>/dev/null || true' RETURN
   helm_write_values "$hvals" "$version" "$existing_method" "$inst"
   if [ "$existing_method" != helm ] && [ -n "$inst" ]; then
     helm_adopt_existing "$hvals" "$chartver" "$record" || return 1
@@ -6913,10 +6938,21 @@ apply_helm_release() {
     args+=(--force-conflicts)
   fi
   invalidate_deployment_name
+  HELM_WORKLOAD_REPLACED=false
+  if [ "$existing_method" != helm ] && [ -n "$inst" ]; then
+    helm_replace_workload "$hvals.deployment" "$inst" || {
+      helm_adopt_revert "$record"
+      LAST_COMMAND_ERROR="the existing Deployment could not be replaced, so nothing was changed"
+      return 1
+    }
+  fi
   if ! with_loading "Installing kwatch $version with Helm" helm "${args[@]}"; then
     # No release means Helm took nothing over, so give the objects back.
     if ! helm status "$RELEASE" --namespace "$NAMESPACE" >/dev/null 2>&1; then
       helm_adopt_revert "$record"
+      if [ "$HELM_WORKLOAD_REPLACED" = true ]; then
+        kubectl apply -f "$hvals.deployment" >/dev/null 2>&1 || true
+      fi
     fi
     return 1
   fi

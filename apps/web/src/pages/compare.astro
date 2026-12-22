@@ -6,15 +6,15 @@ import { kwatch, products, groups, heroLine, introLine, CHECKED, TELL_US } from 
 const rows: [string, 'does' | 'runs' | 'model' | 'pick'][] = [['What it does', 'does'], ['Where it runs', 'runs'], ['Model or licensing', 'model'], ['Pick it when', 'pick']];
 const cols = groups.flatMap((g) => g.slugs.map((s) => products.find((p) => p.slug === s)!));
 ---
-<Base current="none" title="Compare kwatch with other Kubernetes tools" description="How kwatch fits next to HolmesGPT, k8sgpt, Komodor, Kubewatch and Botkube. Facts come from each product's own pages and are dated.">
+<Base current="none" title="Compare kwatch with other Kubernetes tools" description="How kwatch fits next to HolmesGPT, k8sgpt, Robusta, Komodor, Kubewatch and Botkube. Facts come from each product's own pages and are dated.">
   <section class="wrap section idx">
     <h1>Compare</h1>
     <p class="hero">{heroLine}</p>
     <p class="intro">{introLine}</p>
-    <p class="hint">Scroll sideways to see all six.</p>
+    <p class="hint">Scroll sideways to see all seven.</p>
     <div class="scroll" role="region" aria-label="Comparison table" tabindex="0">
       <table>
-        <caption class="sr-only">kwatch next to HolmesGPT, k8sgpt, Komodor, Kubewatch and Botkube</caption>
+        <caption class="sr-only">kwatch next to HolmesGPT, k8sgpt, Robusta, Komodor, Kubewatch and Botkube</caption>
         <thead>
           <tr class="grp">
             <td></td>

@@ -36,7 +36,11 @@ export function validateAccuracy(d) {
   const heldOut = h && typeof h.accuracyPercent === 'number' && Number.isFinite(h.accuracyPercent) && h.accuracyPercent >= 0 && h.accuracyPercent <= 100 && Number.isInteger(h.scenarios) && h.scenarios > 0
     ? { accuracy: h.accuracyPercent, scenarios: h.scenarios }
     : null;
-  return { accuracy: pct, scenarios: d.scenarios, version: d.version.replace(/^v/, ''), updated: d.generatedAt.slice(0, 10), heldOut };
+  // How often a message names the specific cause, not only the object that
+  // failed. Files from older releases lack it, and then no figure is shown.
+  const r = d.statedCauseRate;
+  if (r !== undefined && !(r && typeof r.percent === 'number' && Number.isFinite(r.percent) && r.percent >= 0 && r.percent <= 100)) throw new Error('accuracy.json: statedCauseRate.percent must be a number from 0 to 100');
+  return { accuracy: pct, causeNamed: r ? r.percent : null, scenarios: d.scenarios, version: d.version.replace(/^v/, ''), updated: d.generatedAt.slice(0, 10), heldOut };
 }
 
 /** @returns {AlertSample} */
@@ -78,7 +82,7 @@ async function getJson(url, headers = {}) {
 
 const useFixtures = (dev) => dev || process.env.KWATCH_USE_FIXTURES === '1';
 
-/** @returns {Promise<{ accuracy: { accuracy: number, scenarios: number, version: string, updated: string, heldOut: { accuracy: number, scenarios: number } | null }, samples: { community: AlertSample, pro: AlertSample }, latest: string }>} */
+/** @returns {Promise<{ accuracy: { accuracy: number, causeNamed: number | null, scenarios: number, version: string, updated: string, heldOut: { accuracy: number, scenarios: number } | null }, samples: { community: AlertSample, pro: AlertSample }, latest: string }>} */
 export async function loadGenerated({ dev = false } = {}) {
   const fx = useFixtures(dev);
   let accuracy, samples;

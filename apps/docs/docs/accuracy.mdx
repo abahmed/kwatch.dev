@@ -29,6 +29,15 @@ In plain words:
 3. **Replay.** kwatch replays the story the way it would see it live and reports its first incident.
 4. **Scoring.** A case is correct when the first incident ends rooted at the expected entity. When the label says the cause is unknown, a case is correct when kwatch states no cause. The score is correct cases divided by all cases.
 
+## 🧭 Right object, named cause
+
+The page reports two figures, because they answer two questions.
+
+- **Accuracy: did kwatch point at the right place?** A case counts when kwatch ends at the object where the failure started. If the cause is labelled unknown, it counts when kwatch states no cause. When a program crashes on its own bug, that object is the workload itself, and the alert quotes the error from its log when there is one.
+- **Cause named: did the alert say what caused it?** A case counts only when the message names a specific cause, such as the ConfigMap edit, the missing Secret or the database that refuses connections. A right object alone does not count here.
+
+The second figure is the stricter one. When the evidence does not show a cause, the alert says "Cause not found yet" and lists what kwatch checked. The table above shows the second figure for releases that publish it.
+
 The scoring code is the same code kwatch's own release gates use.
 
 ## 🧱 The held-out set

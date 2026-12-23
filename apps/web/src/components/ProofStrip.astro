@@ -1,11 +1,11 @@
 ---
-interface Props { accuracy: number; scenarios: number; version: string; heldOut?: { accuracy: number; scenarios: number } | null }
-const { accuracy, scenarios, version, heldOut = null } = Astro.props;
+interface Props { accuracy: number; causeNamed?: number | null; scenarios: number; version: string; heldOut?: { accuracy: number; scenarios: number } | null }
+const { accuracy, causeNamed = null, scenarios, version, heldOut = null } = Astro.props;
 ---
 <aside class="proof" aria-label="Measured accuracy">
   <div class="wrap proof-inner">
     <div class="proof-num">
-      <p><span class="num">{accuracy}%</span> root cause accuracy on <span class="num">{scenarios}</span> labelled failure scenarios (kwatch <span class="num">{version}</span>){heldOut && <>, and <span class="num">{heldOut.accuracy}%</span> on <span class="num">{heldOut.scenarios}</span> held-out scenarios</>}</p>
+      <p>On <span class="num">{scenarios}</span> labelled failure scenarios, kwatch <span class="num">{version}</span> traces the failure to the right object in <span class="num">{accuracy}%</span> of cases.{heldOut && <> On <span class="num">{heldOut.scenarios}</span> held-out scenarios: <span class="num">{heldOut.accuracy}%</span>.</>}{causeNamed !== null && <> On the labelled set, it names the specific cause in <span class="num">{causeNamed}%</span>.</>}</p>
       <a class="link-strong" href="https://docs.kwatch.dev/accuracy">How we measure it →</a>
     </div>
     <div class="proof-evidence">

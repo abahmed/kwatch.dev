@@ -7,6 +7,7 @@
   "correct": 90,
   "accuracyPercent": 90.0,
   "wrongHighConfidence": 0,
+  "statedCauseRate": { "cases": 100, "stated": 60, "wrong": 0, "percent": 60.0 },
   "categories": {
     "deployment": {
       "cases": 60,
@@ -27,6 +28,7 @@
     "cases": 10,
     "correct": 9,
     "accuracyPercent": 90.0,
+    "statedCauseRate": { "cases": 10, "stated": 7, "wrong": 0, "percent": 70.0 },
     "categories": {
       "deployment": {
         "cases": 6,

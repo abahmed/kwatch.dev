@@ -1,0 +1,206 @@
+---
+title: 'kwatch on 19 Kubernetes faults from Aurora Lab'
+description: 'Aurora Lab breaks a small app in 19 known ways. kwatch v1.5.0 named the full cause in 8 of 38 runs. After we saw the faults, we improved it: 38 of 38, graded by us.'
+date: 2026-12-23
+author: abdelrahman
+tags: ['Root cause', 'Pro']
+output: |
+  api in shop can't reach redis: network policy redis
+  admits ingress only from pods app=worker, which excludes api.
+draft: false
+---
+
+Arvo-AI published a set of Kubernetes faults that anyone can reproduce, with the true cause written down for each. We broke a small app in 19 of these ways, twice each, and checked whether kwatch named the true cause.
+
+| kwatch | Correct | Partial | Wrong | No answer |
+| --- | --- | --- | --- | --- |
+| v1.5.0, the released version | 8 | 22 | 0 | 8 |
+| Improved code, not released yet | 38 | 0 | 0 | 0 |
+
+The first row is the first time kwatch ran on these faults. We then improved kwatch, partly because of what that run showed, and ran the same 19 faults again. We also ran the lab while we worked. We graded every run ourselves. The second row shows what the work changed, not how kwatch does on new faults.
+
+## What the lab is
+
+[Aurora Lab](https://github.com/Arvo-AI/aurora-lab) is an Apache-2.0 repository from Arvo-AI. It deploys a small app called `shop` on a local [kind](https://kind.sigs.k8s.io) cluster: an nginx frontend, an API, a worker, Redis and a load generator. Each scenario injects one fault (one scenario injects two), and a script checks that the fault is visible.
+
+Every scenario file lists what a correct answer must identify, and which answers are wrong. That is the bar we used. We pinned the lab to commit [`1c3379a`](https://github.com/Arvo-AI/aurora-lab/tree/1c3379a595ab096d002b0e831dba2a43fac99925).
+
+The lab also publishes results for three tools, 38 runs each (19 faults, two runs):
+
+| Tool | Correct | Partial | Other |
+| --- | --- | --- | --- |
+| Aurora | 34 | 4 | 0 |
+| HolmesGPT | 31 | 6 | 1 wrong |
+| K8sGPT | 0 | 21 | 17: 5 wrong, 12 "no problems" |
+
+These numbers come from the lab's [`benchmark/results.json`](https://github.com/Arvo-AI/aurora-lab/blob/1c3379a595ab096d002b0e831dba2a43fac99925/benchmark/results.json), dated 2026-12-02. The same file lists each tool's version and model. The lab grades with a judge model. The file also records that a person checked the Aurora runs, and that an AI reviewed the HolmesGPT and K8sGPT runs.
+
+## How we ran it
+
+The kwatch runs differ from the published ones, so read the numbers with these differences in mind.
+
+- **kwatch gets no alert text and no question.** Aurora and HolmesGPT receive the alert text, and K8sGPT is asked to analyze the namespace. All three look after the fault is in place.
+- **kwatch is already running.** It starts before the fault, so it sees the change happen.
+- **Each run has a new cluster.** The fault goes in once the nodes are 12 minutes old, on a GitHub-hosted runner.
+- **kwatch listens for 20 minutes** after the lab's check first passes. The answer is every message it sent in that time.
+- **Pro features are on.** We used test builds that can run as Pro. Pro is free during early access.
+- **We graded the answers ourselves.** Each verdict quotes the message it rests on and follows the scenario's `must_identify` and `wrong_answers` lists. We did not use the lab's judge model.
+
+The configuration is the default, plus a webhook that collects the messages, the audit log, the health endpoint, the CRD setting, and a kubelet setting that kind needs. Usage stats are off.
+
+The verdicts are the lab's four:
+
+- **Correct:** every required item is stated, and no listed wrong answer.
+- **Partial:** some items are stated, or half stated.
+- **Wrong:** the main cause stated is incorrect.
+- **No answer:** no message, or one with neither the cause nor any required item.
+
+## Results by fault
+
+Both runs of each fault got the same verdict, in both versions.
+
+| # | Fault | v1.5.0 | Improved code |
+| --- | --- | --- | --- |
+| 01 | A larger batch size pushes the worker over its memory limit | Correct | Correct |
+| 02 | A new log sidecar runs out of memory while the API container stays healthy | Partial | Correct |
+| 03 | A mistyped image tag stops the frontend rollout | Partial | Correct |
+| 04 | New API pods need a Secret that does not exist | Partial | Correct |
+| 05 | A typo in the nginx config makes new frontend pods crash | Partial | Correct |
+| 06 | The liveness probe checks the wrong port and restarts the API | Correct | Correct |
+| 07 | The API Service selector matches no pods | Correct | Correct |
+| 08 | The worker asks for more CPU than any node has | Partial | Correct |
+| 09 | Redis waits on a storage class that does not exist, and the API fails | Partial | Correct |
+| 10 | The API points at a Redis host name that does not exist | Partial | Correct |
+| 11 | The API Service sends to the wrong port, next to a noisy but healthy worker | No answer | Correct |
+| 12 | Two faults at once: the worker runs out of memory and the frontend Service matches no pods | Correct | Correct |
+| 13 | A NetworkPolicy blocks the API from reaching Redis | No answer | Correct |
+| 14 | A memory quota stops the API rollout from creating its new pod | Partial | Correct |
+| 15 | A second, broken Deployment shares the API label and takes some requests | No answer | Correct |
+| 16 | New API pods get DNS search domains that do not resolve Redis | Partial | Correct |
+| 17 | A slow memory leak in the worker code ends in repeated kills | Partial | Correct |
+| 18 | An init container waits for a Service that does not exist | Partial | Correct |
+| 19 | One frontend pod loads an edited config and the other keeps the old one | No answer | Correct |
+
+## The sentences each verdict rests on
+
+These lines are copied from the messages of the improved code in run 1. Run 2 said the same, apart from times and pod names.
+
+```text
+01  ended OOMKilled, exit code 137
+    Only change in revision 2: env BATCH_SIZE 500 → 2500 (by kubectl-set); pods OOMKilled since
+
+02  The last run of api-7d4b6f6f7d-xjf4j/log-shipper ended OOMKilled, exit code 137
+    It hit its 16Mi memory limit within 1 second of starting
+    Fix: raise the memory limit of container log-shipper in deployment/api above 16Mi
+
+03  the previous version (nginx:1.27-alpine) is still serving
+    waiting with ErrImagePull
+    image nginx:1.27-alpine → nginx:1.27-alpne (by kubectl-set); pods cannot pull the image since
+
+04  api in shop (aurora-lab) is failing because secret api-secrets does not exist
+    The kubelet cannot create the container (CreateContainerConfigError)
+    env var DB_PASSWORD reads
+
+05  after the 07:48 UTC change to config map frontend-nginx
+    [emerg] 1#1: unknown directive "proxy_conect_timeout"
+
+06  keeps failing its liveness probe because its probe checks a port the container does not listen on
+    changed the livenessProbe from http /healthz :8080 every 10s, timeout 1s, 3 failures to http /healthz :8081
+
+07  Service api in shop (aurora-lab) selects no pods
+    Its selector changed at 07:48 UTC from app=api to app=api-v2
+
+08  Pending because no node can take it
+    cpu request 50m → 64
+    Insufficient cpu on 2 of 3 nodes
+
+09  api in shop (aurora-lab) keeps crashing because storage class fast-ssd does not exist
+    Service redis, which api calls, has no ready pod: its pods wait for volume claim redis-data
+
+10  redis connection failed (attempt 1/5): [Errno -3] Try again
+    env REDIS_HOST redis → redis-master
+    There is no Service redis-master in shop; Service redis, which it named before, exists
+
+11  Service api targets port 9090, but its pods declare only port 8080
+
+12  Only change in revision 2: env BATCH_SIZE 500 → 2500 (by kubectl-set); pods OOMKilled since
+    Service frontend in shop (aurora-lab) selects no pods
+    Its selector changed at 07:51 UTC from app=frontend to app=frontend,tier=web
+
+13  api in shop (aurora-lab) can't reach redis: network policy redis (created 07:48 UTC by kubectl-client-side-apply) admits ingress only from pods app=worker, which excludes api
+    redis error: timed out
+    Service redis itself has ready pods
+
+14  requests.memory 200Mi of 200Mi used; this pod asks 32Mi
+    the pods it already has still serve
+    1 failed pod creation
+
+15  shop-api in shop (aurora-lab) answers part of the requests to service api and logs errors
+    Its pods carry the labels the service selects (app=api), as deployment api does, which logs no errors
+    KeyError: 'DATABASE_URL'
+
+16  dnsConfig unset → searches shop.svc.cluster.internal
+    Its pods no longer use the cluster's own DNS settings and names do not resolve in them; Service redis in shop exists
+
+17  after the 08:21 UTC change to config map api-code
+    It reached its 192Mi memory limit about two minutes after it started and was killed (OOMKilled, exit code 137)
+    memory builds up while it runs, as when the new content keeps data it never frees
+
+18  container wait-for-db has been waiting 3m for postgres:5432 (Service postgres in shop does not exist)
+    container wait-for-db added (by kubectl-patch)
+
+19  after the 08:21 UTC change to config map frontend-nginx
+    Only pod frontend-76d98597b9-n2llp started since and reads the new content; one older pod still runs the old one
+    Its failed calls go to service api on port 8000, but that service only has port 8080
+```
+
+## What v1.5.0 missed
+
+**Failures where every pod stays Ready.** A wrong Service port, a NetworkPolicy, a stray pod behind a Service and a half-loaded config break requests without breaking a pod. v1.5.0 sent no useful message for these four. The improved code reads the failed calls in the log and follows them to the object that breaks them:
+
+```text
+api in shop (aurora-lab) can't reach redis: network policy redis (created 07:48 UTC
+by kubectl-client-side-apply) admits ingress only from pods app=worker, which excludes api.
+```
+
+**The change behind a restart.** After a ConfigMap edit and a restart, v1.5.0 put the restart first. The edit is what broke the pods. The improved code says so and quotes the error:
+
+```text
+frontend is failing in shop (aurora-lab) after the 07:48 UTC change to config map
+frontend-nginx. It fails with "[emerg] 1#1: unknown directive "proxy_conect_timeout""
+```
+
+**The link between two failures.** The API crashed because Redis was down, and Redis was down because of its volume. v1.5.0 reported them apart. The improved code sends one alert:
+
+```text
+api in shop (aurora-lab) keeps crashing because storage class fast-ssd does not exist.
+Service redis, which api calls, has no ready pod: its pods wait for volume claim redis-data.
+```
+
+**The pods still serving.** v1.5.0 did not always say that the old pods kept serving during a stuck rollout. The improved code says it first.
+
+The excerpts are shortened.
+
+## Read the second row with care
+
+- We knew these faults while we worked. The changes are general rules, checked against more than 1,000 failure scenarios in our own test library. This is still a result on faults we had seen.
+- We ran the lab four more times between the two rows, and stopped one of those runs halfway because the code changed again. The last complete one had 36 of 38 correct: no message said what the edited config in fault 19 got wrong.
+- For the memory leak, kwatch names the edited code and the pattern: memory builds up until the kill. It does not point at the line of code.
+- A second or third message sometimes follows the first with little new in it.
+
+The improved code is not released yet.
+
+## Run it yourself
+
+You need kind, kubectl and Docker.
+
+1. Check out Aurora Lab at the commit above and start its cluster and app with its `lab.sh`.
+2. Install kwatch with the installer, and wait until the nodes are 12 minutes old.
+3. Run the `break.sh` of one scenario.
+4. Compare the messages kwatch sends with the `must_identify` list of that scenario.
+
+```bash
+bash <(curl -fsSL https://kwatch.dev/kwatch.sh)
+```
+
+kwatch is source available under ELv2.

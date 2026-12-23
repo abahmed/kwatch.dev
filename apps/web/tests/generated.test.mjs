@@ -16,6 +16,13 @@ test('invalid accuracy data is rejected', () => {
   assert.throws(() => validateAccuracy({ ...fx('accuracy.json'), version: 'latest' }));
 });
 
+test('the named-cause rate is optional but must be valid', () => {
+  const { statedCauseRate, ...older } = fx('accuracy.json');
+  assert.equal(validateAccuracy(fx('accuracy.json')).causeNamed, statedCauseRate.percent);
+  assert.equal(validateAccuracy(older).causeNamed, null);
+  assert.throws(() => validateAccuracy({ ...older, statedCauseRate: { percent: 120 } }));
+});
+
 test('pro-only lines are marked as extra', () => {
   const out = validateSamples(fx('sample-alerts.json'));
   assert.deepEqual(out.pro.lines.map((l) => [l.label, l.extra]), [['Why', false], ['Proof', true], ['Confidence', true], ['Next', true]]);

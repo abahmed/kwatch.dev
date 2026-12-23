@@ -190,43 +190,4 @@ These lines are copied from the messages of the improved code in run 1. Run 2 sa
     Its failed calls go to service api on port 8000, but that service only has port 8080
 ```
 
-## Run it yourself
-
-You need Docker, kind and kubectl. The installer gives you the released version, so expect results like the v1.5.0 column.
-
-**1. Start the lab.** The lab writes its own kubeconfig. Keep the `export` line: the fault scripts change whatever cluster `kubectl` points at.
-
-```bash
-git clone https://github.com/Arvo-AI/aurora-lab && cd aurora-lab
-git checkout 1c3379a595ab096d002b0e831dba2a43fac99925
-./lab.sh up
-./lab.sh reset
-export KUBECONFIG="$PWD/.kubeconfig"
-kubectl config current-context   # must say kind-aurora-lab
-```
-
-**2. Install kwatch** in the same terminal, and connect a channel where you can read its messages. Our runs had Pro on: add a key in the installer's **License / Pro** menu to match them.
-
-```bash
-bash <(curl -fsSL https://kwatch.dev/kwatch.sh)
-```
-
-On kind, also set `kubelet.insecureSkipVerify: true` in the [kwatch configuration](https://docs.kwatch.dev/general-configuration), because kind's kubelets use self-signed certificates.
-
-**3. Wait until the nodes are 12 minutes old.** kwatch treats younger nodes as still starting.
-
-**4. Break something.** This is fault 07. The other faults are in the `scenarios` folder.
-
-```bash
-(cd scenarios/07-service-selector-mismatch && bash -euo pipefail break.sh)
-```
-
-**5. Compare.** Give kwatch up to 20 minutes, then check its messages against `must_identify` in that folder's `scenario.yaml`.
-
-**6. Clean up.** Start from a new cluster for each fault.
-
-```bash
-./lab.sh down
-```
-
 kwatch is source available under ELv2.

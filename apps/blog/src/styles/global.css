@@ -178,7 +178,8 @@ a.tag:hover { color: var(--text); text-decoration: underline; }
 
 /* Post */
 .post-head { padding-top: 56px; }
-.post-grid { display: grid; grid-template-columns: 2fr 8fr 2fr; gap: 0 48px; }
+/* The column is as wide as the text, so the header, text and call to action share one right edge. */
+.post-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, var(--measure)) minmax(190px, 1fr); gap: 0 48px; }
 .post-grid > .col { grid-column: 2; min-width: 0; }
 .crumbs a { text-decoration: none; }
 .crumbs a:hover { color: var(--text); text-decoration: underline; }
@@ -319,6 +320,7 @@ dialog.search::backdrop { background: rgba(14, 17, 22, .55); }
   .list-layout { grid-template-columns: 1fr; gap: 32px; }
   .post-grid, .author-head { grid-template-columns: 1fr; gap: 0; }
   .post-grid > .col, .author-head .box { grid-column: 1; }
+  .post-grid > .col { width: 100%; max-width: var(--measure); margin-inline: auto; }
   .toc { display: none; }
   .toc-m { display: block; }
   .not-found { padding-block: 56px; gap: 36px; }

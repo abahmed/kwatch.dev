@@ -41,7 +41,7 @@ The kwatch runs differ from the published ones, so read the numbers with these d
 
 - **kwatch gets no alert text and no question.** Aurora and HolmesGPT receive the alert text, and K8sGPT is asked to analyze the namespace. All three look after the fault is in place.
 - **kwatch is already running.** It starts before the fault, so it sees the change happen.
-- **Each run has a new cluster.** The fault goes in once the nodes are 12 minutes old, on a GitHub-hosted runner.
+- **Each run has a new cluster.** It runs on a GitHub-hosted runner. The fault goes in once the nodes are 12 minutes old, because kwatch treats younger nodes as still starting.
 - **kwatch listens for 20 minutes** after the lab's check first passes. The answer is every message it sent in that time.
 - **Pro features are on.** We used test builds that can run as Pro. Pro is free during early access.
 - **We graded the answers ourselves.** Each verdict quotes the message it rests on and follows the scenario's `must_identify` and `wrong_answers` lists. We did not use the lab's judge model.
@@ -81,6 +81,42 @@ Both runs of each fault got the same verdict, in both versions.
 | 18 | An init container waits for a Service that does not exist | Partial | Correct |
 | 19 | One frontend pod loads an edited config and the other keeps the old one | No answer | Correct |
 
+## What v1.5.0 missed
+
+**Failures where every pod stays Ready.** A wrong Service port, a NetworkPolicy, a stray pod behind a Service and a half-loaded config break requests without breaking a pod. v1.5.0 sent no useful message for these four. The improved code reads the failed calls in the log and follows them to the object that breaks them:
+
+```text
+api in shop (aurora-lab) can't reach redis: network policy redis (created 07:48 UTC
+by kubectl-client-side-apply) admits ingress only from pods app=worker, which excludes api.
+```
+
+**The change behind a restart.** After a ConfigMap edit and a restart, v1.5.0 put the restart first. The edit is what broke the pods. The improved code says so and quotes the error:
+
+```text
+frontend is failing in shop (aurora-lab) after the 07:48 UTC change to config map
+frontend-nginx. It fails with "[emerg] 1#1: unknown directive "proxy_conect_timeout""
+```
+
+**The link between two failures.** The API crashed because Redis was down, and Redis was down because of its volume. v1.5.0 reported them apart. The improved code sends one alert:
+
+```text
+api in shop (aurora-lab) keeps crashing because storage class fast-ssd does not exist.
+Service redis, which api calls, has no ready pod: its pods wait for volume claim redis-data.
+```
+
+**The pods still serving.** v1.5.0 did not always say that the old pods kept serving during a stuck rollout. The improved code says it first.
+
+The excerpts are shortened. The sentences behind every verdict are [further down](#the-sentences-each-verdict-rests-on).
+
+## Read the second row with care
+
+- We knew these faults while we worked. The changes are general rules, checked against more than 1,000 failure scenarios in our own test library. This is still a result on faults we had seen.
+- We ran the lab four more times between the two rows, and stopped one of those runs halfway because the code changed again. The last complete one had 36 of 38 correct: no message said what the edited config in fault 19 got wrong.
+- For the memory leak, kwatch names the edited code and the pattern: memory builds up until the kill. It does not point at the line of code.
+- A second or third message sometimes follows the first with little new in it.
+
+The improved code is not released yet.
+
 ## The sentences each verdict rests on
 
 These lines are copied from the messages of the improved code in run 1. Run 2 said the same, apart from times and pod names.
@@ -99,7 +135,7 @@ These lines are copied from the messages of the improved code in run 1. Run 2 sa
 
 04  api in shop (aurora-lab) is failing because secret api-secrets does not exist
     The kubelet cannot create the container (CreateContainerConfigError)
-    env var DB_PASSWORD reads
+    Fix: correct the Secret that env var DB_PASSWORD reads
 
 05  after the 07:48 UTC change to config map frontend-nginx
     [emerg] 1#1: unknown directive "proxy_conect_timeout"
@@ -152,55 +188,6 @@ These lines are copied from the messages of the improved code in run 1. Run 2 sa
 19  after the 08:21 UTC change to config map frontend-nginx
     Only pod frontend-76d98597b9-n2llp started since and reads the new content; one older pod still runs the old one
     Its failed calls go to service api on port 8000, but that service only has port 8080
-```
-
-## What v1.5.0 missed
-
-**Failures where every pod stays Ready.** A wrong Service port, a NetworkPolicy, a stray pod behind a Service and a half-loaded config break requests without breaking a pod. v1.5.0 sent no useful message for these four. The improved code reads the failed calls in the log and follows them to the object that breaks them:
-
-```text
-api in shop (aurora-lab) can't reach redis: network policy redis (created 07:48 UTC
-by kubectl-client-side-apply) admits ingress only from pods app=worker, which excludes api.
-```
-
-**The change behind a restart.** After a ConfigMap edit and a restart, v1.5.0 put the restart first. The edit is what broke the pods. The improved code says so and quotes the error:
-
-```text
-frontend is failing in shop (aurora-lab) after the 07:48 UTC change to config map
-frontend-nginx. It fails with "[emerg] 1#1: unknown directive "proxy_conect_timeout""
-```
-
-**The link between two failures.** The API crashed because Redis was down, and Redis was down because of its volume. v1.5.0 reported them apart. The improved code sends one alert:
-
-```text
-api in shop (aurora-lab) keeps crashing because storage class fast-ssd does not exist.
-Service redis, which api calls, has no ready pod: its pods wait for volume claim redis-data.
-```
-
-**The pods still serving.** v1.5.0 did not always say that the old pods kept serving during a stuck rollout. The improved code says it first.
-
-The excerpts are shortened.
-
-## Read the second row with care
-
-- We knew these faults while we worked. The changes are general rules, checked against more than 1,000 failure scenarios in our own test library. This is still a result on faults we had seen.
-- We ran the lab four more times between the two rows, and stopped one of those runs halfway because the code changed again. The last complete one had 36 of 38 correct: no message said what the edited config in fault 19 got wrong.
-- For the memory leak, kwatch names the edited code and the pattern: memory builds up until the kill. It does not point at the line of code.
-- A second or third message sometimes follows the first with little new in it.
-
-The improved code is not released yet.
-
-## Run it yourself
-
-You need kind, kubectl and Docker.
-
-1. Check out Aurora Lab at the commit above and start its cluster and app with its `lab.sh`.
-2. Install kwatch with the installer, and wait until the nodes are 12 minutes old.
-3. Run the `break.sh` of one scenario.
-4. Compare the messages kwatch sends with the `must_identify` list of that scenario.
-
-```bash
-bash <(curl -fsSL https://kwatch.dev/kwatch.sh)
 ```
 
 kwatch is source available under ELv2.

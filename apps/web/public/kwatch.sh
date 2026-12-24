@@ -5635,11 +5635,35 @@ delete_owned() {
     fi
 }
 
+# Says why an install labelled as Helm's cannot be removed from here, before
+# anything is changed. The label alone does not prove a Helm release: a chart
+# rendered by Argo CD or "helm template" carries it too.
+helm_uninstall_preflight() {
+  local out
+  [ "$(live_install_method "$(deployment_name || true)")" = helm ] || return 0
+  have_helm || {
+    LAST_COMMAND_ERROR="kwatch was installed with Helm and helm is not on PATH"
+    return 1
+  }
+  out=$(helm status "$RELEASE" --namespace "$NAMESPACE" 2>&1 >/dev/null) || {
+    LAST_COMMAND_ERROR="Helm has no usable release '$RELEASE' in namespace '$NAMESPACE' ($(compact_reason "$out")). If another tool such as Argo CD deployed kwatch, remove it there"
+    return 1
+  }
+}
+
+# Returns 1 with LAST_COMMAND_ERROR set when Helm did not remove its release:
+# its objects are not the installer's, so nothing below would delete them.
 remove_namespaced_workload() {
+  local out
   invalidate_deployment_name
-  if [ "$(live_install_method "$(deployment_name || true)")" = helm ] && have_helm; then
+  helm_uninstall_preflight || return 1
+  if [ "$(live_install_method "$(deployment_name || true)")" = helm ]; then
     # The chart keeps the state claim and Secrets (resource-policy keep).
-    helm uninstall "$RELEASE" --namespace "$NAMESPACE" >/dev/null 2>&1 || true
+    out=$(helm uninstall "$RELEASE" --namespace "$NAMESPACE" 2>&1) || {
+      LAST_COMMAND_ERROR="helm uninstall failed: $(compact_reason "$out")"
+      return 1
+    }
+    invalidate_deployment_name
   fi
   INSTALL_METHOD=""
   delete_owned namespace deployment "$RELEASE"
@@ -5666,7 +5690,8 @@ remove_legacy_install() {
   local secret_name="${CONFIG_SECRET_NAME:-${RELEASE}-config}"
   local secret_owner
   ui_info "🧹 Uninstalling the legacy kwatch installation."
-  remove_namespaced_workload
+  remove_namespaced_workload ||
+    die "the legacy kwatch was not removed: $LAST_COMMAND_ERROR"
   check_access delete configmaps namespace
   kubectl -n "$NAMESPACE" delete configmap "$RELEASE" \
     --ignore-not-found >/dev/null
@@ -7553,8 +7578,11 @@ install_flow() {
     if confirm_repair \
       "remove the kwatch workload resources created by this failed install" \
       "The CRD and configuration resource will be preserved; only manager-owned workload resources will be removed."; then
-      remove_namespaced_workload
-      ui_info "🧹 Failed-install workload cleanup completed."
+      if remove_namespaced_workload; then
+        ui_info "🧹 Failed-install workload cleanup completed."
+      else
+        ui_warn "⚠️ Cleanup did not finish: $LAST_COMMAND_ERROR"
+      fi
     else
       ui_warn "⚠️ Cleanup skipped; the failed workload resources were left in place."
     fi
@@ -11206,19 +11234,19 @@ dash_dns_write() {
     cloudflare)
       token="${CLOUDFLARE_API_TOKEN:-${CF_API_TOKEN:-}}"
       api="https://api.cloudflare.com/client/v4"
-      out=$(curl -fsS -H "Authorization: Bearer $token" "$api/zones?name=$zone" 2>&1) ||
+      out=$(dash_cloudflare "$token" "$api/zones?name=$zone" 2>&1) ||
         { DASH_DNS_WHY="Cloudflare: $(dash_dns_first_line "$out")"; return 1; }
       id=$(printf '%s' "$out" | sed -n 's/.*"result":\[{"id":"\([0-9a-f]*\)".*/\1/p')
       [ -n "$id" ] || { DASH_DNS_WHY="Cloudflare: the token can't see the zone $zone"; return 1; }
       # Not proxied: a private address can't be reached through Cloudflare.
       body=$(printf '{"type":"%s","name":"%s","content":"%s","ttl":300,"proxied":false,"comment":"kwatch dashboard"}' "$type" "$name" "$value")
-      out=$(curl -fsS -H "Authorization: Bearer $token" "$api/zones/$id/dns_records?name=$name" 2>/dev/null || true)
+      out=$(dash_cloudflare "$token" "$api/zones/$id/dns_records?name=$name" 2>/dev/null || true)
       rg=$(printf '%s' "$out" | sed -n 's/.*"result":\[{"id":"\([0-9a-f]*\)".*/\1/p')
       if [ -n "$rg" ]; then
-        out=$(curl -fsS -X PUT -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+        out=$(dash_cloudflare "$token" -X PUT -H 'Content-Type: application/json' \
           "$api/zones/$id/dns_records/$rg" --data "$body" 2>&1) || { DASH_DNS_WHY="Cloudflare: $(dash_dns_first_line "$out")"; return 1; }
       else
-        out=$(curl -fsS -X POST -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+        out=$(dash_cloudflare "$token" -X POST -H 'Content-Type: application/json' \
           "$api/zones/$id/dns_records" --data "$body" 2>&1) || { DASH_DNS_WHY="Cloudflare: $(dash_dns_first_line "$out")"; return 1; }
       fi
       case "$out" in *'"success":true'*) ;; *) DASH_DNS_WHY="Cloudflare: $(dash_dns_first_line "$out")"; return 1 ;; esac
@@ -11258,6 +11286,15 @@ dash_dns_write() {
   return 0
 }
 
+# dash_cloudflare <token> <curl argument>...
+# The token goes through a file descriptor: other users of this machine can
+# read a command's arguments while it runs.
+dash_cloudflare() {
+  local token="$1"
+  shift
+  curl -fsS -K <(printf 'header = "Authorization: Bearer %s"\n' "$token") "$@"
+}
+
 # Deletes one record this installer added. 0 done; 1 failed, with DASH_DNS_WHY.
 dash_dns_delete() {
   local name="$1" type="$2" value="$3" zone="$DASH_DNS_ZONE" out id label token api rec rg
@@ -11271,13 +11308,13 @@ dash_dns_delete() {
       ;;
     cloudflare)
       token="${CLOUDFLARE_API_TOKEN:-${CF_API_TOKEN:-}}"; api="https://api.cloudflare.com/client/v4"
-      out=$(curl -fsS -H "Authorization: Bearer $token" "$api/zones?name=$zone" 2>&1) ||
+      out=$(dash_cloudflare "$token" "$api/zones?name=$zone" 2>&1) ||
         { DASH_DNS_WHY="Cloudflare: $(dash_dns_first_line "$out")"; return 1; }
       id=$(printf '%s' "$out" | sed -n 's/.*"result":\[{"id":"\([0-9a-f]*\)".*/\1/p')
-      out=$(curl -fsS -H "Authorization: Bearer $token" "$api/zones/$id/dns_records?name=$name&type=$type" 2>/dev/null || true)
+      out=$(dash_cloudflare "$token" "$api/zones/$id/dns_records?name=$name&type=$type" 2>/dev/null || true)
       rec=$(printf '%s' "$out" | sed -n 's/.*"result":\[{"id":"\([0-9a-f]*\)".*/\1/p')
       [ -n "$rec" ] || return 0
-      out=$(curl -fsS -X DELETE -H "Authorization: Bearer $token" "$api/zones/$id/dns_records/$rec" 2>&1) ||
+      out=$(dash_cloudflare "$token" -X DELETE "$api/zones/$id/dns_records/$rec" 2>&1) ||
         { DASH_DNS_WHY="Cloudflare: $(dash_dns_first_line "$out")"; return 1; }
       ;;
     clouddns)
@@ -13321,7 +13358,7 @@ uninstall_flow() {
   adopt_existing_config_secret
   ui_heading "🧹  Uninstall kwatch"
   scope=$(ui_select 0 \
-    "🧹 Remove the workload, keep configuration and backups" \
+    "🧹 Remove kwatch and its alert channels, keep settings and backups" \
     "🔥 Remove everything the manager created" \
     "↩️  Cancel") || { ui_warn "↩️ Cancelled."; return; }
   case "$scope" in
@@ -13335,19 +13372,29 @@ uninstall_flow() {
     ui_detail "The namespace and the CRD are preserved."
   else
     ui_warn \
-      "⚠️ This removes the kwatch workload and its manager-owned configuration Secret."
+      "⚠️ This removes the kwatch workload and its configuration Secret: alert channels and their tokens."
     ui_detail "KwatchConfig, backups, the state volume, namespace, and CRD are preserved."
   fi
   confirm=$(ask "Type uninstall to remove kwatch" "") || exit_expected
   [ "$confirm" = uninstall ] || { ui_warn "↩️ Cancelled."; return; }
   ui_busy "Checking uninstall permissions"
   preflight_uninstall_access "$purge"
+  # Before the license key is released: a refusal must change nothing.
+  if ! helm_uninstall_preflight; then
+    ui_busy_done
+    ui_error "❌ Nothing was removed: $LAST_COMMAND_ERROR."
+    return 0
+  fi
   ui_busy_done
   # The Pod is needed to release the key, so this comes before the workload goes.
   license_release_before_uninstall
   ui_info \
     "🧹 Removing kwatch resources from namespace '$NAMESPACE'; other resources remain."
-  remove_namespaced_workload
+  if ! remove_namespaced_workload; then
+    ui_error "❌ kwatch is still installed: $LAST_COMMAND_ERROR."
+    ui_detail "  Its configuration was left in place. Run uninstall again once this is fixed."
+    return 0
+  fi
   secret_owner=$(kubectl -n "$NAMESPACE" get secret "$CONFIG_SECRET_NAME" \
     -o 'jsonpath={.metadata.labels.app\.kubernetes\.io/managed-by}' \
     2>/dev/null || true)

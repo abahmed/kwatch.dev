@@ -121,6 +121,10 @@ The key is kept across upgrades and travels with configuration backups. See
 - A failed rollout restores the previous config and attempts a rollback.
 - Optional TLS monitoring is enabled only after you approve its Secret access.
 - Uninstall preserves the CRD, configuration resource, backups, and namespace.
+  It removes the configuration Secret, which holds your alert channels.
+- An install made with Helm is removed with Helm. If `helm` isn't available, or
+  another tool such as Argo CD deployed the chart, the installer says so and
+  removes nothing.
 
 ## Full cleanup
 

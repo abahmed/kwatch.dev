@@ -15011,7 +15011,7 @@ pro_sso_oidc() {
   else
     client_secret=$(ask_secret_or_back "Client secret (leave empty for a public client)") || return 2
   fi
-  case "$provider" in okta|keycloak) group_scope=yes ;; esac
+  [ "$provider" != okta ] || group_scope=yes
   pro_ask_allow || return 2
   PRO_PASSWORD_KEEP=true
   ask_yes_no "Keep the shared password as a way in?" y || PRO_PASSWORD_KEEP=false

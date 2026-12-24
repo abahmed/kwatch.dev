@@ -138,7 +138,7 @@ claims kwatch reads. A provider that says the email is not verified is refused.
 | Google | `https://accounts.google.com` | No groups. Use `domains` or `emails`, and `hostedDomain` to require a Workspace account. |
 | Microsoft Entra ID | `https://login.microsoftonline.com/<tenant-id>/v2.0` | Authorize by group object ID. |
 | Okta | `https://example.okta.com` | Add a Groups claim to the ID token and the `groups` scope. |
-| Keycloak | `https://keycloak.example.com/realms/<realm>` | Add a Group Membership mapper named `groups`. |
+| Keycloak | `https://keycloak.example.com/realms/<realm>` | Add a Group Membership mapper named `groups` to the client, with full group path off. Leave the `groups` scope out: Keycloak refuses a scope it does not know. |
 | Dex | Your Dex address | Dex lists organisations and teams as groups. |
 
 Auth0, GitLab and others work the same way with their issuer, client ID and

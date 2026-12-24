@@ -5717,6 +5717,16 @@ remove_namespaced_workload() {
   delete_owned namespace rolebinding "${RELEASE}-license"
   delete_owned ns:kube-system role "${RELEASE}-control-plane-leases"
   delete_owned ns:kube-system rolebinding "${RELEASE}-control-plane-leases"
+  # The release manifests name these after the chart as well.
+  delete_owned ns:kube-system role "${RELEASE}-kwatch-control-plane-leases"
+  delete_owned ns:kube-system rolebinding "${RELEASE}-kwatch-control-plane-leases"
+  delete_owned namespace role "${RELEASE}-digest-key"
+  delete_owned namespace rolebinding "${RELEASE}-digest-key"
+  delete_owned namespace role "${RELEASE}-state-key"
+  delete_owned namespace rolebinding "${RELEASE}-state-key"
+  delete_owned namespace role "${RELEASE}-config-overlay"
+  delete_owned namespace rolebinding "${RELEASE}-config-overlay"
+  delete_owned namespace networkpolicy "$RELEASE"
   # Releases before the data volume shipped these.
   delete_owned namespace poddisruptionbudget "$RELEASE"
   delete_owned namespace rolebinding "$RELEASE"
@@ -7416,8 +7426,18 @@ apply_operational_namespace_labels() {
     [ "${KWATCH_ALLOW_NAMESPACE_LABELS:-false}" != true ]; then
     die "namespace '$NAMESPACE' already exists without restricted Pod Security labels; set KWATCH_ALLOW_NAMESPACE_LABELS=true only after reviewing the shared namespace"
   fi
-  if { [ -n "$existing_workload" ] || [ "$existing_config" = true ] ||
-    [ "$LEGACY_REPLACED" = true ]; } &&
+  # A namespace the manager created and nothing else runs in needs no question:
+  # this is a reinstall after an uninstall.
+  local own_empty=false
+  if [ "$managed" = true ] && [ -z "$existing_workload" ] &&
+    [ -z "$(kubectl -n "$NAMESPACE" get pods -o \
+      'go-template={{range .items}}{{if not .metadata.deletionTimestamp}}x{{end}}{{end}}' \
+      2>/dev/null || echo unknown)" ]; then
+    own_empty=true
+  fi
+  if [ "$own_empty" != true ] &&
+    { [ -n "$existing_workload" ] || [ "$existing_config" = true ] ||
+    [ "$LEGACY_REPLACED" = true ] || [ "$managed" = true ]; } &&
     { [ "$enforce" != restricted ] || [ "$audit" != restricted ] ||
       [ "$warn" != restricted ]; }; then
     ui_info "🔐 Existing kwatch resources found; applying restricted Pod Security labels."
@@ -7458,8 +7478,6 @@ clear_managed_namespace_labels() {
     pod-security.kubernetes.io/enforce- \
     pod-security.kubernetes.io/audit- \
     pod-security.kubernetes.io/warn- >/dev/null 2>&1 || true
-  kubectl annotate namespace "$NAMESPACE" \
-    kwatch.dev/managed-namespace- >/dev/null 2>&1 || true
 }
 
 retry_install_apply() {
@@ -13370,6 +13388,40 @@ preflight_uninstall_access() {
   check_access delete clusterroles
 }
 
+# Deletes an object a Helm uninstall keeps (resource-policy keep) or that the
+# manifests created: only when it is this release's.
+delete_release_object() {
+  local kind="$1" name="$2" found
+  found=$(kubectl -n "$NAMESPACE" get "$kind" "$name" \
+    -o 'jsonpath={.metadata.labels.app\.kubernetes\.io/managed-by}|{.metadata.annotations.meta\.helm\.sh/release-name}' \
+    2>/dev/null) || return 0
+  case "$found" in
+    "kwatch.sh|"*|*"|$RELEASE") ;;
+    *) return 0 ;;
+  esac
+  check_access delete "${kind}s" "ns:$NAMESPACE"
+  kubectl -n "$NAMESPACE" delete "$kind" "$name" --ignore-not-found >/dev/null
+}
+
+# The dashboard's link, password and whatever shared it. None of it works once
+# kwatch is gone, and a shared address would stay open to nothing.
+remove_dashboard_for_uninstall() {
+  local dns cert name
+  dash_record_load
+  dns="$DASH_REC_DNS" cert="$DASH_REC_CERT"
+  dash_remove_recorded
+  # cert-manager writes the issued Secret itself, so it has no label.
+  if [ "$cert" = auto ]; then
+    kubectl -n "$NAMESPACE" delete secret "$(dash_tls_name)" --ignore-not-found >/dev/null 2>&1 || true
+  fi
+  for name in "$(dash_name)" "$(dash_tls_name)" "$(dash_backend_tls_name)"; do
+    dash_delete_if_ours secret "$name" || true
+  done
+  delete_release_object secret "$(dash_name)"
+  dash_delete_if_ours service "$(dash_name)" || true
+  [ -z "$dns" ] || dash_dns_remove_record "$dns"
+}
+
 # Everything the manager itself created, beyond the workload: the state marker,
 # the cached catalogs, the configuration resource, and the upgrade backups.
 purge_manager_data() {
@@ -13391,7 +13443,12 @@ purge_manager_data() {
   kubectl -n "$NAMESPACE" delete kwatchconfig "$RELEASE" --ignore-not-found \
     >/dev/null 2>&1 || true
   # The state volume: incident history, change timeline and the outbox.
-  delete_owned namespace persistentvolumeclaim "${RELEASE}-data"
+  delete_release_object persistentvolumeclaim "${RELEASE}-data"
+  # The keys that read it. The chart names them without the release.
+  for name in "${RELEASE}-digest-key" "${RELEASE}-state-key" \
+    kwatch-digest-key kwatch-state-key; do
+    delete_release_object secret "$name"
+  done
 }
 
 uninstall_flow() {
@@ -13414,7 +13471,7 @@ uninstall_flow() {
   else
     ui_warn \
       "⚠️ This removes the kwatch workload and its configuration Secret: alert channels and their tokens."
-    ui_detail "KwatchConfig, backups, the state volume, namespace, and CRD are preserved."
+    ui_detail "KwatchConfig, backups, the state volume and its keys, namespace, and CRD are preserved."
   fi
   confirm=$(ask "Type uninstall to remove kwatch" "") || exit_expected
   [ "$confirm" = uninstall ] || { ui_warn "↩️ Cancelled."; return; }
@@ -13446,6 +13503,7 @@ uninstall_flow() {
     ui_info "🔐 Preserving unowned Secret '$CONFIG_SECRET_NAME'."
   fi
   license_delete_after_uninstall
+  remove_dashboard_for_uninstall
   if [ "$purge" = true ]; then
     with_loading "Removing manager data" purge_manager_data
   fi
@@ -13455,7 +13513,7 @@ uninstall_flow() {
       "✅ kwatch removed, along with its configuration, backups, cached catalogs, and state volume. The namespace and CRD remain."
   else
     ui_success \
-      "✅ kwatch workload removed. KwatchConfig, backups, the state volume, namespace, and CRD remain."
+      "✅ kwatch workload removed. KwatchConfig, backups, the state volume and its keys, namespace, and CRD remain."
   fi
 }
 

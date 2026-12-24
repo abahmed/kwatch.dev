@@ -4,41 +4,20 @@
 #   (a) fresh install, Helm chosen        (b) v1.5.0 manifest install upgraded
 #   (c) Switch to Helm                    (d) helm uninstall keeps the CRD
 #   (e) no alert destination warning
+# then, each on a fresh cluster of its own:
+#   lifecycle.sh     node stats without serverTLSBootstrap, and the uninstall
+#   certificates.sh  node certificates with serverTLSBootstrap
 set -uo pipefail
 
-ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
-NEW="$ROOT/apps/web/public/kwatch.sh"
+# shellcheck source=lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 LIVE="${RUNNER_TEMP:-/tmp}/kwatch-live.sh"
-LOGS="${LOG_DIR:-/tmp/kind-logs}"
-CTX="${KIND_CONTEXT:-kind-kwatch}"
-mkdir -p "$LOGS"
 # The "old" installer is pinned to the last one that installs plain manifests.
 # origin/main now installs through Helm, so using it would make (b) and (c)
 # start from a Helm install instead of a manifest install.
 OLD_INSTALLER_COMMIT=dce84ddd60d124c92283216335aaae3a53b2be87
 git -C "$ROOT" show "$OLD_INSTALLER_COMMIT:apps/web/public/kwatch.sh" >"$LIVE"
 
-FAILS=0
-SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/null}"
-pass() { printf 'PASS %s\n' "$1"; printf -- '- PASS %s\n' "$1" >>"$SUMMARY"; }
-bad() { printf 'FAIL %s\n' "$1"; printf -- '- FAIL %s\n' "$1" >>"$SUMMARY"; FAILS=$((FAILS + 1)); }
-check() { local name="$1"; shift; if "$@" >/dev/null 2>&1; then pass "$name"; else bad "$name"; fi; }
-eqv() { if [ "$2" = "$3" ]; then pass "$1"; else bad "$1 (got [$2], want [$3])"; fi; }
-
-k() { kubectl --context "$CTX" "$@"; }
-
-drive() { # namespace release installer action
-  KWATCH_NAMESPACE="$1" KWATCH_RELEASE="$2" KWATCH_CONTEXT="$CTX" \
-    KWATCH_PLAIN_UI=true KWATCH_NO_TITLE=1 KWATCH_ROLLOUT_TIMEOUT=6m \
-    INSTALLER="$3" ACTION="$4" TERM=dumb \
-    PATH="$ROOT/apps/web/tests/kind/bin:$PATH" \
-    expect -f "$ROOT/apps/web/tests/kind/drive.exp" >"$LOGS/$1-$4.log" 2>&1
-  local rc=$?
-  tail -n 40 "$LOGS/$1-$4.log"
-  return $rc
-}
-
-ready() { k -n "$1" rollout status "deployment/$2" --timeout=240s; }
 uid() { k -n "$1" get pvc "$2-data" -o 'jsonpath={.metadata.uid}'; }
 config_secret() { k -n "$1" get deployment "$2" -o 'jsonpath={.spec.template.spec.volumes[?(@.name=="config-volume")].secret.secretName}'; }
 secret_hash() { k -n "$1" get secret "$(config_secret "$1" "$2")" -o 'jsonpath={.data}' | sha256sum | cut -d' ' -f1; }
@@ -154,6 +133,26 @@ if old_install kwc kwc; then
   check "(d) KwatchConfig survives" k -n kwc get kwatchconfig kwc
   check "(d) state claim survives" k -n kwc get pvc kwc-data
 fi
+
+# ---- stub tests of what the cases below rely on ----------------------------------
+for unit in uninstall-test.sh kubelet-certificates-test.sh; do
+  check "$unit" bash "$ROOT/apps/web/tests/$unit"
+done
+
+# ---- the cases that need a cluster of their own ----------------------------------
+own_cluster() { # name script [kind config]
+  local name="$1" script="$2" config="${3:-}"
+  if ! kind create cluster --name "$name" --wait 120s ${config:+--config "$config"}; then
+    bad "$script: the cluster could not be created"
+    return
+  fi
+  KIND_CONTEXT="kind-$name" LOG_DIR="$LOGS/$name" \
+    bash "$ROOT/apps/web/tests/kind/$script" || bad "$script failed (see its cases above)"
+  kind delete cluster --name "$name"
+}
+kind delete cluster --name "${CTX#kind-}"
+own_cluster lifecycle lifecycle.sh
+own_cluster certs certificates.sh "$ROOT/apps/web/tests/kind/tls-bootstrap.yaml"
 
 echo "failures: $FAILS"
 [ "$FAILS" -eq 0 ]

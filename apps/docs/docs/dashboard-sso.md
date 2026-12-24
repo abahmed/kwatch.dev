@@ -13,11 +13,13 @@ have. kwatch shows who is signed in and names them in its log. Single sign-on
 is part of Pro, which is free during early access, and it is off until you
 set it up. Until then the shared password and the API token work as before.
 
-There are two ways, and you can use both:
+Use one of the first two ways. The third works beside either:
 
 - **OpenID Connect (OIDC).** kwatch signs people in with Google, Microsoft
   Entra ID, Okta, Keycloak, Auth0, GitLab, Dex or any provider that speaks
   OpenID Connect.
+- **GitHub.** kwatch signs people in with a GitHub App you create, and lets in
+  your organization or some of its teams. Needs kwatch v1.6.0-rc.3 or later.
 - **A proxy in front of kwatch.** Cloudflare Access, Google IAP, an AWS
   Application Load Balancer (ALB), oauth2-proxy or Pomerium signs people in and
   tells kwatch who they are.
@@ -34,8 +36,9 @@ bash <(curl -fsSL https://kwatch.dev/kwatch.sh)
 1. Open **License / Pro**, then **✨ Set up Pro features**, then **Single sign-on**.
    The same entry is in the **Dashboard** menu. Pro must be active; add your key
    under **License / Pro** first (see [License](/license)).
-2. Choose how your team signs in: **With my identity provider (OpenID
-   Connect)**, **Through a proxy in front of kwatch**, or remove single sign-on.
+2. Choose how your team signs in: **With Google, Microsoft, Okta or
+   another provider (OpenID Connect)**, **With GitHub**, **Through a proxy in
+   front of kwatch**, or remove single sign-on.
 3. Answer the prompts. For OpenID Connect the installer shows the redirect
    address to register with your provider. It stores the client secret in the
    Secret `<release>-oidc` and gives it to kwatch as
@@ -65,8 +68,8 @@ bash <(curl -fsSL https://kwatch.dev/kwatch.sh) setup-sso
 
 | Variable | What it sets |
 |---|---|
-| `KWATCH_SSO` | `oidc`, `proxy` or `password` (`password` removes single sign-on) |
-| `KWATCH_SSO_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_NAME`, `_ADDRESS` | OpenID Connect: provider address, client, button label and the https address people open |
+| `KWATCH_SSO` | `oidc`, `github`, `proxy` or `password` (`password` removes single sign-on) |
+| `KWATCH_SSO_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_NAME`, `_ADDRESS` | OpenID Connect: provider address, client, button label and the https address people open. GitHub needs `_CLIENT_ID`, `_CLIENT_SECRET` and `_ADDRESS` |
 | `KWATCH_SSO_GROUPS_SCOPE` | Any value adds the `groups` scope |
 | `KWATCH_SSO_PROXY` | `cloudflare`, `iap`, `alb` or `header` |
 | `KWATCH_SSO_TEAM`, `_ARN`, `_REGION`, `_HEADER`, `_AUDIENCE` | Proxy details: Cloudflare team domain, ALB ARN and region, header name (header mode), audience |
@@ -140,6 +143,49 @@ claims kwatch reads. A provider that says the email is not verified is refused.
 
 Auth0, GitLab and others work the same way with their issuer, client ID and
 secret.
+
+### Google
+
+1. In the Google Cloud console, open **APIs & Services**, then **Credentials**,
+   and create an **OAuth client ID** of type **Web application**.
+2. Under **Authorized redirect URIs**, add
+   `https://kwatch.example.com/auth/oidc/callback` with your own address.
+3. Copy the client ID and the client secret into the installer.
+
+Google sends no groups, so allow your company domain or specific people. When
+you allow a domain alone, the installer also sets `hostedDomain`: only accounts
+of your Google Workspace get in, not a personal account with such an address.
+
+## GitHub
+
+The installer prints a link that opens GitHub's new app page already filled in.
+To do it by hand:
+
+1. In your organization's settings, open **Developer settings**, then **GitHub
+   Apps**, and create an app. Set its callback URL to
+   `https://kwatch.example.com/auth/github/callback` with your own address, and
+   turn its webhook off.
+2. Give it two read-only permissions: **Members** (organization) and **Email
+   addresses** (account). kwatch needs no access to your code.
+3. Install the app on your organization.
+4. Generate a client secret and put it in a Kubernetes Secret.
+
+```yaml
+dashboard:
+  auth:
+    allow:
+      groups: [acme, acme/platform]   # an organization, or one of its teams
+    github:
+      enabled: true
+      clientID: Iv23example
+      redirectURL: https://kwatch.example.com/auth/github/callback
+      existingSecret: kwatch-github   # Helm: its key is client-secret
+```
+
+For GitHub Enterprise, set `url` to your server's address. Membership is read
+when someone signs in, so a person who leaves the organization keeps access until
+their session ends. Shorten that with
+[`sessionLifetime`](#session-lifetime).
 
 ## A proxy in front of kwatch
 

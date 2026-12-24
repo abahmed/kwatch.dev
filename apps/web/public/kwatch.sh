@@ -14870,16 +14870,20 @@ pro_restart() {
 }
 
 # Wires (or unwires) the OIDC client secret env var on the kwatch container.
+# Only the variable of the sign-in in use stays: PRO_SSO_ENV names it.
 pro_oidc_env_patch() {
-  local on="$1" deployment container
+  local on="$1" deployment container used other
+  used="${PRO_SSO_ENV:-KWATCH_DASHBOARD_OIDC_CLIENT_SECRET}"
+  other=KWATCH_DASHBOARD_GITHUB_CLIENT_SECRET
+  [ "$used" != "$other" ] || other=KWATCH_DASHBOARD_OIDC_CLIENT_SECRET
   deployment=$(deployment_name) || return 1
   container=$(kwatch_container_name "$deployment") || container=kwatch
   if [ "$on" = true ]; then
     kubectl -n "$NAMESPACE" patch deployment "$deployment" --type=strategic -p \
-      "{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"$container\",\"env\":[{\"name\":\"KWATCH_DASHBOARD_OIDC_CLIENT_SECRET\",\"value\":null,\"valueFrom\":{\"secretKeyRef\":{\"name\":\"$(pro_oidc_secret_name)\",\"key\":\"client-secret\",\"optional\":true}}}]}]}}}}" >/dev/null
+      "{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"$container\",\"env\":[{\"name\":\"$other\",\"\$patch\":\"delete\"},{\"name\":\"$used\",\"value\":null,\"valueFrom\":{\"secretKeyRef\":{\"name\":\"$(pro_oidc_secret_name)\",\"key\":\"client-secret\",\"optional\":true}}}]}]}}}}" >/dev/null
   else
     kubectl -n "$NAMESPACE" patch deployment "$deployment" --type=strategic -p \
-      "{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"$container\",\"env\":[{\"name\":\"KWATCH_DASHBOARD_OIDC_CLIENT_SECRET\",\"\$patch\":\"delete\"}]}]}}}}" >/dev/null
+      "{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"$container\",\"env\":[{\"name\":\"$other\",\"\$patch\":\"delete\"},{\"name\":\"$used\",\"\$patch\":\"delete\"}]}]}}}}" >/dev/null
   fi
 }
 
@@ -14906,6 +14910,7 @@ pro_need_pro() {
 
 PRO_SSO_BLOCK=""
 PRO_OIDC_SECRET=""
+PRO_SSO_ENV=""
 PRO_PASSWORD_KEEP=true
 PRO_ALLOW_DOMAINS="" PRO_ALLOW_EMAILS="" PRO_ALLOW_GROUPS=""
 PRO_FLOW_CHANGED=false
@@ -14984,16 +14989,28 @@ pro_sso_oidc() {
   issuer=$(pro_oidc_issuer "$provider") || return 2
   case "$issuer" in https://?*) ;; *) ui_error "The issuer needs an https address."; return 1 ;; esac
   name=$(ask_or_back "Button label" "${plabels[$choice]%% (*}") || return 2
-  client_id=$(ask_or_back "Client ID" "") || return 2
-  client_id=$(dash_trim "$client_id")
-  [ -n "$client_id" ] || { ui_error "kwatch needs the client ID."; return 1; }
-  client_secret=$(ask_secret_or_back "Client secret (leave empty for a public client)") || return 2
   addr=$(ask_or_back "Address people open" "$DASH_STATE_ADDR") || return 2
   addr=$(dash_trim "$addr"); addr="${addr%/}"
   case "$addr" in https://?*) ;; *) ui_error "The sign-in address needs https."; return 1 ;; esac
   redirect="$addr/auth/oidc/callback"
-  ui_info "Register this redirect address with your provider:"
+  if [ "$provider" = google ]; then
+    ui_info "Create an OAuth client of type \"Web application\" here:"
+    printf '  https://console.cloud.google.com/apis/credentials\n' >&2
+    ui_info "Under \"Authorized redirect URIs\" add:"
+  else
+    ui_info "Register this redirect address with your provider:"
+  fi
   printf '  %s\n' "$redirect" >&2
+  client_id=$(ask_or_back "Client ID" "") || return 2
+  client_id=$(dash_trim "$client_id")
+  [ -n "$client_id" ] || { ui_error "kwatch needs the client ID."; return 1; }
+  if [ "$provider" = google ]; then
+    client_secret=$(ask_secret_or_back "Client secret") || return 2
+    [ -n "$client_secret" ] || { ui_error "Google needs the client secret."; return 1; }
+    ui_info "Google sends no groups. Choose your company domain, or specific people."
+  else
+    client_secret=$(ask_secret_or_back "Client secret (leave empty for a public client)") || return 2
+  fi
   case "$provider" in okta|keycloak) group_scope=yes ;; esac
   pro_ask_allow || return 2
   PRO_PASSWORD_KEEP=true
@@ -15011,10 +15028,103 @@ pro_sso_oidc() {
     printf '      clientID: %s\n' "$(dash_yaml_quote "$client_id")"
     printf '      redirectURL: %s\n' "$(dash_yaml_quote "$redirect")"
     [ -z "$group_scope" ] || printf '      scopes: ["openid", "email", "profile", "groups"]\n'
+    # A consumer account with an address of the domain is not a member of
+    # it. People named one by one may be outside the domain.
+    if [ "$provider" = google ] && [ -n "$PRO_ALLOW_DOMAINS" ] && [ -z "$(dash_trim "$PRO_ALLOW_EMAILS")" ]; then
+      printf '      hostedDomain: %s\n' "$(dash_yaml_quote "$PRO_ALLOW_DOMAINS")"
+    fi
     [ -z "$PRO_LIFE" ] || printf '    sessionLifetime: %s\n' "$PRO_LIFE"
   } >"$PRO_SSO_BLOCK"
   PRO_OIDC_SECRET="$client_secret"
+  PRO_SSO_ENV=KWATCH_DASHBOARD_OIDC_CLIENT_SECRET
   return 0
+}
+
+# GitHub sign-in arrives in kwatch v1.6.0-rc.3; an older kwatch would
+# refuse the setting. An unreadable version counts as too old here.
+PRO_GITHUB_MIN_VERSION="${KWATCH_PRO_GITHUB_MIN:-v1.6.0-rc.3}"
+
+pro_github_supported() {
+  local version
+  version=$(installed_version 2>/dev/null || true)
+  valid_release_version "$version" || return 1
+  [ "$(compare_release_versions "$version" "$PRO_GITHUB_MIN_VERSION")" != -1 ]
+}
+
+# An organization or user name as GitHub allows it.
+pro_valid_github_name() {
+  case "$1" in ""|-*|*[!A-Za-z0-9-]*) return 1 ;; esac
+}
+
+# The page that registers the app, filled in for organization $1 and
+# dashboard address $2.
+pro_github_app_link() {
+  local org="$1" address callback
+  address=$(printf '%s' "$2" | sed 's|%|%25|g;s|:|%3A|g;s|/|%2F|g')
+  callback=$(printf '%s' "$2/auth/github/callback" | sed 's|%|%25|g;s|:|%3A|g;s|/|%2F|g')
+  printf 'https://github.com/organizations/%s/settings/apps/new?name=%s&url=%s&callback_urls[]=%s&public=false&webhook_active=false&members=read&email_addresses=read' \
+    "$org" "$(printf 'kwatch-%s' "$org" | cut -c1-34)" "$address" "$callback"
+}
+
+# Prints the allow groups of organization $1 for the team slugs in $2
+# (comma separated; empty is the whole organization).
+pro_github_groups() {
+  local org="$1" team out=""
+  local IFS=','
+  for team in $2; do
+    team=$(dash_lower "$(dash_trim "$team")"); team="${team#"$org"/}"
+    [ -n "$team" ] || continue
+    case "$team" in *[!a-z0-9._-]*) return 1 ;; esac
+    out="${out:+$out,}$org/$team"
+  done
+  printf '%s' "${out:-$org}"
+}
+
+# Writes PRO_SSO_BLOCK for GitHub: client ID $1, dashboard address $2.
+pro_github_block() {
+  PRO_SSO_BLOCK=$(mktemp) || return 1
+  {
+    printf '  auth:\n    password:\n      enabled: %s\n' "$PRO_PASSWORD_KEEP"
+    pro_allow_yaml
+    printf '    github:\n      enabled: true\n'
+    printf '      clientID: %s\n' "$(dash_yaml_quote "$1")"
+    printf '      redirectURL: %s\n' "$(dash_yaml_quote "$2/auth/github/callback")"
+    [ -z "$PRO_LIFE" ] || printf '    sessionLifetime: %s\n' "$PRO_LIFE"
+  } >"$PRO_SSO_BLOCK"
+  PRO_SSO_ENV=KWATCH_DASHBOARD_GITHUB_CLIENT_SECRET
+}
+
+pro_sso_github() {
+  local addr org client_id client_secret teams
+  if ! pro_github_supported; then
+    ui_info "Sign in with GitHub needs a newer kwatch. Update it first: choose \"Upgrade\" in the main menu."
+    return 1
+  fi
+  addr=$(ask_or_back "Address people open" "$DASH_STATE_ADDR") || return 2
+  addr=$(dash_trim "$addr"); addr="${addr%/}"
+  case "$addr" in https://?*) ;; *) ui_error "The sign-in address needs https."; return 1 ;; esac
+  org=$(ask_or_back "GitHub organization, like acme" "") || return 2
+  org=$(dash_trim "$org"); org="${org#https://github.com/}"; org="${org%/}"
+  pro_valid_github_name "$org" || { ui_error "That is not a GitHub organization name."; return 1; }
+  ui_info "1. Open this page and choose \"Create GitHub App\". It is filled in for you:"
+  printf '  %s\n' "$(pro_github_app_link "$org" "$addr")" >&2
+  ui_detail "Check two read-only permissions: Members (organization) and Email addresses (account). kwatch needs no access to your code."
+  ui_info "2. On the app's page, choose \"Install App\" and install it on $org."
+  ui_info "3. Back on its \"General\" page, copy the client ID and generate a client secret."
+  client_id=$(ask_or_back "Client ID" "") || return 2
+  client_id=$(dash_trim "$client_id")
+  [ -n "$client_id" ] || { ui_error "kwatch needs the client ID."; return 1; }
+  client_secret=$(ask_secret_or_back "Client secret") || return 2
+  [ -n "$client_secret" ] || { ui_error "GitHub needs the client secret."; return 1; }
+  teams=$(ask_or_back "Teams that may sign in, comma separated (empty for everyone in $org)" "") || return 2
+  PRO_ALLOW_DOMAINS="" PRO_ALLOW_EMAILS=""
+  PRO_ALLOW_GROUPS=$(pro_github_groups "$org" "$teams") || {
+    ui_error "Write each team as in its page's address, like platform-team."; return 1; }
+  PRO_PASSWORD_KEEP=true
+  ask_yes_no "Keep the shared password as a way in?" y || PRO_PASSWORD_KEEP=false
+  pro_ask_life || return $?
+  pro_github_block "$client_id" "$addr" || return 1
+  PRO_OIDC_SECRET="$client_secret"
 }
 
 pro_sso_proxy() {
@@ -15085,14 +15195,15 @@ pro_sso_flow() {
     ui_info "Turn on the dashboard first: choose \"Dashboard\" in the main menu."
     return 0
   fi
-  PRO_SSO_BLOCK=""; PRO_OIDC_SECRET=""; PRO_LIFE=""
+  PRO_SSO_BLOCK=""; PRO_OIDC_SECRET=""; PRO_SSO_ENV=""; PRO_LIFE=""
   ui_info "How should your team sign in?"
-  choice=$(ui_select 0 "With my identity provider (OpenID Connect)" \
-    "Through a proxy in front of kwatch" "Keep the shared password only" "Back") || return 0
+  choice=$(ui_select 0 "With Google, Microsoft, Okta or another provider (OpenID Connect)" \
+    "With GitHub" "Through a proxy in front of kwatch" "Keep the shared password only" "Back") || return 0
   case "$choice" in
     0) pro_sso_oidc || rc=$? ;;
-    1) pro_sso_proxy || rc=$? ;;
-    2) : ;;
+    1) pro_sso_github || rc=$? ;;
+    2) pro_sso_proxy || rc=$? ;;
+    3) : ;;
     *) return 0 ;;
   esac
   if [ "$rc" -ne 0 ]; then
@@ -15386,7 +15497,7 @@ gatekeeper_rules_extract() {
 }
 
 # kubectl apply merges the release manifest into the live Deployment, so the
-# OIDC env var and the observability token volume added by the Pro flows
+# sign-in secret's env var and the observability token volume added by the Pro flows
 # should survive. If one went missing anyway, put it back.
 pro_wiring_restore() {
   local cfg deployment env vols restored=false
@@ -15394,11 +15505,17 @@ pro_wiring_restore() {
   if ! pro_cfg_fetch "$cfg" 2>/dev/null; then rm -f "$cfg"; return 0; fi
   deployment=$(deployment_name 2>/dev/null || true)
   [ -n "$deployment" ] || { rm -f "$cfg"; return 0; }
-  if grep -Eq '^[[:space:]]+oidc:' "$cfg"; then
+  PRO_SSO_ENV=""
+  if grep -Eq '^[[:space:]]+github:' "$cfg"; then
+    PRO_SSO_ENV=KWATCH_DASHBOARD_GITHUB_CLIENT_SECRET
+  elif grep -Eq '^[[:space:]]+oidc:' "$cfg"; then
+    PRO_SSO_ENV=KWATCH_DASHBOARD_OIDC_CLIENT_SECRET
+  fi
+  if [ -n "$PRO_SSO_ENV" ]; then
     env=$(kubectl -n "$NAMESPACE" get deployment "$deployment" \
       -o 'jsonpath={.spec.template.spec.containers[*].env[*].name}' 2>/dev/null || true)
     case " $env " in
-      *" KWATCH_DASHBOARD_OIDC_CLIENT_SECRET "*) ;;
+      *" $PRO_SSO_ENV "*) ;;
       *) pro_oidc_env_patch true && restored=true ;;
     esac
   fi
@@ -15829,7 +15946,7 @@ pro_headless_allow() {
 pro_headless_sso_build() {
   local method="${KWATCH_SSO:-}" issuer client_id addr life="" name team arn region
   local header="" jwks="" keyurl="" signer="" pissuer="" audience="" mode=assertion
-  PRO_SSO_BLOCK=""; PRO_OIDC_SECRET=""
+  PRO_SSO_BLOCK=""; PRO_OIDC_SECRET=""; PRO_SSO_ENV=""
   PRO_PASSWORD_KEEP=true
   case "${KWATCH_SSO_PASSWORD:-keep}" in
     keep) ;;
@@ -15842,10 +15959,22 @@ pro_headless_sso_build() {
   fi
   case "$method" in
     password) return 0 ;;
-    oidc|proxy) ;;
-    *) pro_headless_fail "Set KWATCH_SSO to oidc, proxy or password." || return 1 ;;
+    oidc|github|proxy) ;;
+    *) pro_headless_fail "Set KWATCH_SSO to oidc, github, proxy or password." || return 1 ;;
   esac
   pro_headless_allow || return 1
+  if [ "$method" = github ]; then
+    pro_github_supported || pro_headless_fail "This kwatch is too old for signing in with GitHub." "Update kwatch first with the upgrade action." || return 1
+    client_id=$(dash_trim "${KWATCH_SSO_CLIENT_ID:-}")
+    [ -n "$client_id" ] || pro_headless_fail "Set KWATCH_SSO_CLIENT_ID." || return 1
+    [ -n "${KWATCH_SSO_CLIENT_SECRET:-}" ] || pro_headless_fail "Set KWATCH_SSO_CLIENT_SECRET." || return 1
+    addr=$(dash_trim "${KWATCH_SSO_ADDRESS:-}"); addr="${addr%/}"
+    case "$addr" in https://?*) ;; *) pro_headless_fail "Set KWATCH_SSO_ADDRESS to the https address people open." || return 1 ;; esac
+    PRO_LIFE="$life"
+    pro_github_block "$client_id" "$addr" || return 1
+    PRO_OIDC_SECRET="$KWATCH_SSO_CLIENT_SECRET"
+    return 0
+  fi
   if [ "$method" = oidc ]; then
     issuer=$(dash_trim "${KWATCH_SSO_ISSUER:-}")
     case "$issuer" in https://?*) ;; *) pro_headless_fail "KWATCH_SSO_ISSUER needs your provider's https address." || return 1 ;; esac
@@ -16097,7 +16226,7 @@ Environment:
                                    it later from License / Pro in the menu
 
 Pro features without questions:
-  KWATCH_SSO                       oidc | proxy | password (password removes
+  KWATCH_SSO                       oidc | github | proxy | password (password removes
                                    single sign-on)
   KWATCH_SSO_ISSUER, _CLIENT_ID, _CLIENT_SECRET, _NAME, _ADDRESS
                                    OpenID Connect; _ADDRESS is the https

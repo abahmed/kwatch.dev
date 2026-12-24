@@ -104,6 +104,36 @@ hasnt "oidc secret not in config" "$out" 's3cret-value'
 eq "oidc secret held for the Secret" "$PRO_OIDC_SECRET" "s3cret-value"
 rm -f "$PRO_SSO_BLOCK"
 
+# ---- Google and GitHub ------------------------------------------------------
+ui_select() { printf '0'; }  # Google
+pro_sso_oidc 2>/dev/null
+out=$(cat "$PRO_SSO_BLOCK")
+has "google issuer" "$out" 'issuer: "https://accounts.google.com"'
+has "google checks the workspace domain" "$out" 'hostedDomain: "example.com"'
+rm -f "$PRO_SSO_BLOCK"
+
+installed_version() { printf 'v1.6.0-rc.2'; }
+pro_sso_github && fail "older kwatch refused" || ok "older kwatch refused"
+installed_version() { printf ''; }
+pro_sso_github && fail "unknown version refused" || ok "unknown version refused"
+installed_version() { printf 'v1.6.0-rc.3'; }
+ask_or_back() {
+  case "$1" in
+    "Address people open") printf 'https://kwatch.example.com/' ;;
+    "GitHub organization"*) printf 'https://github.com/acme/' ;;
+    "Client ID") printf 'Iv23example' ;;
+    "Teams"*) printf 'Platform, acme/sre' ;;
+    *) printf '' ;;
+  esac
+}
+shown=$(pro_sso_github 2>&1; cat "$PRO_SSO_BLOCK"; rm -f "$PRO_SSO_BLOCK")
+has "github link" "$shown" 'https://github.com/organizations/acme/settings/apps/new?name=kwatch-acme&url=https%3A%2F%2Fkwatch.example.com&callback_urls[]=https%3A%2F%2Fkwatch.example.com%2Fauth%2Fgithub%2Fcallback'
+has "github redirect" "$shown" 'redirectURL: "https://kwatch.example.com/auth/github/callback"'
+has "github teams" "$shown" 'groups: ["acme/platform", "acme/sre"]'
+hasnt "github secret not shown or written" "$shown" 's3cret-value'
+eq "whole organization" "$(pro_github_groups acme '')" acme
+pro_github_groups acme 'bad team' >/dev/null && fail "bad team refused" || ok "bad team refused"
+
 # ---- without questions ------------------------------------------------------
 ui_error() { :; }
 ui_detail() { :; }
@@ -125,6 +155,11 @@ KWATCH_SSO_ALLOW_DOMAINS="" pro_headless_sso_build && fail "no allow rule refuse
 KWATCH_SSO_ISSUER=http://idp pro_headless_sso_build && fail "http issuer refused" || ok "http issuer refused"
 KWATCH_SSO_SESSION=5m pro_headless_sso_build && fail "short session refused" || ok "short session refused"
 KWATCH_SSO=bogus pro_headless_sso_build && fail "unknown method refused" || ok "unknown method refused"
+KWATCH_SSO=github KWATCH_SSO_ALLOW_DOMAINS="" KWATCH_SSO_ALLOW_GROUPS=acme pro_headless_sso_build
+out=$(cat "$PRO_SSO_BLOCK"); rm -f "$PRO_SSO_BLOCK"
+has "headless github" "$out" 'github:'
+has "headless github group" "$out" 'groups: ["acme"]'
+eq "headless github secret variable" "$PRO_SSO_ENV" KWATCH_DASHBOARD_GITHUB_CLIENT_SECRET
 KWATCH_SSO=password pro_headless_sso_build; eq "password removes" "${PRO_SSO_BLOCK:-}" ""
 KWATCH_SSO=proxy KWATCH_SSO_PROXY=alb KWATCH_SSO_ARN=bad KWATCH_SSO_REGION=eu-west-1 \
   pro_headless_sso_build && fail "bad ARN refused" || ok "bad ARN refused"

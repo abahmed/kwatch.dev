@@ -111,6 +111,32 @@ Community needs no key. For [Pro](/editions) open **License / Pro**:
 The key is kept across upgrades and travels with configuration backups. See
 [License](/license) for how to get a key.
 
+## 📈 Node stats
+
+kwatch reads disk, volume, memory and CPU use from the kubelet on each node, and
+only from a kubelet whose certificate the cluster signed. Clusters made with
+kubeadm or kind usually start with self-signed ones. After an install, and from
+**Check node stats** in the menu, the manager finds those nodes and offers to
+set them up. On each node, one at a time, it:
+
+1. Adds `serverTLSBootstrap: true` to `/var/lib/kubelet/config.yaml` and
+   restarts the kubelet, using a short privileged Pod in `kube-system`. Running
+   Pods keep running. A copy of the file stays next to it as
+   `config.yaml.before-kwatch`.
+2. Checks the node's certificate request: that the node sent it, in its own
+   name, for a server certificate only, and only for its own addresses.
+3. Approves the request and checks that the kubelet answers.
+
+If a step fails, it puts that node back and leaves the rest alone. It also saves
+the setting in the `kubelet-config` ConfigMap, so new nodes and `kubeadm`
+upgrades keep it.
+
+Kubernetes sends a new request when a node joins and before a certificate ends,
+usually once a year. Approve it from the same menu entry.
+
+On nodes your cloud manages the manager changes nothing. Turn on kubelet serving
+certificate rotation in the node pool instead.
+
 ## 🔐 What the manager protects
 
 - Credentials go into a Secret, not a ConfigMap.

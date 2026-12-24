@@ -7593,7 +7593,7 @@ install_flow() {
   ui_success "✅ kwatch is ready."
   secrets_summary_row
   post_install_notes
-  after_apply_checks "$version"
+  after_apply_checks "$version" ask
   configure_after_install
 }
 
@@ -12695,8 +12695,8 @@ show_supported_menu() {
     actions+=(helm)
     labels+=("⎈ Switch to Helm")
   fi
-  actions+=(diagnostics uninstall exit)
-  labels+=("🧰 Save diagnostics to file" "🧹 Uninstall kwatch" "🚪 Exit")
+  actions+=(nodestats diagnostics uninstall exit)
+  labels+=("📈 Check node stats" "🧰 Save diagnostics to file" "🧹 Uninstall kwatch" "🚪 Exit")
   # The Dashboard entry carries its state as a dim caption.
   local -a captions=()
   local idx
@@ -12717,6 +12717,7 @@ show_supported_menu() {
     status) status_flow; MENU_READ_ONLY=true ;;
     logs) logs_flow; MENU_READ_ONLY=true ;;
     testalert) testalert_flow; MENU_READ_ONLY=true ;;
+    nodestats) kubelet_flow; MENU_READ_ONLY=true ;;
     diagnostics) diagnostics_flow; MENU_READ_ONLY=true ;;
     upgrade) upgrade_flow ;;
     helm) switch_to_helm_flow ;;
@@ -15318,6 +15319,368 @@ after_apply_checks() {
   pro_wiring_restore || true
   permissions_summary "$version" || true
   gatekeeper_rules_offer "$version" || true
+  kubelet_certificates_check "${2:-tell}" || true
+}
+
+# ---- node stats: kubelet certificates -------------------------------------------
+#
+# kwatch reads disk, volume, memory and CPU use from each node's kubelet, and
+# only when the cluster CA signed the kubelet's certificate. kubeadm and kind
+# leave it self-signed. The fix is the kubelet's own serverTLSBootstrap setting:
+# the kubelet then asks the cluster for a certificate, and the request has to be
+# approved. The manager can do both, one node at a time, after one question.
+
+KUBELET_MAX_NODES=20
+KUBELET_WAIT_STEPS=45
+KUBELET_FIX_IMAGE="busybox:1.37"
+KUBELET_CONFIG_PATH=/var/lib/kubelet/config.yaml
+DOCS_KUBELET_URL="https://docs.kwatch.dev/kwatch-sh#node-stats"
+
+# self: self-signed certificate. ok: signed, or a certificate the operator set.
+# unknown: the kubelet's settings cannot be read.
+kubelet_cert_state() {
+  local config
+  config=$(kubectl get --raw "/api/v1/nodes/$1/proxy/configz" \
+    --request-timeout=10s 2>/dev/null | tr -d ' \n' || true)
+  case "$config" in
+    *'"kubeletconfig"'*) ;;
+    *) printf unknown; return 0 ;;
+  esac
+  case "$config" in
+    *'"serverTLSBootstrap":true'*) printf ok ;;
+    *'"tlsCertFile":"/var/lib/kubelet/pki/kubelet.crt"'*) printf self ;;
+    *'"tlsCertFile":"/'*) printf ok ;;
+    *) printf self ;;
+  esac
+}
+
+# The nodes, of the first KUBELET_MAX_NODES, whose certificate is self-signed.
+kubelet_self_signed_nodes() {
+  local dir node i=0
+  dir=$(mktemp -d) || return 0
+  while IFS= read -r node; do
+    [ -n "$node" ] || continue
+    i=$((i + 1))
+    [ "$i" -le "$KUBELET_MAX_NODES" ] || break
+    ( [ "$(kubelet_cert_state "$node")" != self ] ||
+      printf '%s\n' "$node" >"$dir/$(printf '%03d' "$i")" ) &
+    [ $((i % 8)) -ne 0 ] || wait
+  done < <(kubectl get nodes \
+    -o 'jsonpath={range .items[*]}{.metadata.name}{"\n"}{end}' 2>/dev/null)
+  wait
+  cat "$dir"/* 2>/dev/null || true
+  rm -rf "$dir"
+}
+
+# One "name|node" line per kubelet certificate request nobody answered yet.
+kubelet_pending_requests() {
+  # shellcheck disable=SC2016  # go-template, not shell
+  kubectl get csr -o 'go-template={{range .items}}{{if eq .spec.signerName "kubernetes.io/kubelet-serving"}}{{if not .status.conditions}}{{.metadata.name}}|{{.spec.username}}{{"\n"}}{{end}}{{end}}{{end}}' \
+    2>/dev/null | sed -n 's/|system:node:/|/p' || true
+}
+
+# One form for an address, so fd00::1 equals the FD00:0:0:0:0:0:0:1 of openssl.
+kubelet_plain_address() {
+  awk '{
+    s = tolower($0)
+    if (s !~ /:/) { print s; next }
+    n = split(s, side, "::")
+    a = split(side[1], left, ":"); b = 0
+    if (n > 1) b = split(side[2], right, ":")
+    out = ""
+    for (i = 1; i <= a; i++) out = out ":" left[i]
+    if (n > 1) for (i = a + b; i < 8; i++) out = out ":0"
+    for (i = 1; i <= b; i++) out = out ":" right[i]
+    m = split(substr(out, 2), part, ":"); out = ""
+    for (i = 1; i <= m; i++) {
+      sub(/^0+/, "", part[i]); if (part[i] == "") part[i] = "0"
+      out = out ":" part[i]
+    }
+    print substr(out, 2)
+  }'
+}
+
+# True when a request is safe to approve: a node asked, for a server certificate
+# only, in its own name, and for no name or address that is not that node's.
+# Says why not on stderr.
+kubelet_request_valid() {
+  local name="$1" node="$2" fields user groups usages text subject known asked san
+  command -v openssl >/dev/null 2>&1 || {
+    echo "openssl is not installed, so the request cannot be checked" >&2; return 1; }
+  fields=$(kubectl get csr "$name" \
+    -o 'jsonpath={.spec.username}|{.spec.groups[*]}|{.spec.usages[*]}|{.spec.request}' 2>/dev/null) || {
+    echo "the request cannot be read" >&2; return 1; }
+  IFS='|' read -r user groups usages text <<<"$fields"
+  [ "$user" = "system:node:$node" ] || { echo "it was not sent by $node" >&2; return 1; }
+  case " $groups " in
+    *" system:nodes "*) ;;
+    *) echo "it was not sent by a node" >&2; return 1 ;;
+  esac
+  usages=" $usages "
+  case "$usages" in
+    *" server auth "*) ;;
+    *) echo "it is not for a server certificate" >&2; return 1 ;;
+  esac
+  usages=${usages/ server auth / }
+  usages=${usages/ digital signature / }
+  usages=${usages/ key encipherment / }
+  [ -z "${usages// /}" ] || { echo "it asks for more than a server certificate" >&2; return 1; }
+  text=$(printf '%s' "$text" | openssl base64 -d -A 2>/dev/null |
+    openssl req -noout -text -nameopt RFC2253 2>/dev/null) || {
+    echo "the request cannot be decoded" >&2; return 1; }
+  subject=$(printf '%s\n' "$text" | sed -n 's/^ *Subject: *//p' | head -1)
+  case "$subject" in
+    "CN=system:node:$node,O=system:nodes"|"O=system:nodes,CN=system:node:$node") ;;
+    *) echo "it is in another name" >&2; return 1 ;;
+  esac
+  asked=$(printf '%s\n' "$text" | sed -n '/Subject Alternative Name/{n;p;}' |
+    tr ',' '\n' | sed 's/^ *//; s/ *$//')
+  [ -n "$asked" ] || { echo "it names no address" >&2; return 1; }
+  known=$( { printf '%s\n' "$node"; kubectl get node "$node" \
+    -o 'jsonpath={range .status.addresses[*]}{.address}{"\n"}{end}' 2>/dev/null; } |
+    kubelet_plain_address)
+  while IFS= read -r san; do
+    case "$san" in
+      DNS:*|"IP Address:"*) ;;
+      *) echo "it asks for an unexpected name" >&2; return 1 ;;
+    esac
+    san=$(printf '%s\n' "${san#*:}" | kubelet_plain_address)
+    grep -Fxq -- "$san" <<<"$known" || {
+      echo "it asks for $san, which is not an address of $node" >&2; return 1; }
+  done <<<"$asked"
+}
+
+kubelet_approve() {
+  kubelet_request_valid "$1" "$2" || return 1
+  kubectl certificate approve "$1" >/dev/null
+}
+
+# Answers the requests already waiting. Only valid ones are offered.
+kubelet_offer_approval() {
+  local requests="$1" name node reason good="" count=0
+  while IFS='|' read -r name node; do
+    [ -n "$name" ] || continue
+    if reason=$(kubelet_request_valid "$name" "$node" 2>&1); then
+      good="$good$name|$node"$'\n'
+      count=$((count + 1))
+    else
+      ui_warn "⚠️ Left the certificate request of $node alone: $reason."
+    fi
+  done <<<"$requests"
+  [ "$count" -gt 0 ] || return 1
+  confirm_action "🔏 $count node certificate request(s) are waiting, and each matches its node. Approve" y || return 1
+  while IFS='|' read -r name node; do
+    [ -n "$name" ] || continue
+    if with_loading "Approving the certificate of $node" kubelet_approve "$name" "$node"; then
+      ui_success "✅ $node has a certificate signed by the cluster."
+    else
+      ui_warn "⚠️ $node: $(compact_reason "$LAST_COMMAND_ERROR")"
+    fi
+  done <<<"$good"
+}
+
+# The Pod that edits one node's kubelet settings: "on" adds serverTLSBootstrap
+# and keeps a copy of the file, "undo" puts the copy back.
+kubelet_fix_pod() {
+  local node="$1" mode="$2" name="$3"
+  cat <<POD
+apiVersion: v1
+kind: Pod
+metadata:
+  name: $name
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/managed-by: kwatch.sh
+spec:
+  nodeName: $node
+  hostPID: true
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  activeDeadlineSeconds: 120
+  tolerations:
+  - operator: Exists
+  containers:
+  - name: fix
+    image: $KUBELET_FIX_IMAGE
+    securityContext:
+      privileged: true
+    command:
+    - sh
+    - -c
+    - |
+$(kubelet_fix_script "$mode" | sed 's/^/      /')
+POD
+}
+
+kubelet_fix_script() {
+  cat <<SCRIPT
+pid=
+for c in /proc/[0-9]*/comm; do
+  if [ "\$(cat \$c 2>/dev/null)" = kubelet ]; then pid=\${c%/comm}; break; fi
+done
+[ -n "\$pid" ] || { echo "no kubelet process" >/dev/termination-log; exit 1; }
+tr '\\0' '\\n' <\$pid/cmdline | grep -qx -- '--config=$KUBELET_CONFIG_PATH' ||
+  { echo "the kubelet does not use $KUBELET_CONFIG_PATH" >/dev/termination-log; exit 1; }
+nsenter -t 1 -m -- sh -c '
+  f=$KUBELET_CONFIG_PATH; b=\$f.before-kwatch
+  if [ $1 = undo ]; then
+    [ -f \$b ] || exit 0
+    mv \$b \$f && systemctl restart kubelet
+    exit
+  fi
+  cp -p \$f \$b || exit 1
+  if grep -q "^serverTLSBootstrap:" \$f; then
+    sed -i "s/^serverTLSBootstrap:.*/serverTLSBootstrap: true/" \$f
+  else
+    printf "\\nserverTLSBootstrap: true\\n" >>\$f
+  fi
+  systemctl restart kubelet && sleep 5 && systemctl is-active --quiet kubelet && exit 0
+  mv \$b \$f; systemctl restart kubelet; exit 1
+' || { echo "the kubelet settings could not be changed" >/dev/termination-log; exit 1; }
+SCRIPT
+}
+
+# Runs the Pod and waits for it. Its phase is read, not its log: a kubelet that
+# waits for its certificate serves no logs.
+kubelet_run_fix_pod() {
+  local node="$1" mode="$2" name file phase="" i reason
+  name="kwatch-kubelet-$mode-$$-$RANDOM"
+  file=$(mktemp) || return 1
+  kubelet_fix_pod "$node" "$mode" "$name" >"$file"
+  if ! kubectl create -f "$file" >/dev/null; then rm -f "$file"; return 1; fi
+  rm -f "$file"
+  for ((i = 0; i < KUBELET_WAIT_STEPS; i++)); do
+    phase=$(kubectl -n kube-system get pod "$name" -o 'jsonpath={.status.phase}' 2>/dev/null || true)
+    case "$phase" in Succeeded|Failed) break ;; esac
+    sleep 2
+  done
+  reason=$(kubectl -n kube-system get pod "$name" \
+    -o 'jsonpath={.status.containerStatuses[0].state.terminated.message}{.status.containerStatuses[0].state.waiting.message}{.status.message}' 2>/dev/null || true)
+  kubectl -n kube-system delete pod "$name" --wait=false >/dev/null 2>&1 || true
+  [ "$phase" != Succeeded ] || return 0
+  echo "${reason:-the change did not finish on $node}" >&2
+  return 1
+}
+
+# Turns the setting on for one node and sees it through to a signed certificate.
+# Anything short of that puts the node back as it was.
+kubelet_fix_node() {
+  local node="$1" i name asker reason="no certificate arrived"
+  # A kubelet that does not come back is put back by the Pod itself.
+  kubelet_run_fix_pod "$node" on || return 1
+  for ((i = 0; i < KUBELET_WAIT_STEPS; i++)); do
+    [ "$(kubelet_cert_state "$node")" != ok ] || return 0
+    while IFS='|' read -r name asker; do
+      [ "$asker" = "$node" ] || continue
+      reason=$(kubelet_approve "$name" "$node" 2>&1) || break 2
+      reason="no certificate arrived"
+    done < <(kubelet_pending_requests)
+    sleep 2
+  done
+  if kubelet_run_fix_pod "$node" undo; then
+    echo "$node: $reason. Its settings were put back" >&2
+  else
+    echo "$node: $reason. Put $KUBELET_CONFIG_PATH.before-kwatch back on it and restart the kubelet" >&2
+  fi
+  return 1
+}
+
+# New nodes and kubeadm upgrades take their settings from this ConfigMap.
+kubelet_fix_new_nodes() {
+  local config file
+  config=$(kubectl -n kube-system get configmap kubelet-config \
+    -o 'jsonpath={.data.kubelet}' 2>/dev/null || true)
+  [ -n "$config" ] || return 0
+  file=$(mktemp) || return 1
+  {
+    printf 'data:\n  kubelet: |\n'
+    printf '%s\n' "$config" | sed '/^serverTLSBootstrap:/d; s/^/    /'
+    printf '    serverTLSBootstrap: true\n'
+  } >"$file"
+  kubectl -n kube-system patch configmap kubelet-config --type=merge \
+    --patch-file "$file" >/dev/null || { rm -f "$file"; return 1; }
+  rm -f "$file"
+}
+
+# True when the nodes' settings are the operator's to change. A cloud's managed
+# nodes are replaced from their pool, so an edit on them would not last.
+kubelet_nodes_editable() {
+  local ids id
+  ids=$(kubectl get nodes -o 'jsonpath={range .items[*]}{.spec.providerID}{"\n"}{end}' 2>/dev/null) || return 1
+  while IFS= read -r id; do
+    case "$id" in
+      ""|kind://*|vsphere://*|openstack://*) ;;
+      *) return 1 ;;
+    esac
+  done <<<"$ids"
+}
+
+# True when the operator chose not to check kubelet certificates.
+kubelet_check_is_off() {
+  kubectl -n "$NAMESPACE" get secret "$CONFIG_SECRET_NAME" \
+    -o 'jsonpath={.data.config\.yaml}' 2>/dev/null | openssl base64 -d -A 2>/dev/null |
+    grep -Eq '^[[:space:]]+insecureSkipVerify:[[:space:]]*true'
+}
+
+kubelet_offer_fix() {
+  local nodes="$1" count total node details done_count=0
+  count=$(printf '%s\n' "$nodes" | wc -l | tr -d ' ')
+  ui_warn "⚠️ kwatch can't verify the kubelet certificate of $count node(s), so disk and volume use will be missing."
+  if ! kubelet_nodes_editable; then
+    ui_detail "Your cloud manages these nodes: turn on kubelet serving certificate rotation for the node pool. $DOCS_KUBELET_URL"
+    return 0
+  fi
+  total=$(kubectl get nodes --no-headers 2>/dev/null | wc -l | tr -d ' ')
+  if [ "${total:-0}" -gt "$KUBELET_MAX_NODES" ] || ! command -v openssl >/dev/null 2>&1; then
+    ui_detail "Turn on serverTLSBootstrap for the kubelets: $DOCS_KUBELET_URL"
+    return 0
+  fi
+  details="On each node, one at a time: a short privileged Pod in kube-system adds serverTLSBootstrap to the kubelet settings and restarts the kubelet. Running Pods keep running."
+  details+=" The node's certificate request is checked, then approved. If a step fails, that node is put back and the rest are left alone."
+  details+=" Kubernetes asks for approval again when a node joins and before a certificate ends, usually once a year."
+  confirm_change "🔏 The manager can set this up on: $(printf '%s' "$nodes" | paste -sd, - | sed 's/,/, /g')" "$details" || {
+    ui_detail "Skipped. Choose \"Check node stats\" in the menu to do it later."
+    return 0
+  }
+  while IFS= read -r node; do
+    if ! with_loading "Setting up the certificate of $node" kubelet_fix_node "$node"; then
+      ui_error "❌ $(compact_reason "$LAST_COMMAND_ERROR")"
+      ui_detail "$done_count of $count node(s) done. By hand: $DOCS_KUBELET_URL"
+      return 1
+    fi
+    done_count=$((done_count + 1))
+    ui_success "✅ $node has a certificate signed by the cluster."
+  done <<<"$nodes"
+  with_loading "Saving the setting for new nodes" kubelet_fix_new_nodes ||
+    ui_warn "⚠️ New nodes will not have the setting: $(compact_reason "$LAST_COMMAND_ERROR")"
+  ui_success "✅ kwatch can read every node's stats within a few minutes."
+}
+
+# mode "ask" offers the fix; "tell" (an upgrade, or no terminal) prints one line.
+# Silent when there is nothing to do.
+kubelet_certificates_check() {
+  local mode="$1" requests nodes
+  if [ "$mode" != menu ] && kubelet_check_is_off; then return 0; fi
+  ui_busy "Checking node certificates"
+  requests=$(kubelet_pending_requests)
+  nodes=$(kubelet_self_signed_nodes)
+  ui_busy_done
+  if [ -z "$requests$nodes" ]; then
+    [ "$mode" != menu ] || ui_success "✅ No node needs a certificate."
+    return 0
+  fi
+  if [ "$mode" = tell ] || [ ! -t 0 ]; then
+    ui_info "ℹ️ kwatch can't read every node's stats: some kubelet certificates aren't signed by the cluster. Fix it with \"Check node stats\" in the installer menu."
+    return 0
+  fi
+  [ -z "$requests" ] || kubelet_offer_approval "$requests" || true
+  [ -z "$nodes" ] || kubelet_offer_fix "$nodes" || true
+}
+
+kubelet_flow() {
+  ui_screen "node stats"
+  kubelet_certificates_check menu
+  ui_pause
 }
 
 # ---- metrics and logs -------------------------------------------------------

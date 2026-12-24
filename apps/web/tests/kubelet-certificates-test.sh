@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Node certificates: which kubelets are self-signed, which requests are safe to
-# approve, and a node that cannot be finished is put back. kubectl is a stub.
+# approve, and what the operator is told. kubectl is a stub.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -16,8 +16,6 @@ has() { if grep -Fq -- "$3" <<<"$2"; then ok "$1"; else fail "$1: missing [$3]";
 
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
-sleep() { :; }
-KUBELET_WAIT_STEPS=3
 
 # ---- certificate state -------------------------------------------------------
 kubectl() { printf '%s' "$CONFIGZ"; }
@@ -63,47 +61,42 @@ check "another subject" "another name" "$U" "$G" "$S" "$OTHER_CN"
 check "an e-mail name" "unexpected name" "$U" "$G" "$S" "$EMAIL"
 check "not a request" "cannot be decoded" "$U" "$G" "$S" "bm90IGE="
 
-# ---- one node ----------------------------------------------------------------
-LOG="$T/log"
-kubelet_run_fix_pod() { echo "pod $2" >>"$LOG"; [ "$2" != "${POD_FAILS:-}" ]; }
-kubelet_pending_requests() { [ -e "$T/approved" ] || printf 'c1|n1\nc9|n9\n'; }
-kubelet_approve() { echo "approve $1" >>"$LOG"; [ "${REFUSE:-}" != 1 ] || { echo "it asks for x" >&2; return 1; }; : >"$T/approved"; }
-kubelet_cert_state() { if [ -e "$T/approved" ]; then printf ok; else printf unknown; fi; }
-fix() { : >"$LOG"; rm -f "$T/approved"; ERR=$(kubelet_fix_node n1 2>&1); RC=$?; }
-fix
-eq "node fixed" "$RC" 0
-eq "only its own request is approved" "$(paste -sd, "$LOG")" "pod on,approve c1"
-REFUSE=1; fix; REFUSE=""
-eq "refused request fails" "$RC" 1
-eq "refused request puts the node back" "$(paste -sd, "$LOG")" "pod on,approve c1,pod undo"
-has "refused request says why" "$ERR" "it asks for x. Its settings were put back"
-POD_FAILS=on; fix; POD_FAILS=""
-eq "a change that did not happen is not undone" "$RC $(paste -sd, "$LOG")" "1 pod on"
-
 # ---- whose nodes -------------------------------------------------------------
 kubectl() { printf '%b' "$IDS"; }
 IDS='\n\n'; kubelet_nodes_editable; eq "kubeadm nodes" "$?" 0
 IDS='kind://docker/kind/a\n'; kubelet_nodes_editable; eq "kind nodes" "$?" 0
 IDS='\naws:///us-east-1a/i-1\n'; kubelet_nodes_editable; eq "cloud nodes are left alone" "$?" 1
 
-# ---- the setting for new nodes -----------------------------------------------
-kubectl() {
-  case "$*" in
-    *"get configmap"*) printf 'kind: KubeletConfiguration\nserverTLSBootstrap: false\nstaticPodPath: /x' ;;
-    *patch*) while [ "$1" != --patch-file ]; do shift; done; cat "$2" >"$T/patch" ;;
-  esac
-}
-kubelet_fix_new_nodes
-eq "setting saved once" "$(cat "$T/patch")" "data:
-  kubelet: |
-    kind: KubeletConfiguration
-    staticPodPath: /x
-    serverTLSBootstrap: true"
-
-# ---- the script for the node -------------------------------------------------
-for mode in on undo; do
-  if kubelet_fix_script "$mode" | sh -n; then ok "$mode script parses"; else fail "$mode script parses"; fi
+# ---- what the operator is told -----------------------------------------------
+for f in ui_info ui_warn ui_detail ui_success; do
+  eval "$f() { printf '%s\n' \"\$*\" >>\"$T/out\"; }"
 done
+told() { : >"$T/out"; IDS="$1"; kubelet_show_steps "$(printf 'n1\nn2')"; cat "$T/out"; }
+got=$(told '\n')
+has "names the nodes" "$got" "2 node(s), so disk and volume use will be missing: n1, n2"
+has "gives the setting" "$got" "serverTLSBootstrap: true"
+has "gives the restart" "$got" "systemctl restart kubelet"
+has "cloud nodes: the node pool" "$(told 'aws:///us-east-1a/i-1\n')" "node pool"
+
+# ---- approval ----------------------------------------------------------------
+kubelet_request_valid() { [ "$1" = c1 ] || { echo "it is in another name" >&2; return 1; }; }
+confirm_action() { return "$ANSWER"; }
+with_loading() { shift; "$@"; }
+kubectl() { echo "$*" >>"$T/calls"; }
+for ANSWER in 1 0; do
+  : >"$T/calls"; : >"$T/out"
+  kubelet_offer_approval "$(printf 'c1|n1\nc2|n2')"
+  eq "answer $ANSWER: approved" "$(cat "$T/calls")" \
+    "$([ "$ANSWER" = 1 ] || echo "certificate approve c1")"
+  has "answer $ANSWER: the bad request is left alone" "$(cat "$T/out")" "n2 alone: it is in another name"
+done
+
+# ---- the manager never changes a node ----------------------------------------
+if grep -Eq 'privileged: true|nsenter|hostPID' "$ROOT/public/kwatch.sh"; then
+  fail "the installer runs a privileged Pod"
+else
+  ok "the installer runs no privileged Pod"
+fi
 
 [ "$FAILS" -eq 0 ] || { printf '%s failed\n' "$FAILS" >&2; exit 1; }
 echo "PASS: kubelet certificates"

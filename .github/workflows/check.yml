@@ -55,6 +55,7 @@ jobs:
           bash apps/web/tests/dashboard-test.sh
           bash apps/web/tests/verify-release-test.sh
           bash apps/web/tests/pro-features-test.sh
+          bash apps/web/tests/standby-test.sh
           bash apps/web/tests/permissions-test.sh
           bash apps/web/tests/install-first-run-test.sh
 

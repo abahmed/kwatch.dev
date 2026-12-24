@@ -4493,6 +4493,7 @@ configure_after_install() {
   [ "$choice" = true ] && configure_flow
   # Every install path ends here, so this is the last thing an install asks.
   license_install_prompt
+  standby_after_install
   dashboard_after_install
   weekly_summary_after_install
   alert_destination_step
@@ -6582,6 +6583,8 @@ HELM_REPO_URL="https://kwatch.dev/charts"
 HELM_CHART_NAME="kwatch"
 INSTALL_METHOD=""
 SWITCH_TO_HELM=false
+# Standby replicas to set with the next Helm upgrade; empty leaves them alone.
+STANDBY_REPLICAS=""
 SIZING_RECORD=false
 SIZING_PODS=""
 SIZING_NODES=""
@@ -6861,6 +6864,8 @@ helm_write_values() {
     printf 'configSecretName: "%s"\n' "$CONFIG_SECRET_NAME"
     printf 'image:\n  tag: "%s"\n' "$version"
     printf 'crd:\n  install: false\n'
+    [ -z "$STANDBY_REPLICAS" ] ||
+      printf 'standby:\n  replicas: %s\n' "$STANDBY_REPLICAS"
     if [ "$NETPOL_DECISION" = on ]; then
       printf 'networkPolicy:\n  enabled: true\n'
     else
@@ -16096,16 +16101,121 @@ pro_headless_obs() {
   pro_obs_apply "$choice" "$block"
 }
 
+# --- Standby replicas ---------------------------------------------------------
+# A standby keeps a full copy of kwatch's state and takes over when the first
+# pod or its node fails. The chart runs it, so it needs a Helm install.
+
+# Standbys the chart runs now: a number, 0 without any.
+standby_count() {
+  local n
+  n=$(kubectl -n "$NAMESPACE" get statefulset "$(deployment_name)-standby" \
+    -o 'jsonpath={.spec.replicas}' 2>/dev/null || true)
+  [[ "$n" =~ ^[0-9]+$ ]] || n=0
+  printf '%s' "$n"
+}
+
+# Nodes a pod can be placed on.
+standby_ready_nodes() {
+  kubectl get nodes --no-headers 2>/dev/null |
+    awk '$2 == "Ready" { n++ } END { print n + 0 }'
+}
+
+# Whether the chart of version $1 can run standbys.
+standby_chart_supported() {
+  helm show values "$HELM_CHART_NAME" --repo "$HELM_REPO_URL" \
+    --version "${1#v}" 2>/dev/null | grep -q '^standby:'
+}
+
+# Says why standbys cannot be turned on; silent and 0 when they can.
+standby_blocker() {
+  local version="$1"
+  if license_is_community; then
+    printf 'Standby replicas need Pro. Add a key under "License / Pro".'
+  elif [ "$(live_install_method "$(deployment_name)")" != helm ]; then
+    printf 'Standby replicas need a Helm install. Choose "Switch to Helm" in the menu first.'
+  elif ! have_helm; then
+    printf 'helm is not on PATH. Install helm, then try again.'
+  elif ! standby_chart_supported "$version"; then
+    printf 'This kwatch has no standby replicas yet. Update kwatch first.'
+  else
+    return 0
+  fi
+  return 1
+}
+
+# Runs $1 standbys with the version that is installed.
+standby_apply() {
+  local replicas="$1" version="$2" deployment rc=0
+  deployment=$(deployment_name)
+  deployment_overrides_read
+  STANDBY_REPLICAS="$replicas"
+  apply_helm_release "$version" "$deployment" helm || rc=1
+  STANDBY_REPLICAS=""
+  if [ "$rc" -ne 0 ]; then
+    ui_error "❌ Could not change the standby replicas." \
+      "$(compact_reason "${LAST_COMMAND_ERROR:-no diagnostic was returned}")"
+    return 1
+  fi
+  if [ "$replicas" -eq 0 ]; then
+    ui_success "✅ Standby replicas are off. kwatch runs as one pod."
+  else
+    ui_success "✅ Standby is on: another pod keeps a full copy and takes over when the first one fails."
+  fi
+}
+
+# On a new install with Pro and a second node, one standby is on by itself.
+standby_after_install() {
+  local version
+  [ "$(standby_ready_nodes)" -ge 2 ] || return 0
+  [ "$(standby_count)" -eq 0 ] || return 0
+  version=$(installed_version)
+  standby_blocker "$version" >/dev/null || return 0
+  ui_info "🛟 Adding a standby, so kwatch keeps working when a node fails."
+  standby_apply 1 "$version" ||
+    ui_detail "  kwatch itself is running. Try again from License / Pro > Set up Pro features."
+  return 0
+}
+
+standby_flow() {
+  local version why now choice nodes
+  version=$(installed_version)
+  if ! why=$(standby_blocker "$version"); then
+    ui_warn "⚠️ $why"
+    return 0
+  fi
+  now=$(standby_count)
+  nodes=$(standby_ready_nodes)
+  ui_detail "A standby keeps a full copy of kwatch's state and takes over when the first pod or its node fails."
+  ui_detail "Each one uses its own small volume and adds almost no load on the Kubernetes API."
+  ui_info "Now: $now standby, $nodes ready nodes."
+  [ "$nodes" -ge 2 ] ||
+    ui_warn "⚠️ This cluster has one ready node, so a standby can't help when that node fails."
+  choice=$(ui_select 0 "One standby (fits most clusters)" "Two standbys" \
+    "No standby" "Back") || return 0
+  case "$choice" in
+    0|1) choice=$((choice + 1)) ;;
+    2) choice=0 ;;
+    *) return 0 ;;
+  esac
+  if [ "$choice" -eq "$now" ]; then
+    ui_info "Nothing to change."
+    return 0
+  fi
+  standby_apply "$choice" "$version" && PRO_FLOW_CHANGED=true
+  return 0
+}
+
 pro_features_flow() {
   local choice
   PRO_FLOW_CHANGED=false
   pro_version_gate || { ui_pause; return 0; }
   while true; do
     ui_screen "pro features"
-    choice=$(ui_select 0 "Single sign-on for the dashboard" "Metrics and logs" "Back") || break
+    choice=$(ui_select 0 "Single sign-on for the dashboard" "Metrics and logs" "Standby replicas" "Back") || break
     case "$choice" in
       0) pro_sso_flow; ui_pause ;;
       1) pro_obs_flow; ui_pause ;;
+      2) standby_flow; ui_pause ;;
       *) break ;;
     esac
   done

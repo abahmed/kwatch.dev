@@ -4488,15 +4488,55 @@ configure_alert_flow() {
 configure_after_install() {
   local choice
   choice=$(ask_yes_no \
-    "🛠️ Configure additional kwatch settings now? This includes all catalog settings" \
-    "y")
+    "🛠️ Change other kwatch settings now? The defaults suit most clusters" \
+    "n")
   [ "$choice" = true ] && configure_flow
   # Every install path ends here, so this is the last thing an install asks.
   license_install_prompt
   dashboard_after_install
   weekly_summary_after_install
   alert_destination_step
+  install_summary
   return 0
+}
+
+# What works now and what still needs a hand: the last thing an install says.
+# Every line is checked against the cluster, never taken from the answers given.
+install_summary() {
+  local deployment ready names
+  ui_heading "📋 Your kwatch"
+  deployment=$(deployment_name || true)
+  ready=$(kubectl -n "$NAMESPACE" get deployment "$deployment" \
+    -o 'jsonpath={.status.readyReplicas}' 2>/dev/null || true)
+  if [[ "$ready" =~ ^[1-9][0-9]*$ ]]; then
+    install_summary_line ok "Running" "watching your cluster"
+  else
+    install_summary_line bad "Running" "not ready yet; choose View status in a minute"
+  fi
+  names=$(configured_alert_providers | paste -sd, - | sed 's/,/, /g')
+  if [ -n "$names" ]; then
+    install_summary_line ok "Alerts" "set up for $names"
+  else
+    install_summary_line bad "Alerts" 'no destination; choose "Edit notification providers"'
+  fi
+  if kubelet_check_is_off; then
+    install_summary_line ok "Node stats" "read without checking certificates"
+  elif [ -z "$(kubelet_pending_requests)$(kubelet_self_signed_nodes)" ]; then
+    install_summary_line ok "Node stats" "no certificate problem found"
+  else
+    install_summary_line warn "Node stats" 'partly missing; choose "Check node stats"'
+  fi
+  dash_version_ok || return 0
+  dash_state
+  case "$DASH_STATE" in
+    off) install_summary_line warn "Dashboard" 'off; choose "Dashboard" to turn it on' ;;
+    local | shared) install_summary_line ok "Dashboard" "$(dash_state_text)" ;;
+  esac
+  return 0
+}
+
+install_summary_line() {
+  printf '  %s  %s%-11s%s %s\n' "$(ui_dot "$1")" "$UI_BOLD" "$2" "$UI_RESET" "$3" >&2
 }
 
 # The weekly summary is opt-in and off by default, so the install asks once and

@@ -98,5 +98,30 @@ else
   ok "the installer runs no privileged Pod"
 fi
 
+# ---- the last words of an install ----------------------------------------------
+summary() (
+  READY="$1" NAMES="$2" SELF="$3" DASH="$4"
+  UI_BOLD="" UI_RESET="" UI_GREEN="" UI_RED="" UI_YELLOW="" UI_BRAND=""
+  deployment_name() { printf kwatch; }
+  kubectl() { printf '%s' "$READY"; }
+  configured_alert_providers() { [ -z "$NAMES" ] || printf '%s\n' $NAMES; }
+  kubelet_check_is_off() { return 1; }
+  kubelet_pending_requests() { :; }
+  kubelet_self_signed_nodes() { printf '%s' "$SELF"; }
+  dash_version_ok() { return 0; }
+  dash_state() { DASH_STATE="$DASH"; }
+  install_summary 2>&1
+)
+GOT=$(summary 1 "slack ntfy" "" local)
+has "summary: running" "$GOT" "watching your cluster"
+has "summary: both channels" "$GOT" "set up for slack, ntfy"
+has "summary: node stats" "$GOT" "no certificate problem found"
+has "summary: dashboard" "$GOT" "on, local only"
+GOT=$(summary "" "" n1 off)
+has "summary: not ready" "$GOT" "not ready yet"
+has "summary: no channel" "$GOT" "no destination"
+has "summary: node stats missing" "$GOT" "partly missing"
+has "summary: dashboard off" "$GOT" "to turn it on"
+
 [ "$FAILS" -eq 0 ] || { printf '%s failed\n' "$FAILS" >&2; exit 1; }
 echo "PASS: kubelet certificates"

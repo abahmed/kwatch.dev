@@ -5734,6 +5734,10 @@ remove_namespaced_workload() {
   delete_owned namespace rolebinding "${RELEASE}-configmap-manager"
   delete_owned cluster clusterrolebinding "$RELEASE"
   delete_owned cluster clusterrole "$RELEASE"
+  # kwatch writes its leader Lease itself, so nothing above removes it. It goes
+  # after the Role that let kwatch write it. The chart may add "kwatch".
+  kubectl -n "$NAMESPACE" delete lease "${RELEASE}-leader" \
+    "${RELEASE}-kwatch-leader" --ignore-not-found >/dev/null 2>&1 || true
 }
 
 remove_legacy_install() {
@@ -13471,7 +13475,7 @@ uninstall_flow() {
   else
     ui_warn \
       "⚠️ This removes the kwatch workload and its configuration Secret: alert channels and their tokens."
-    ui_detail "KwatchConfig, backups, the state volume and its keys, namespace, and CRD are preserved."
+    ui_detail "KwatchConfig, settings records, backups, the state volume and its keys, namespace, and CRD are preserved."
   fi
   confirm=$(ask "Type uninstall to remove kwatch" "") || exit_expected
   [ "$confirm" = uninstall ] || { ui_warn "↩️ Cancelled."; return; }
@@ -13513,7 +13517,7 @@ uninstall_flow() {
       "✅ kwatch removed, along with its configuration, backups, cached catalogs, and state volume. The namespace and CRD remain."
   else
     ui_success \
-      "✅ kwatch workload removed. KwatchConfig, backups, the state volume and its keys, namespace, and CRD remain."
+      "✅ kwatch workload removed. KwatchConfig, settings records, backups, the state volume and its keys, namespace, and CRD remain."
   fi
 }
 

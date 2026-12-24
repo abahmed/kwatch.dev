@@ -26,7 +26,7 @@ expect {
     if {$action eq "purge"} { send "2\r" } else { send "1\r" }
     exp_continue
   }
-  -re {Change other kwatch settings now[^\n]*: $} { send "n\r"; exp_continue }
+  -re {(Change other|Configure additional) kwatch settings now[^\n]*: $} { send "n\r"; exp_continue }
   -re {Do you want to continue[^\n]*: $} { send "y\r"; exp_continue }
   -re {Configure notification providers now[^\n]*: $} { send "n\r"; exp_continue }
   -re {([0-9]+)\) [^\n]*Install kwatch[^\n]*\n[^\n]*Exit[^\n]*\n[^\n]*Choice \[[0-9]+\]: $} {

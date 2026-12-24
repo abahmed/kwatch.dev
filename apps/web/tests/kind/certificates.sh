@@ -64,14 +64,18 @@ U="system:node:$NODE"
 check "made: wrong signer" bogus signer example.test/serving "$NODE" "DNS:$NODE,IP:$IP" "$U" system:nodes
 check "made: foreign address" bogus address "$S" "$NODE" "DNS:$NODE,IP:10.99.99.99" "$U" system:nodes
 check "made: foreign name" bogus name "$S" "$NODE" "DNS:kubernetes.default.svc,IP:$IP" "$U" system:nodes
-check "made: another node's subject" bogus subject "$S" "$OTHER" "DNS:$NODE,IP:$IP" "$U" system:nodes
+# A node cannot even ask in another node's name: the API server refuses it. The
+# installer's own check of the name is covered by kubelet-certificates-test.sh.
+REFUSED=$(bogus subject "$S" "$OTHER" "DNS:$NODE,IP:$IP" "$U" system:nodes 2>&1)
+printf '%s\n' "$REFUSED"
+check "the API server refuses another node's name" grep -qiE 'forbidden|invalid|denied' <<<"$REFUSED"
 check "made: not sent by the node" bogus sender "$S" "$NODE" "DNS:$NODE,IP:$IP" someone system:nodes
 k delete clusterrolebinding bogus-csr >/dev/null
 k delete clusterrole bogus-csr >/dev/null
 
 untouched_bogus() { # label
-  eqv "$1: the five other requests are untouched" \
-    "$(requests | grep '^bogus-' | awk 'NF==2' | wc -l | tr -d ' ')" 5
+  eqv "$1: the four other requests are untouched" \
+    "$(requests | grep '^bogus-' | awk 'NF==2' | wc -l | tr -d ' ')" 4
 }
 
 # ---- answer no -------------------------------------------------------------------
@@ -92,7 +96,7 @@ APPROVE=y drive "$NS" "$REL" "$NEW" nodestats nodestats-yes; rc=$?
 eqv "yes: installer exit code" "$rc" 0
 eqv "yes: no genuine request is left waiting" "$(pending_genuine)" ""
 untouched_bogus "yes"
-for reason in 'asks for 10.99.99.99' 'asks for kubernetes.default.svc' 'in another name'; do
+for reason in 'asks for 10.99.99.99' 'asks for kubernetes.default.svc'; do
   check "yes: says why ($reason)" grep -q "$reason" "$LOGS/nodestats-yes.log"
 done
 while IFS= read -r node; do

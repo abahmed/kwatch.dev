@@ -148,8 +148,8 @@ node pool instead.
 - Config is backed up before an upgrade.
 - A failed rollout restores the previous config and attempts a rollback.
 - Optional TLS monitoring is enabled only after you approve its Secret access.
-- Uninstall preserves the CRD, configuration resource, backups, the state volume
-  and its keys, and namespace. It removes the dashboard and the configuration
+- Uninstall preserves the CRD, configuration resource, settings records,
+  backups, the state volume and its keys, and namespace. It removes the dashboard and the configuration
   Secret, which holds your alert channels.
 - An install made with Helm is removed with Helm. If `helm` isn't available, or
   another tool such as Argo CD deployed the chart, the installer says so and

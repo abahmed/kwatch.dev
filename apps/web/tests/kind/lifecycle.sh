@@ -23,8 +23,8 @@ inventory() {
 }
 
 # What may remain after each uninstall, as the installer says it.
-ALWAYS="^(namespaces\|\|$NS|serviceaccounts\|$NS\|default|configmaps\|$NS\|kube-root-ca\.crt|customresourcedefinitions[^|]*\|\|kwatchconfigs\.kwatch\.abahmed\.dev)$"
-KEPT="^(kwatchconfigs[^|]*\|$NS\|$REL|persistentvolumeclaims\|$NS\|$REL-data|persistentvolumes\|\|pvc-.*|secrets\|$NS\|($REL-config-backup.*|$REL-(digest|state)-key|$REL-license-instance))$"
+ALWAYS="^(namespaces\|\|$NS|serviceaccounts\|$NS\|default|configmaps\|$NS\|kube-root-ca\.crt|customresourcedefinitions[^|]*\|\|kwatchconfigs\.kwatch\.abahmed\.dev|apiservices[^|]*\|\|v[^.|]*\.kwatch\.abahmed\.dev)$"
+KEPT="^(kwatchconfigs[^|]*\|$NS\|$REL|persistentvolumeclaims\|$NS\|$REL-data|persistentvolumes\|\|pvc-.*|configmaps\|$NS\|$REL-(deployment-overrides|manager-state)|secrets\|$NS\|($REL-config-backup.*|$REL-(digest|state)-key|$REL-license-instance))$"
 
 left_over() { # allowed-pattern
   LC_ALL=C comm -13 "$LOGS/before.inv" <(inventory) | grep -Ev "$1" || true

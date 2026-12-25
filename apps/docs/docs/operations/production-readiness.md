@@ -8,20 +8,20 @@ keywords: [kwatch, production, readiness, failover, health, persistence, Kuberne
 
 # Production readiness
 
-kwatch is designed for a Kubernetes-native, single-writer operating model. Use this page to decide whether an installation is ready for the workload it monitors and to choose the right signal when something fails. It is an operations reference, not a promise of high availability.
+kwatch is designed for a Kubernetes-native, single-writer operating model. Use this page to decide whether an installation is ready for the workload it monitors and to choose the right signal when something fails. It is an operations reference.
 
 ## Supported operating model
 
-- kwatch runs **one replica** with the `Recreate` strategy.
+- By default kwatch runs **one replica** with the `Recreate` strategy.
 - With Pro, state lives in a database file on a `ReadWriteOnce` PVC mounted at `/var/lib/kwatch`. Community keeps state in memory.
-- A Kubernetes Lease is only a **lock**: it stops two processes from writing the volume at once. There is no second Pod and no kwatch self-failover; if the Pod or its node fails, Kubernetes restarts it.
-- There is no high availability in v1, in Community or Pro. See [Replication and failover](/operations/replication-and-failover) and [Is kwatch working?](/operations/is-kwatch-working).
+- A Kubernetes Lease is only a **lock**: it stops two processes from writing the volume at once. If the Pod or its node fails, Kubernetes restarts it.
+- <span className="kw-pro">Pro</span> adds [standby replicas](/operations/replication-and-failover#standby-replicas): a second pod with a live copy of the state that takes over when the first one is gone. See [Replication and failover](/operations/replication-and-failover) and [Is kwatch working?](/operations/is-kwatch-working).
 
 Notification delivery is at least once, not exactly once; provider retries and a restart can produce a duplicate.
 
 ## Operational targets
 
-Initial targets for normal cluster conditions, not guarantees: readiness within 120 seconds after a healthy startup, and graceful shutdown within 45 seconds (the deployment allows 60 seconds). After a hard node failure, plan for up to about 7 to 8 minutes without monitoring (see [Replication and failover](/operations/replication-and-failover#node-failure-the-real-monitoring-gap)).
+Initial targets for normal cluster conditions, not guarantees: readiness within 120 seconds after a healthy startup, and graceful shutdown within 45 seconds (the deployment allows 60 seconds). With one replica, plan for up to about 7 to 8 minutes without monitoring after a hard node failure; with a standby, under a minute (see [Replication and failover](/operations/replication-and-failover#node-failure-the-real-monitoring-gap)).
 
 ## Health signals
 

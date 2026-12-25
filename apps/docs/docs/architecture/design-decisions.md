@@ -1,7 +1,7 @@
 ---
 sidebar_position: 6
 title: Design Decisions
-description: why kwatch uses informers, one decision loop, a state lock instead of failover, a local state file, and deterministic root cause
+description: why kwatch uses informers, one decision loop, a state lock, a local state file, and deterministic root cause
 keywords: [kwatch, kubernetes, architecture, design decisions, informers, state lock, root cause]
 pagination_prev: architecture/data-flow
 ---
@@ -21,15 +21,20 @@ in ConfigMaps. The Community edition keeps state in memory. This keeps the
 deployment small while making recovery explicit instead of pretending that the
 process is stateless.
 
-## Why one replica and a state lock?
+## Why one pod decides, and a state lock?
 
-kwatch runs one replica with the `Recreate` strategy. A Kubernetes Lease is
-only a lock: it stops two processes from writing the state volume at once,
-which can happen briefly when a node is cut off from the network and
+One pod watches the cluster, decides and sends, so there is one view of the
+cluster and one decision for each problem. By default it is the only pod, with
+the `Recreate` strategy, and Kubernetes restarts it when it fails. A Kubernetes
+Lease is the lock: it stops two processes from writing the state volume at
+once, which can happen briefly when a node is cut off from the network and
 Kubernetes starts a replacement elsewhere. The state file is also fenced by an
-epoch counter that only the Lease holder claims. There is no second Pod and no
-kwatch self-failover; Kubernetes restarts the Pod and kwatch resumes from the
-volume. There is no high availability in v1. Notification
+epoch counter that only the Lease holder claims.
+
+With Pro, [standby replicas](/operations/replication-and-failover#standby-replicas) keep a
+live copy of the state and take over when that pod is gone. They copy the state
+as it is written instead of deciding for themselves, so a new primary goes on
+from the same point and the API server serves one watcher. Notification
 delivery is at least once, not exactly once.
 
 ## Why informer-based, not polling?

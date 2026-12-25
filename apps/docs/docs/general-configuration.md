@@ -218,9 +218,45 @@ SNS and Splunk HEC receive them as informational.
 kwatch reads node stats directly from each kubelet over HTTPS (node
 `InternalIP`, kubelet port, default 10250), so the kwatch Pod must reach
 every node on that port. It needs `get` on `nodes/stats` and `nodes/metrics`;
-`nodes/proxy` is not used or granted. If you use a NetworkPolicy, allow egress
+`nodes/proxy` is not used or granted. When a kubelet cannot be read and the
+cluster runs metrics-server, container CPU and memory come from there instead. If you use a NetworkPolicy, allow egress
 to TCP 10250 on the nodes (the chart's default policy does this through
 `networkPolicy.kubeletPort` and `networkPolicy.kubeletCIDRs`).
+
+## 🔎 What kwatch reads by itself {#what-kwatch-reads}
+
+These need no setting and nothing to install. Each is used when it is there
+and silent when it is not; a read that is refused or blocked drops only the
+findings that need it.
+
+| Source | What kwatch learns from it |
+|:---|---|
+| kube-proxy's health page on every node (TCP 10256) | A node whose kube-proxy stopped or no longer updates its rules, where later Service changes are lost |
+| Metrics of the cluster DNS pods (TCP 9153) | Slow answers, `SERVFAIL` rates, and a resolver DNS forwards to that is slow or fails its health check |
+| Metrics of ingress and gateway pods (ingress-nginx, Traefik, Istio and Envoy Gateway) | How many requests to a Service fail and how long they take. Failed requests become an alert only when no pod is behind the Service, or when they began right after the gateway's configuration was edited |
+| Metrics of databases, caches and queues: the exporters of MySQL, PostgreSQL, Redis, MongoDB and Kafka, and RabbitMQ's own page | Why a store turns its callers away: it is read-only, or its connections or memory are used up, a save or replica link failed, or publishers are held back. It raises no alert by itself; it is used only when a caller fails with that same refusal |
+| Routes in the ConfigMap of a gateway run as a plain workload (nginx, HAProxy, Caddy, Spring Cloud Gateway) | Which Services the gateway sends traffic to, so a routed workload at zero replicas is reported as one behind an Ingress is. Only the Service names are kept |
+| Policies of Istio, Linkerd and Cilium | Whether a written rule denies a call that fails. Only a rule that denies that exact call is named; anything kwatch cannot decide is left out |
+| KEDA triggers, and queue names in plain environment values and flags | Which queue a workload reads, so its backlog can be looked up in the metrics backend below |
+
+When a call to a Service fails, kwatch also tests the path to it once from its
+own Pod: the name, the Service's address, and up to four of its Ready pods.
+Each test is one DNS lookup or one TCP connection that sends nothing. It is
+skipped when a NetworkPolicy restricts one of those pods, or when the Service
+has the `kwatch.dev/skip-probe: "true"` annotation.
+
+With a NetworkPolicy of your own, allow egress to TCP 10256 on the nodes (the
+chart's policy does this through `networkPolicy.kubeProxyHealthPort`) and to
+the metrics ports of your gateway and exporter pods.
+
+### Slow services
+
+kwatch notices a Service that became slow when its gateway, or the application
+itself, publishes standard request-duration histograms. An application is read
+when its pods carry the `prometheus.io/scrape: "true"` annotation. It alerts
+when most requests stay slow for several readings in a row, they were fast
+before, and kwatch can read the cause directly. A slow Service without a known
+cause is shown on the dashboard only.
 
 ## 💓 Health checks
 

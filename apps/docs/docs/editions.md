@@ -26,6 +26,7 @@ access, Pro is $49 per cluster per month, announced in advance.
 | Analysis | What is failing and the type of cause, never the object | The exact cause, full proof, shared-factor suspects, who changed what, impact, redacted log excerpts, fix commands and recurrence lines ("the third time this week") |
 | Incidents | Basic dedup and noise control, state in memory | Flapping detection, startup summary, state kept on disk across restarts, changes made while kwatch was down, gap report |
 | Delivery | 1 provider, namespace filters and silences | All providers, routing by scope, threads, text templates, audit log |
+| Failover | Kubernetes restarts the pod | [Standby replicas](/operations/replication-and-failover#standby-replicas) that take over with the whole state |
 | Operations | RBAC audit, secret redaction, health | Prometheus `/metrics`, `/status` (text and JSON), severity overrides, maintenance holds, runbook links, heartbeat, flight recorder and `replay-export` |
 | Dashboard | None | Read-only web dashboard, with browser notifications (Web Push) when it is closed, and [single sign-on](/dashboard-sso) |
 | Context | None | [Metrics and logs](/observability) in the incident (on by default on Pro, off with `observability.disabled`), who changed it (author and a link to the commit or GitOps application), a runbook link on every cause, maintenance holds for planned work |

@@ -29,6 +29,12 @@ alert:
     chatId: "YOUR_CHAT_ID"
 ```
 
+## One message per incident <span className="kw-pro">Pro</span> {#one-message}
+
+Updates and the resolve edit the incident's message, silently. An incident that
+becomes urgent, or fails again after its resolve, is a new message that replies
+to the first.
+
 ## Routing <span className="kw-pro">Pro</span>
 
 ```yaml

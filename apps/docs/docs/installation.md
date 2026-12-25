@@ -46,7 +46,9 @@ The default installation runs one small Pod with its state on a 2Gi volume
 (set `KWATCH_STORAGE=emptydir` to skip the volume). The [pod](/glossary#pod) reads cluster
 resources through Kubernetes [RBAC](/glossary#rbac), and the manager applies the required
 permissions. TLS monitoring needs additional Secret access and is off by
-default. kwatch runs as one pod; there is no high availability in v1.
+default. With Pro you can add
+[standby replicas](/operations/replication-and-failover#standby-replicas) that take
+over when that Pod or its node fails.
 
 ## 🚀 Run the installer {#-run-the-installer}
 

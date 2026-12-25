@@ -392,5 +392,14 @@
     "description": "Sign in to the dashboard with an OpenID Connect provider or an authenticating proxy",
     "deps": [],
     "tier": "pro"
+  },
+  {
+    "id": "lifecycle.standby",
+    "lifecycle": "startup",
+    "description": "Keep copies of the state on standby replicas that take over",
+    "deps": [
+      "incidents.state"
+    ],
+    "tier": "pro"
   }
 ]

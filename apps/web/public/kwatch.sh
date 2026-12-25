@@ -4934,23 +4934,25 @@ sha256_of_file() {
 # LAST_COMMAND_ERROR set on a mismatch, a missing entry, a failed signature
 # or when the checksums cannot be fetched: those are never skipped. A release
 # without SHA256SUMS fails when non-interactive unless KWATCH_ALLOW_UNVERIFIED=1.
+# The fifth argument names another checksum file of the release.
 verify_release_file() {
   local version="$1" repo_path="$2" file="$3" optional="${4:-}"
+  local sums_name="${5:-SHA256SUMS}"
   local sums bundle code expected actual
   sums=$(mktemp) || return 1
   bundle=$(mktemp) || { rm -f "$sums"; return 1; }
   code=$(curl -sSL --retry 3 --retry-delay 2 --connect-timeout 10 \
     -o "$sums" -w '%{http_code}' \
-    "$RELEASE_DOWNLOAD_URL/$version/SHA256SUMS" 2>/dev/null) || code=000
+    "$RELEASE_DOWNLOAD_URL/$version/$sums_name" 2>/dev/null) || code=000
   case "$code" in
     200) ;;
     404)
       rm -f "$sums" "$bundle"
       if [ "$optional" = optional ]; then
-        ui_detail "ℹ️ $version publishes no SHA256SUMS, so $repo_path was not checked."
+        ui_detail "ℹ️ $version publishes no $sums_name, so $repo_path was not checked."
         return 0
       fi
-      ui_warn "⚠️ $version publishes no SHA256SUMS, so $repo_path cannot be verified."
+      ui_warn "⚠️ $version publishes no $sums_name, so $repo_path cannot be verified."
       ui_detail "   Releases from v1.0.0-rc.20 on are checksummed; older ones are not."
       if [ -t 0 ]; then
         if ! confirm_action "Continue without verification" "n"; then
@@ -4958,14 +4960,14 @@ verify_release_file() {
           return 1
         fi
       elif [ "${KWATCH_ALLOW_UNVERIFIED:-}" != "1" ]; then
-        LAST_COMMAND_ERROR="$version publishes no SHA256SUMS and this run is non-interactive, so $repo_path was not applied. Set KWATCH_ALLOW_UNVERIFIED=1 to install without verification."
+        LAST_COMMAND_ERROR="$version publishes no $sums_name and this run is non-interactive, so $repo_path was not applied. Set KWATCH_ALLOW_UNVERIFIED=1 to install without verification."
         return 1
       fi
       return 0
       ;;
     *)
       rm -f "$sums" "$bundle"
-      LAST_COMMAND_ERROR="could not fetch SHA256SUMS for $version (HTTP $code); refusing to apply an unverified $repo_path"
+      LAST_COMMAND_ERROR="could not fetch $sums_name for $version (HTTP $code); refusing to apply an unverified $repo_path"
       return 1
       ;;
   esac
@@ -4973,18 +4975,18 @@ verify_release_file() {
     '$2 == path || $2 == "*" path { print $1; exit }' "$sums")
   if [ -z "$expected" ] && [ "$optional" = optional ]; then
     rm -f "$sums" "$bundle"
-    ui_detail "ℹ️ SHA256SUMS for $version does not list $repo_path, so it was not checked."
+    ui_detail "ℹ️ $sums_name for $version does not list $repo_path, so it was not checked."
     return 0
   fi
   if [[ ! "$expected" =~ ^[0-9a-fA-F]{64}$ ]]; then
     rm -f "$sums" "$bundle"
-    LAST_COMMAND_ERROR="SHA256SUMS for $version has no valid entry for $repo_path"
+    LAST_COMMAND_ERROR="$sums_name for $version has no valid entry for $repo_path"
     return 1
   fi
   if have_command cosign; then
     code=$(curl -sSL --retry 3 --retry-delay 2 --connect-timeout 10 \
       -o "$bundle" -w '%{http_code}' \
-      "$RELEASE_DOWNLOAD_URL/$version/SHA256SUMS.sigstore.json" \
+      "$RELEASE_DOWNLOAD_URL/$version/$sums_name.sigstore.json" \
       2>/dev/null) || code=000
     if [ "$code" = 200 ]; then
       if ! cosign verify-blob --bundle "$bundle" \
@@ -4992,19 +4994,19 @@ verify_release_file() {
         --certificate-identity-regexp='^https://github.com/abahmed/kwatch/.github/workflows/publish.yml@' \
         "$sums" >/dev/null 2>&1; then
         rm -f "$sums" "$bundle"
-        LAST_COMMAND_ERROR="the cosign signature on SHA256SUMS for $version did not verify"
+        LAST_COMMAND_ERROR="the cosign signature on $sums_name for $version did not verify"
         return 1
       fi
     elif [ "$(compare_release_versions "$version" v1.0.0-rc.20)" != -1 ] \
       && [ "${KWATCH_ALLOW_UNVERIFIED:-}" != "1" ]; then
       rm -f "$sums" "$bundle"
-      LAST_COMMAND_ERROR="$version has no cosign signature for SHA256SUMS, so $repo_path was not applied. Set KWATCH_ALLOW_UNVERIFIED=1 to continue on SHA-256 only."
+      LAST_COMMAND_ERROR="$version has no cosign signature for $sums_name, so $repo_path was not applied. Set KWATCH_ALLOW_UNVERIFIED=1 to continue on SHA-256 only."
       return 1
     else
-      ui_warn "⚠️ No signature was published for SHA256SUMS of $version; checking SHA-256 only."
+      ui_warn "⚠️ No signature was published for $sums_name of $version; checking SHA-256 only."
     fi
   else
-    ui_detail "ℹ️ cosign is not installed, so the SHA256SUMS signature was not checked (SHA-256 only)."
+    ui_detail "ℹ️ cosign is not installed, so the $sums_name signature was not checked (SHA-256 only)."
   fi
   rm -f "$sums" "$bundle"
   actual=$(sha256_of_file "$file") || {
@@ -5016,7 +5018,7 @@ verify_release_file() {
     LAST_COMMAND_ERROR="checksum mismatch for $repo_path at $version: expected $expected, got $actual. Nothing was applied."
     return 1
   fi
-  ui_detail "🔐 Verified $repo_path ($version) against SHA256SUMS."
+  ui_detail "🔐 Verified $repo_path ($version) against $sums_name."
   return 0
 }
 
@@ -6960,14 +6962,33 @@ helm_adopt_revert() {
   done <"$record"
 }
 
+# Downloads the chart of release $1 into folder $2 and checks it against the
+# release's signed checksums. Helm then installs that file, so the chart that
+# was checked is the chart that is applied. Sets HELM_CHART_FILE.
+HELM_CHART_FILE=""
+helm_fetch_chart() {
+  local version="$1" dir="$2" name out
+  name="$HELM_CHART_NAME-${version#v}.tgz"
+  HELM_CHART_FILE=""
+  out=$(helm pull "$HELM_CHART_NAME" --repo "$HELM_REPO_URL" \
+    --version "${version#v}" --destination "$dir" 2>&1) &&
+    [ -s "$dir/$name" ] || {
+    LAST_COMMAND_ERROR="helm could not download chart ${version#v} from $HELM_REPO_URL: $(compact_reason "$out")"
+    return 1
+  }
+  verify_release_file "$version" "$name" "$dir/$name" "" \
+    "kwatch-$version-SHA256SUMS" || return 1
+  HELM_CHART_FILE="$dir/$name"
+}
+
 # Adopts every existing object the chart will render, and refuses when the
 # state volume is not one of them: a switch must not leave the claim behind.
 helm_adopt_existing() {
   local hvals="$1" chartver="$2" record="$3" rendered kind name ns pvc_seen=false
-  rendered=$(helm template "$RELEASE" "$HELM_CHART_NAME" \
-    --repo "$HELM_REPO_URL" --version "$chartver" --namespace "$NAMESPACE" \
+  rendered=$(helm template "$RELEASE" "$HELM_CHART_FILE" \
+    --namespace "$NAMESPACE" \
     -f "$hvals" 2>&1) || {
-    LAST_COMMAND_ERROR="helm could not render chart $chartver from $HELM_REPO_URL: $(compact_reason "$rendered")"
+    LAST_COMMAND_ERROR="helm could not render chart $chartver: $(compact_reason "$rendered")"
     return 1
   }
   while IFS='|' read -r kind name ns; do
@@ -7034,7 +7055,7 @@ helm_replace_workload() {
 
 apply_helm_release() {
   local version="$1" inst="$2" existing_method="$3"
-  local hvals record chartver deployment out
+  local hvals record chartver chartdir deployment out
   chartver="${version#v}"
   have_helm || {
     LAST_COMMAND_ERROR="helm is not on PATH"
@@ -7042,13 +7063,14 @@ apply_helm_release() {
   }
   hvals=$(mktemp) || return 1
   record=$(mktemp) || return 1
-  trap 'rm -f "${hvals:-}" "${hvals:-}.deployment" "${record:-}" 2>/dev/null || true' RETURN
+  chartdir=$(mktemp -d) || return 1
+  trap 'rm -f "${hvals:-}" "${hvals:-}.deployment" "${record:-}" 2>/dev/null || true; [ -z "${chartdir:-}" ] || rm -rf "$chartdir"' RETURN
+  helm_fetch_chart "$version" "$chartdir" || return 1
   helm_write_values "$hvals" "$version" "$existing_method" "$inst"
   if [ "$existing_method" != helm ] && [ -n "$inst" ]; then
     helm_adopt_existing "$hvals" "$chartver" "$record" || return 1
   fi
-  local -a args=(upgrade --install "$RELEASE" "$HELM_CHART_NAME"
-    --repo "$HELM_REPO_URL" --version "$chartver"
+  local -a args=(upgrade --install "$RELEASE" "$HELM_CHART_FILE"
     --namespace "$NAMESPACE" -f "$hvals" --wait --timeout 5m)
   [ "$existing_method" != helm ] || args+=(--reset-then-reuse-values)
   # Helm 4 applies server-side and refuses objects another manager (kubectl)

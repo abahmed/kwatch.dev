@@ -40,6 +40,10 @@ For each file it fetches from a release, the installer:
 `deploy/deploy-no-secrets.yaml`, `deploy/crd.yaml` and the configuration,
 feature and provider catalogs (`deploy/*-catalog.tsv`).
 
+For a Helm install, the installer downloads the chart first and checks it the
+same way against `kwatch-<version>-SHA256SUMS` and its signature. Helm then
+installs that checked file.
+
 What happens depends on `cosign` and the bundle:
 
 | Case | Result |

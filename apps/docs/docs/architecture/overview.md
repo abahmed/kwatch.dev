@@ -72,11 +72,11 @@ detectors, full proof, who changed what, impact and log excerpts, routing,
 threads, templates, and persistence on disk. Pro is free during
 early access.
 
-## One replica and a state lock
+## One deciding pod and a state lock
 
-kwatch runs as one replica with the `Recreate` strategy. A Kubernetes Lease is
-only a lock that guards the state volume; there is no second Pod and no
-self-failover. See [Replication and failover](/operations/replication-and-failover).
+One pod watches, decides and sends, and a Kubernetes Lease guards its state
+volume. Pro can add standby replicas that keep a live copy of the state and take
+over when that pod is gone. See [Replication and failover](/operations/replication-and-failover).
 
 Continue reading to explore each package, the end-to-end data flow, and the
 design decisions that shaped kwatch.

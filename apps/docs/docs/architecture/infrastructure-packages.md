@@ -1,7 +1,7 @@
 ---
 sidebar_position: 4
 title: Infrastructure Packages
-description: How kwatch stores state in one file, serves its endpoints, uses a single replica with a state lock, and guarantees at-least-once delivery.
+description: How kwatch stores state in one file, serves its endpoints, uses one deciding pod with a state lock, and guarantees at-least-once delivery.
 keywords: [kwatch, kubernetes, architecture, infrastructure, storage, health, metrics, state lock]
 pagination_prev: architecture/correlation-and-alerting
 pagination_next: architecture/data-flow
@@ -81,19 +81,23 @@ or user-facing API endpoints.
 | `/status` (Pro, opt-in with `healthCheck.statusEndpoint`) | Read-only "what is wrong right now": incidents, control plane, upgrade readiness, zones, coverage gaps, the per-rule cause self-check and what kwatch could not explain. Text, or JSON with `?format=json`. |
 | `/metrics` | Prometheus metrics with bounded labels. |
 
-## One replica and a state lock
+## One deciding pod and a state lock
 
-kwatch runs as one replica with the `Recreate` strategy. The state volume is
-a PVC. A Kubernetes Lease is only a lock: it guards the state volume during
+kwatch runs as one replica with the `Recreate` strategy by default. The state
+volume is a PVC. A Kubernetes Lease is a lock: it guards the state volume during
 a rollout or a node move. The state file is fenced by its own epoch counter,
 which only the state lock holder claims. The application supervisor starts
 the components when the pod holds the state lock and stops them when it is
 lost. A required component that fails or stalls removes readiness and the pod
-restarts. There is no second replica and no self-failover: if the pod or its
-node fails, Kubernetes restarts it and kwatch resumes from the volume. The
-lock is still needed with one replica, because an old pod on a node cut off
-from the network can run beside its replacement for a while; see
+restarts, and kwatch resumes from the volume. The lock is needed with one
+replica too, because an old pod on a node cut off from the network can run
+beside its replacement for a while; see
 [Production operations](/operations/production-readiness).
+
+[Standby replicas](/operations/replication-and-failover#standby-replicas) <span className="kw-pro">Pro</span>
+are more pods, each with its own volume. Every write to the primary's state file
+is numbered and sent to them over mutual TLS as it was made, and one of them
+takes the Lease when the primary is gone.
 
 ## Delivery guarantee
 

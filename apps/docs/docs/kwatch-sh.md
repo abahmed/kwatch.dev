@@ -111,6 +111,34 @@ Community needs no key. For [Pro](/editions) open **License / Pro**:
 The key is kept across upgrades and travels with configuration backups. See
 [License](/license) for how to get a key.
 
+## 📈 Node stats
+
+kwatch reads disk, volume, memory and CPU use from the kubelet on each node, and
+only from a kubelet whose certificate the cluster signed. Clusters made with
+kubeadm or kind usually start with self-signed ones. After an install, and from
+**Check node stats** in the menu, the manager names those nodes and shows the
+steps. It never changes a node itself.
+
+On each node:
+
+1. Add `serverTLSBootstrap: true` to `/var/lib/kubelet/config.yaml`.
+2. Restart the kubelet: `sudo systemctl restart kubelet`. Running Pods keep
+   running.
+
+Then open **Check node stats** again. It checks each certificate request: that
+the node sent it, in its own name, for a server certificate only, and only for
+its own addresses. After you say yes, it approves the ones that pass. Do this
+soon after the restart: until the request is approved, `kubectl logs` and
+`kubectl exec` don't work on that node.
+
+With kubeadm, add the same line to the `kubelet-config` ConfigMap in
+`kube-system`, so new nodes and upgrades keep it. Kubernetes sends a new request
+when a node joins and before a certificate ends, usually once a year; approve it
+from the same menu entry.
+
+On nodes your cloud manages, turn on kubelet serving certificate rotation in the
+node pool instead.
+
 ## 🔐 What the manager protects
 
 - Credentials go into a Secret, not a ConfigMap.
@@ -120,7 +148,12 @@ The key is kept across upgrades and travels with configuration backups. See
 - Config is backed up before an upgrade.
 - A failed rollout restores the previous config and attempts a rollback.
 - Optional TLS monitoring is enabled only after you approve its Secret access.
-- Uninstall preserves the CRD, configuration resource, backups, and namespace.
+- Uninstall preserves the CRD, configuration resource, settings records,
+  backups, the state volume and its keys, and namespace. It removes the dashboard and the configuration
+  Secret, which holds your alert channels.
+- An install made with Helm is removed with Helm. If `helm` isn't available, or
+  another tool such as Argo CD deployed the chart, the installer says so and
+  removes nothing.
 
 ## Full cleanup
 

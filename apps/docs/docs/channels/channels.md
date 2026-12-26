@@ -100,10 +100,31 @@ alert:
 - 🔁 **Retry** tries temporary failures again, such as timeouts and server errors.
 - 🆘 **Fallback** sends to another configured provider when the first one fails.
 - 📏 **Compact** reduces message size when your channel has strict limits.
-- 🧵 **Threads** (<span className="kw-pro">Pro</span>) keep Slack updates together when using a bot token.
+- 🧵 **One conversation per incident** (<span className="kw-pro">Pro</span>): Slack with a bot token keeps updates in a thread; Telegram and Discord edit the first message, silently.
 
 Invalid requests and bad credentials are not retried forever. They are reported
 so you can fix the provider configuration.
+
+## 📬 Several channels of one provider <span className="kw-pro">Pro</span> {#several-channels}
+
+Add a label after the provider's name to send to more than one channel of the
+same provider. Each entry has its own credentials, routes and limits:
+
+```yaml
+alert:
+  slack:
+    webhook: "${file:/config/slack-ours}"
+  slack/customer-a:
+    webhook: "${file:/config/slack-customer-a}"
+    routes:
+      - namespaces: ["customer-a"]
+```
+
+- The label has at most 40 lower-case letters, digits and dashes. It works for
+  every provider: `teams/platform`, `pagerduty/ops`, `email/managers`.
+- Use the full name wherever a setting names a channel, such as
+  `fallback: slack/customer-a`.
+- Without `routes`, a channel gets every alert.
 
 ## 🔐 Keep credentials safe
 

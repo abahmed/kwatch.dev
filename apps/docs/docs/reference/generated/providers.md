@@ -351,6 +351,7 @@ generated: true
 | Field | Type | Required | Secret | Default | Description |
 | --- | --- | --- | --- | --- | --- |
 | `integrationKey` | string | true | true | `` | PagerDuty integration key |
+| `region` | string | false | false | `` | Service region: us (default) or eu |
 | `routes` | json | false | false | `` | Optional JSON route filters. |
 | `retry.maxAttempts` | integer | false | false | `` | Optional maximum retry attempts. |
 | `retry.delay` | string | false | false | `` | Optional retry delay, for example 5s. |

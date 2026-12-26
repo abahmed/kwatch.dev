@@ -4488,15 +4488,56 @@ configure_alert_flow() {
 configure_after_install() {
   local choice
   choice=$(ask_yes_no \
-    "🛠️ Configure additional kwatch settings now? This includes all catalog settings" \
-    "y")
+    "🛠️ Change other kwatch settings now? The defaults suit most clusters" \
+    "n")
   [ "$choice" = true ] && configure_flow
   # Every install path ends here, so this is the last thing an install asks.
   license_install_prompt
+  standby_after_install
   dashboard_after_install
   weekly_summary_after_install
   alert_destination_step
+  install_summary
   return 0
+}
+
+# What works now and what still needs a hand: the last thing an install says.
+# Every line is checked against the cluster, never taken from the answers given.
+install_summary() {
+  local deployment ready names
+  ui_heading "📋 Your kwatch"
+  deployment=$(deployment_name || true)
+  ready=$(kubectl -n "$NAMESPACE" get deployment "$deployment" \
+    -o 'jsonpath={.status.readyReplicas}' 2>/dev/null || true)
+  if [[ "$ready" =~ ^[1-9][0-9]*$ ]]; then
+    install_summary_line ok "Running" "watching your cluster"
+  else
+    install_summary_line bad "Running" "not ready yet; choose View status in a minute"
+  fi
+  names=$(configured_alert_providers | paste -sd, - | sed 's/,/, /g')
+  if [ -n "$names" ]; then
+    install_summary_line ok "Alerts" "set up for $names"
+  else
+    install_summary_line bad "Alerts" 'no destination; choose "Edit notification providers"'
+  fi
+  if kubelet_check_is_off; then
+    install_summary_line ok "Node stats" "read without checking certificates"
+  elif [ -z "$(kubelet_pending_requests)$(kubelet_self_signed_nodes)" ]; then
+    install_summary_line ok "Node stats" "no certificate problem found"
+  else
+    install_summary_line warn "Node stats" 'partly missing; choose "Check node stats"'
+  fi
+  dash_version_ok || return 0
+  dash_state
+  case "$DASH_STATE" in
+    off) install_summary_line warn "Dashboard" 'off; choose "Dashboard" to turn it on' ;;
+    local | shared) install_summary_line ok "Dashboard" "$(dash_state_text)" ;;
+  esac
+  return 0
+}
+
+install_summary_line() {
+  printf '  %s  %s%-11s%s %s\n' "$(ui_dot "$1")" "$UI_BOLD" "$2" "$UI_RESET" "$3" >&2
 }
 
 # The weekly summary is opt-in and off by default, so the install asks once and
@@ -4893,23 +4934,25 @@ sha256_of_file() {
 # LAST_COMMAND_ERROR set on a mismatch, a missing entry, a failed signature
 # or when the checksums cannot be fetched: those are never skipped. A release
 # without SHA256SUMS fails when non-interactive unless KWATCH_ALLOW_UNVERIFIED=1.
+# The fifth argument names another checksum file of the release.
 verify_release_file() {
   local version="$1" repo_path="$2" file="$3" optional="${4:-}"
+  local sums_name="${5:-SHA256SUMS}"
   local sums bundle code expected actual
   sums=$(mktemp) || return 1
   bundle=$(mktemp) || { rm -f "$sums"; return 1; }
   code=$(curl -sSL --retry 3 --retry-delay 2 --connect-timeout 10 \
     -o "$sums" -w '%{http_code}' \
-    "$RELEASE_DOWNLOAD_URL/$version/SHA256SUMS" 2>/dev/null) || code=000
+    "$RELEASE_DOWNLOAD_URL/$version/$sums_name" 2>/dev/null) || code=000
   case "$code" in
     200) ;;
     404)
       rm -f "$sums" "$bundle"
       if [ "$optional" = optional ]; then
-        ui_detail "ℹ️ $version publishes no SHA256SUMS, so $repo_path was not checked."
+        ui_detail "ℹ️ $version publishes no $sums_name, so $repo_path was not checked."
         return 0
       fi
-      ui_warn "⚠️ $version publishes no SHA256SUMS, so $repo_path cannot be verified."
+      ui_warn "⚠️ $version publishes no $sums_name, so $repo_path cannot be verified."
       ui_detail "   Releases from v1.0.0-rc.20 on are checksummed; older ones are not."
       if [ -t 0 ]; then
         if ! confirm_action "Continue without verification" "n"; then
@@ -4917,14 +4960,14 @@ verify_release_file() {
           return 1
         fi
       elif [ "${KWATCH_ALLOW_UNVERIFIED:-}" != "1" ]; then
-        LAST_COMMAND_ERROR="$version publishes no SHA256SUMS and this run is non-interactive, so $repo_path was not applied. Set KWATCH_ALLOW_UNVERIFIED=1 to install without verification."
+        LAST_COMMAND_ERROR="$version publishes no $sums_name and this run is non-interactive, so $repo_path was not applied. Set KWATCH_ALLOW_UNVERIFIED=1 to install without verification."
         return 1
       fi
       return 0
       ;;
     *)
       rm -f "$sums" "$bundle"
-      LAST_COMMAND_ERROR="could not fetch SHA256SUMS for $version (HTTP $code); refusing to apply an unverified $repo_path"
+      LAST_COMMAND_ERROR="could not fetch $sums_name for $version (HTTP $code); refusing to apply an unverified $repo_path"
       return 1
       ;;
   esac
@@ -4932,18 +4975,18 @@ verify_release_file() {
     '$2 == path || $2 == "*" path { print $1; exit }' "$sums")
   if [ -z "$expected" ] && [ "$optional" = optional ]; then
     rm -f "$sums" "$bundle"
-    ui_detail "ℹ️ SHA256SUMS for $version does not list $repo_path, so it was not checked."
+    ui_detail "ℹ️ $sums_name for $version does not list $repo_path, so it was not checked."
     return 0
   fi
   if [[ ! "$expected" =~ ^[0-9a-fA-F]{64}$ ]]; then
     rm -f "$sums" "$bundle"
-    LAST_COMMAND_ERROR="SHA256SUMS for $version has no valid entry for $repo_path"
+    LAST_COMMAND_ERROR="$sums_name for $version has no valid entry for $repo_path"
     return 1
   fi
   if have_command cosign; then
     code=$(curl -sSL --retry 3 --retry-delay 2 --connect-timeout 10 \
       -o "$bundle" -w '%{http_code}' \
-      "$RELEASE_DOWNLOAD_URL/$version/SHA256SUMS.sigstore.json" \
+      "$RELEASE_DOWNLOAD_URL/$version/$sums_name.sigstore.json" \
       2>/dev/null) || code=000
     if [ "$code" = 200 ]; then
       if ! cosign verify-blob --bundle "$bundle" \
@@ -4951,19 +4994,19 @@ verify_release_file() {
         --certificate-identity-regexp='^https://github.com/abahmed/kwatch/.github/workflows/publish.yml@' \
         "$sums" >/dev/null 2>&1; then
         rm -f "$sums" "$bundle"
-        LAST_COMMAND_ERROR="the cosign signature on SHA256SUMS for $version did not verify"
+        LAST_COMMAND_ERROR="the cosign signature on $sums_name for $version did not verify"
         return 1
       fi
     elif [ "$(compare_release_versions "$version" v1.0.0-rc.20)" != -1 ] \
       && [ "${KWATCH_ALLOW_UNVERIFIED:-}" != "1" ]; then
       rm -f "$sums" "$bundle"
-      LAST_COMMAND_ERROR="$version has no cosign signature for SHA256SUMS, so $repo_path was not applied. Set KWATCH_ALLOW_UNVERIFIED=1 to continue on SHA-256 only."
+      LAST_COMMAND_ERROR="$version has no cosign signature for $sums_name, so $repo_path was not applied. Set KWATCH_ALLOW_UNVERIFIED=1 to continue on SHA-256 only."
       return 1
     else
-      ui_warn "⚠️ No signature was published for SHA256SUMS of $version; checking SHA-256 only."
+      ui_warn "⚠️ No signature was published for $sums_name of $version; checking SHA-256 only."
     fi
   else
-    ui_detail "ℹ️ cosign is not installed, so the SHA256SUMS signature was not checked (SHA-256 only)."
+    ui_detail "ℹ️ cosign is not installed, so the $sums_name signature was not checked (SHA-256 only)."
   fi
   rm -f "$sums" "$bundle"
   actual=$(sha256_of_file "$file") || {
@@ -4975,7 +5018,7 @@ verify_release_file() {
     LAST_COMMAND_ERROR="checksum mismatch for $repo_path at $version: expected $expected, got $actual. Nothing was applied."
     return 1
   fi
-  ui_detail "🔐 Verified $repo_path ($version) against SHA256SUMS."
+  ui_detail "🔐 Verified $repo_path ($version) against $sums_name."
   return 0
 }
 
@@ -5635,11 +5678,35 @@ delete_owned() {
     fi
 }
 
+# Says why an install labelled as Helm's cannot be removed from here, before
+# anything is changed. The label alone does not prove a Helm release: a chart
+# rendered by Argo CD or "helm template" carries it too.
+helm_uninstall_preflight() {
+  local out
+  [ "$(live_install_method "$(deployment_name || true)")" = helm ] || return 0
+  have_helm || {
+    LAST_COMMAND_ERROR="kwatch was installed with Helm and helm is not on PATH"
+    return 1
+  }
+  out=$(helm status "$RELEASE" --namespace "$NAMESPACE" 2>&1 >/dev/null) || {
+    LAST_COMMAND_ERROR="Helm has no usable release '$RELEASE' in namespace '$NAMESPACE' ($(compact_reason "$out")). If another tool such as Argo CD deployed kwatch, remove it there"
+    return 1
+  }
+}
+
+# Returns 1 with LAST_COMMAND_ERROR set when Helm did not remove its release:
+# its objects are not the installer's, so nothing below would delete them.
 remove_namespaced_workload() {
+  local out
   invalidate_deployment_name
-  if [ "$(live_install_method "$(deployment_name || true)")" = helm ] && have_helm; then
+  helm_uninstall_preflight || return 1
+  if [ "$(live_install_method "$(deployment_name || true)")" = helm ]; then
     # The chart keeps the state claim and Secrets (resource-policy keep).
-    helm uninstall "$RELEASE" --namespace "$NAMESPACE" >/dev/null 2>&1 || true
+    out=$(helm uninstall "$RELEASE" --namespace "$NAMESPACE" 2>&1) || {
+      LAST_COMMAND_ERROR="helm uninstall failed: $(compact_reason "$out")"
+      return 1
+    }
+    invalidate_deployment_name
   fi
   INSTALL_METHOD=""
   delete_owned namespace deployment "$RELEASE"
@@ -5653,6 +5720,16 @@ remove_namespaced_workload() {
   delete_owned namespace rolebinding "${RELEASE}-license"
   delete_owned ns:kube-system role "${RELEASE}-control-plane-leases"
   delete_owned ns:kube-system rolebinding "${RELEASE}-control-plane-leases"
+  # The release manifests name these after the chart as well.
+  delete_owned ns:kube-system role "${RELEASE}-kwatch-control-plane-leases"
+  delete_owned ns:kube-system rolebinding "${RELEASE}-kwatch-control-plane-leases"
+  delete_owned namespace role "${RELEASE}-digest-key"
+  delete_owned namespace rolebinding "${RELEASE}-digest-key"
+  delete_owned namespace role "${RELEASE}-state-key"
+  delete_owned namespace rolebinding "${RELEASE}-state-key"
+  delete_owned namespace role "${RELEASE}-config-overlay"
+  delete_owned namespace rolebinding "${RELEASE}-config-overlay"
+  delete_owned namespace networkpolicy "$RELEASE"
   # Releases before the data volume shipped these.
   delete_owned namespace poddisruptionbudget "$RELEASE"
   delete_owned namespace rolebinding "$RELEASE"
@@ -5660,13 +5737,18 @@ remove_namespaced_workload() {
   delete_owned namespace rolebinding "${RELEASE}-configmap-manager"
   delete_owned cluster clusterrolebinding "$RELEASE"
   delete_owned cluster clusterrole "$RELEASE"
+  # kwatch writes its leader Lease itself, so nothing above removes it. It goes
+  # after the Role that let kwatch write it. The chart may add "kwatch".
+  kubectl -n "$NAMESPACE" delete lease "${RELEASE}-leader" \
+    "${RELEASE}-kwatch-leader" --ignore-not-found >/dev/null 2>&1 || true
 }
 
 remove_legacy_install() {
   local secret_name="${CONFIG_SECRET_NAME:-${RELEASE}-config}"
   local secret_owner
   ui_info "🧹 Uninstalling the legacy kwatch installation."
-  remove_namespaced_workload
+  remove_namespaced_workload ||
+    die "the legacy kwatch was not removed: $LAST_COMMAND_ERROR"
   check_access delete configmaps namespace
   kubectl -n "$NAMESPACE" delete configmap "$RELEASE" \
     --ignore-not-found >/dev/null
@@ -6503,6 +6585,8 @@ HELM_REPO_URL="https://kwatch.dev/charts"
 HELM_CHART_NAME="kwatch"
 INSTALL_METHOD=""
 SWITCH_TO_HELM=false
+# Standby replicas to set with the next Helm upgrade; empty leaves them alone.
+STANDBY_REPLICAS=""
 SIZING_RECORD=false
 SIZING_PODS=""
 SIZING_NODES=""
@@ -6782,6 +6866,8 @@ helm_write_values() {
     printf 'configSecretName: "%s"\n' "$CONFIG_SECRET_NAME"
     printf 'image:\n  tag: "%s"\n' "$version"
     printf 'crd:\n  install: false\n'
+    [ -z "$STANDBY_REPLICAS" ] ||
+      printf 'standby:\n  replicas: %s\n' "$STANDBY_REPLICAS"
     if [ "$NETPOL_DECISION" = on ]; then
       printf 'networkPolicy:\n  enabled: true\n'
     else
@@ -6876,14 +6962,33 @@ helm_adopt_revert() {
   done <"$record"
 }
 
+# Downloads the chart of release $1 into folder $2 and checks it against the
+# release's signed checksums. Helm then installs that file, so the chart that
+# was checked is the chart that is applied. Sets HELM_CHART_FILE.
+HELM_CHART_FILE=""
+helm_fetch_chart() {
+  local version="$1" dir="$2" name out
+  name="$HELM_CHART_NAME-${version#v}.tgz"
+  HELM_CHART_FILE=""
+  out=$(helm pull "$HELM_CHART_NAME" --repo "$HELM_REPO_URL" \
+    --version "${version#v}" --destination "$dir" 2>&1) &&
+    [ -s "$dir/$name" ] || {
+    LAST_COMMAND_ERROR="helm could not download chart ${version#v} from $HELM_REPO_URL: $(compact_reason "$out")"
+    return 1
+  }
+  verify_release_file "$version" "$name" "$dir/$name" "" \
+    "kwatch-$version-SHA256SUMS" || return 1
+  HELM_CHART_FILE="$dir/$name"
+}
+
 # Adopts every existing object the chart will render, and refuses when the
 # state volume is not one of them: a switch must not leave the claim behind.
 helm_adopt_existing() {
   local hvals="$1" chartver="$2" record="$3" rendered kind name ns pvc_seen=false
-  rendered=$(helm template "$RELEASE" "$HELM_CHART_NAME" \
-    --repo "$HELM_REPO_URL" --version "$chartver" --namespace "$NAMESPACE" \
+  rendered=$(helm template "$RELEASE" "$HELM_CHART_FILE" \
+    --namespace "$NAMESPACE" \
     -f "$hvals" 2>&1) || {
-    LAST_COMMAND_ERROR="helm could not render chart $chartver from $HELM_REPO_URL: $(compact_reason "$rendered")"
+    LAST_COMMAND_ERROR="helm could not render chart $chartver: $(compact_reason "$rendered")"
     return 1
   }
   while IFS='|' read -r kind name ns; do
@@ -6950,7 +7055,7 @@ helm_replace_workload() {
 
 apply_helm_release() {
   local version="$1" inst="$2" existing_method="$3"
-  local hvals record chartver deployment out
+  local hvals record chartver chartdir deployment out
   chartver="${version#v}"
   have_helm || {
     LAST_COMMAND_ERROR="helm is not on PATH"
@@ -6958,13 +7063,14 @@ apply_helm_release() {
   }
   hvals=$(mktemp) || return 1
   record=$(mktemp) || return 1
-  trap 'rm -f "${hvals:-}" "${hvals:-}.deployment" "${record:-}" 2>/dev/null || true' RETURN
+  chartdir=$(mktemp -d) || return 1
+  trap 'rm -f "${hvals:-}" "${hvals:-}.deployment" "${record:-}" 2>/dev/null || true; [ -z "${chartdir:-}" ] || rm -rf "$chartdir"' RETURN
+  helm_fetch_chart "$version" "$chartdir" || return 1
   helm_write_values "$hvals" "$version" "$existing_method" "$inst"
   if [ "$existing_method" != helm ] && [ -n "$inst" ]; then
     helm_adopt_existing "$hvals" "$chartver" "$record" || return 1
   fi
-  local -a args=(upgrade --install "$RELEASE" "$HELM_CHART_NAME"
-    --repo "$HELM_REPO_URL" --version "$chartver"
+  local -a args=(upgrade --install "$RELEASE" "$HELM_CHART_FILE"
     --namespace "$NAMESPACE" -f "$hvals" --wait --timeout 5m)
   [ "$existing_method" != helm ] || args+=(--reset-then-reuse-values)
   # Helm 4 applies server-side and refuses objects another manager (kubectl)
@@ -7351,8 +7457,18 @@ apply_operational_namespace_labels() {
     [ "${KWATCH_ALLOW_NAMESPACE_LABELS:-false}" != true ]; then
     die "namespace '$NAMESPACE' already exists without restricted Pod Security labels; set KWATCH_ALLOW_NAMESPACE_LABELS=true only after reviewing the shared namespace"
   fi
-  if { [ -n "$existing_workload" ] || [ "$existing_config" = true ] ||
-    [ "$LEGACY_REPLACED" = true ]; } &&
+  # A namespace the manager created and nothing else runs in needs no question:
+  # this is a reinstall after an uninstall.
+  local own_empty=false
+  if [ "$managed" = true ] && [ -z "$existing_workload" ] &&
+    [ -z "$(kubectl -n "$NAMESPACE" get pods -o \
+      'go-template={{range .items}}{{if not .metadata.deletionTimestamp}}x{{end}}{{end}}' \
+      2>/dev/null || echo unknown)" ]; then
+    own_empty=true
+  fi
+  if [ "$own_empty" != true ] &&
+    { [ -n "$existing_workload" ] || [ "$existing_config" = true ] ||
+    [ "$LEGACY_REPLACED" = true ] || [ "$managed" = true ]; } &&
     { [ "$enforce" != restricted ] || [ "$audit" != restricted ] ||
       [ "$warn" != restricted ]; }; then
     ui_info "🔐 Existing kwatch resources found; applying restricted Pod Security labels."
@@ -7393,8 +7509,6 @@ clear_managed_namespace_labels() {
     pod-security.kubernetes.io/enforce- \
     pod-security.kubernetes.io/audit- \
     pod-security.kubernetes.io/warn- >/dev/null 2>&1 || true
-  kubectl annotate namespace "$NAMESPACE" \
-    kwatch.dev/managed-namespace- >/dev/null 2>&1 || true
 }
 
 retry_install_apply() {
@@ -7553,8 +7667,11 @@ install_flow() {
     if confirm_repair \
       "remove the kwatch workload resources created by this failed install" \
       "The CRD and configuration resource will be preserved; only manager-owned workload resources will be removed."; then
-      remove_namespaced_workload
-      ui_info "🧹 Failed-install workload cleanup completed."
+      if remove_namespaced_workload; then
+        ui_info "🧹 Failed-install workload cleanup completed."
+      else
+        ui_warn "⚠️ Cleanup did not finish: $LAST_COMMAND_ERROR"
+      fi
     else
       ui_warn "⚠️ Cleanup skipped; the failed workload resources were left in place."
     fi
@@ -7565,7 +7682,7 @@ install_flow() {
   ui_success "✅ kwatch is ready."
   secrets_summary_row
   post_install_notes
-  after_apply_checks "$version"
+  after_apply_checks "$version" ask
   configure_after_install
 }
 
@@ -11206,19 +11323,19 @@ dash_dns_write() {
     cloudflare)
       token="${CLOUDFLARE_API_TOKEN:-${CF_API_TOKEN:-}}"
       api="https://api.cloudflare.com/client/v4"
-      out=$(curl -fsS -H "Authorization: Bearer $token" "$api/zones?name=$zone" 2>&1) ||
+      out=$(dash_cloudflare "$token" "$api/zones?name=$zone" 2>&1) ||
         { DASH_DNS_WHY="Cloudflare: $(dash_dns_first_line "$out")"; return 1; }
       id=$(printf '%s' "$out" | sed -n 's/.*"result":\[{"id":"\([0-9a-f]*\)".*/\1/p')
       [ -n "$id" ] || { DASH_DNS_WHY="Cloudflare: the token can't see the zone $zone"; return 1; }
       # Not proxied: a private address can't be reached through Cloudflare.
       body=$(printf '{"type":"%s","name":"%s","content":"%s","ttl":300,"proxied":false,"comment":"kwatch dashboard"}' "$type" "$name" "$value")
-      out=$(curl -fsS -H "Authorization: Bearer $token" "$api/zones/$id/dns_records?name=$name" 2>/dev/null || true)
+      out=$(dash_cloudflare "$token" "$api/zones/$id/dns_records?name=$name" 2>/dev/null || true)
       rg=$(printf '%s' "$out" | sed -n 's/.*"result":\[{"id":"\([0-9a-f]*\)".*/\1/p')
       if [ -n "$rg" ]; then
-        out=$(curl -fsS -X PUT -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+        out=$(dash_cloudflare "$token" -X PUT -H 'Content-Type: application/json' \
           "$api/zones/$id/dns_records/$rg" --data "$body" 2>&1) || { DASH_DNS_WHY="Cloudflare: $(dash_dns_first_line "$out")"; return 1; }
       else
-        out=$(curl -fsS -X POST -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+        out=$(dash_cloudflare "$token" -X POST -H 'Content-Type: application/json' \
           "$api/zones/$id/dns_records" --data "$body" 2>&1) || { DASH_DNS_WHY="Cloudflare: $(dash_dns_first_line "$out")"; return 1; }
       fi
       case "$out" in *'"success":true'*) ;; *) DASH_DNS_WHY="Cloudflare: $(dash_dns_first_line "$out")"; return 1 ;; esac
@@ -11258,6 +11375,15 @@ dash_dns_write() {
   return 0
 }
 
+# dash_cloudflare <token> <curl argument>...
+# The token goes through a file descriptor: other users of this machine can
+# read a command's arguments while it runs.
+dash_cloudflare() {
+  local token="$1"
+  shift
+  curl -fsS -K <(printf 'header = "Authorization: Bearer %s"\n' "$token") "$@"
+}
+
 # Deletes one record this installer added. 0 done; 1 failed, with DASH_DNS_WHY.
 dash_dns_delete() {
   local name="$1" type="$2" value="$3" zone="$DASH_DNS_ZONE" out id label token api rec rg
@@ -11271,13 +11397,13 @@ dash_dns_delete() {
       ;;
     cloudflare)
       token="${CLOUDFLARE_API_TOKEN:-${CF_API_TOKEN:-}}"; api="https://api.cloudflare.com/client/v4"
-      out=$(curl -fsS -H "Authorization: Bearer $token" "$api/zones?name=$zone" 2>&1) ||
+      out=$(dash_cloudflare "$token" "$api/zones?name=$zone" 2>&1) ||
         { DASH_DNS_WHY="Cloudflare: $(dash_dns_first_line "$out")"; return 1; }
       id=$(printf '%s' "$out" | sed -n 's/.*"result":\[{"id":"\([0-9a-f]*\)".*/\1/p')
-      out=$(curl -fsS -H "Authorization: Bearer $token" "$api/zones/$id/dns_records?name=$name&type=$type" 2>/dev/null || true)
+      out=$(dash_cloudflare "$token" "$api/zones/$id/dns_records?name=$name&type=$type" 2>/dev/null || true)
       rec=$(printf '%s' "$out" | sed -n 's/.*"result":\[{"id":"\([0-9a-f]*\)".*/\1/p')
       [ -n "$rec" ] || return 0
-      out=$(curl -fsS -X DELETE -H "Authorization: Bearer $token" "$api/zones/$id/dns_records/$rec" 2>&1) ||
+      out=$(dash_cloudflare "$token" -X DELETE "$api/zones/$id/dns_records/$rec" 2>&1) ||
         { DASH_DNS_WHY="Cloudflare: $(dash_dns_first_line "$out")"; return 1; }
       ;;
     clouddns)
@@ -12658,8 +12784,8 @@ show_supported_menu() {
     actions+=(helm)
     labels+=("⎈ Switch to Helm")
   fi
-  actions+=(diagnostics uninstall exit)
-  labels+=("🧰 Save diagnostics to file" "🧹 Uninstall kwatch" "🚪 Exit")
+  actions+=(nodestats diagnostics uninstall exit)
+  labels+=("📈 Check node stats" "🧰 Save diagnostics to file" "🧹 Uninstall kwatch" "🚪 Exit")
   # The Dashboard entry carries its state as a dim caption.
   local -a captions=()
   local idx
@@ -12680,6 +12806,7 @@ show_supported_menu() {
     status) status_flow; MENU_READ_ONLY=true ;;
     logs) logs_flow; MENU_READ_ONLY=true ;;
     testalert) testalert_flow; MENU_READ_ONLY=true ;;
+    nodestats) kubelet_flow; MENU_READ_ONLY=true ;;
     diagnostics) diagnostics_flow; MENU_READ_ONLY=true ;;
     upgrade) upgrade_flow ;;
     helm) switch_to_helm_flow ;;
@@ -13292,6 +13419,40 @@ preflight_uninstall_access() {
   check_access delete clusterroles
 }
 
+# Deletes an object a Helm uninstall keeps (resource-policy keep) or that the
+# manifests created: only when it is this release's.
+delete_release_object() {
+  local kind="$1" name="$2" found
+  found=$(kubectl -n "$NAMESPACE" get "$kind" "$name" \
+    -o 'jsonpath={.metadata.labels.app\.kubernetes\.io/managed-by}|{.metadata.annotations.meta\.helm\.sh/release-name}' \
+    2>/dev/null) || return 0
+  case "$found" in
+    "kwatch.sh|"*|*"|$RELEASE") ;;
+    *) return 0 ;;
+  esac
+  check_access delete "${kind}s" "ns:$NAMESPACE"
+  kubectl -n "$NAMESPACE" delete "$kind" "$name" --ignore-not-found >/dev/null
+}
+
+# The dashboard's link, password and whatever shared it. None of it works once
+# kwatch is gone, and a shared address would stay open to nothing.
+remove_dashboard_for_uninstall() {
+  local dns cert name
+  dash_record_load
+  dns="$DASH_REC_DNS" cert="$DASH_REC_CERT"
+  dash_remove_recorded
+  # cert-manager writes the issued Secret itself, so it has no label.
+  if [ "$cert" = auto ]; then
+    kubectl -n "$NAMESPACE" delete secret "$(dash_tls_name)" --ignore-not-found >/dev/null 2>&1 || true
+  fi
+  for name in "$(dash_name)" "$(dash_tls_name)" "$(dash_backend_tls_name)"; do
+    dash_delete_if_ours secret "$name" || true
+  done
+  delete_release_object secret "$(dash_name)"
+  dash_delete_if_ours service "$(dash_name)" || true
+  [ -z "$dns" ] || dash_dns_remove_record "$dns"
+}
+
 # Everything the manager itself created, beyond the workload: the state marker,
 # the cached catalogs, the configuration resource, and the upgrade backups.
 purge_manager_data() {
@@ -13313,7 +13474,12 @@ purge_manager_data() {
   kubectl -n "$NAMESPACE" delete kwatchconfig "$RELEASE" --ignore-not-found \
     >/dev/null 2>&1 || true
   # The state volume: incident history, change timeline and the outbox.
-  delete_owned namespace persistentvolumeclaim "${RELEASE}-data"
+  delete_release_object persistentvolumeclaim "${RELEASE}-data"
+  # The keys that read it. The chart names them without the release.
+  for name in "${RELEASE}-digest-key" "${RELEASE}-state-key" \
+    kwatch-digest-key kwatch-state-key; do
+    delete_release_object secret "$name"
+  done
 }
 
 uninstall_flow() {
@@ -13321,7 +13487,7 @@ uninstall_flow() {
   adopt_existing_config_secret
   ui_heading "🧹  Uninstall kwatch"
   scope=$(ui_select 0 \
-    "🧹 Remove the workload, keep configuration and backups" \
+    "🧹 Remove kwatch and its alert channels, keep settings and backups" \
     "🔥 Remove everything the manager created" \
     "↩️  Cancel") || { ui_warn "↩️ Cancelled."; return; }
   case "$scope" in
@@ -13335,19 +13501,29 @@ uninstall_flow() {
     ui_detail "The namespace and the CRD are preserved."
   else
     ui_warn \
-      "⚠️ This removes the kwatch workload and its manager-owned configuration Secret."
-    ui_detail "KwatchConfig, backups, the state volume, namespace, and CRD are preserved."
+      "⚠️ This removes the kwatch workload and its configuration Secret: alert channels and their tokens."
+    ui_detail "KwatchConfig, settings records, backups, the state volume and its keys, namespace, and CRD are preserved."
   fi
   confirm=$(ask "Type uninstall to remove kwatch" "") || exit_expected
   [ "$confirm" = uninstall ] || { ui_warn "↩️ Cancelled."; return; }
   ui_busy "Checking uninstall permissions"
   preflight_uninstall_access "$purge"
+  # Before the license key is released: a refusal must change nothing.
+  if ! helm_uninstall_preflight; then
+    ui_busy_done
+    ui_error "❌ Nothing was removed: $LAST_COMMAND_ERROR."
+    return 0
+  fi
   ui_busy_done
   # The Pod is needed to release the key, so this comes before the workload goes.
   license_release_before_uninstall
   ui_info \
     "🧹 Removing kwatch resources from namespace '$NAMESPACE'; other resources remain."
-  remove_namespaced_workload
+  if ! remove_namespaced_workload; then
+    ui_error "❌ kwatch is still installed: $LAST_COMMAND_ERROR."
+    ui_detail "  Its configuration was left in place. Run uninstall again once this is fixed."
+    return 0
+  fi
   secret_owner=$(kubectl -n "$NAMESPACE" get secret "$CONFIG_SECRET_NAME" \
     -o 'jsonpath={.metadata.labels.app\.kubernetes\.io/managed-by}' \
     2>/dev/null || true)
@@ -13358,6 +13534,7 @@ uninstall_flow() {
     ui_info "🔐 Preserving unowned Secret '$CONFIG_SECRET_NAME'."
   fi
   license_delete_after_uninstall
+  remove_dashboard_for_uninstall
   if [ "$purge" = true ]; then
     with_loading "Removing manager data" purge_manager_data
   fi
@@ -13367,7 +13544,7 @@ uninstall_flow() {
       "✅ kwatch removed, along with its configuration, backups, cached catalogs, and state volume. The namespace and CRD remain."
   else
     ui_success \
-      "✅ kwatch workload removed. KwatchConfig, backups, the state volume, namespace, and CRD remain."
+      "✅ kwatch workload removed. KwatchConfig, settings records, backups, the state volume and its keys, namespace, and CRD remain."
   fi
 }
 
@@ -14720,16 +14897,20 @@ pro_restart() {
 }
 
 # Wires (or unwires) the OIDC client secret env var on the kwatch container.
+# Only the variable of the sign-in in use stays: PRO_SSO_ENV names it.
 pro_oidc_env_patch() {
-  local on="$1" deployment container
+  local on="$1" deployment container used other
+  used="${PRO_SSO_ENV:-KWATCH_DASHBOARD_OIDC_CLIENT_SECRET}"
+  other=KWATCH_DASHBOARD_GITHUB_CLIENT_SECRET
+  [ "$used" != "$other" ] || other=KWATCH_DASHBOARD_OIDC_CLIENT_SECRET
   deployment=$(deployment_name) || return 1
   container=$(kwatch_container_name "$deployment") || container=kwatch
   if [ "$on" = true ]; then
     kubectl -n "$NAMESPACE" patch deployment "$deployment" --type=strategic -p \
-      "{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"$container\",\"env\":[{\"name\":\"KWATCH_DASHBOARD_OIDC_CLIENT_SECRET\",\"value\":null,\"valueFrom\":{\"secretKeyRef\":{\"name\":\"$(pro_oidc_secret_name)\",\"key\":\"client-secret\",\"optional\":true}}}]}]}}}}" >/dev/null
+      "{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"$container\",\"env\":[{\"name\":\"$other\",\"\$patch\":\"delete\"},{\"name\":\"$used\",\"value\":null,\"valueFrom\":{\"secretKeyRef\":{\"name\":\"$(pro_oidc_secret_name)\",\"key\":\"client-secret\",\"optional\":true}}}]}]}}}}" >/dev/null
   else
     kubectl -n "$NAMESPACE" patch deployment "$deployment" --type=strategic -p \
-      "{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"$container\",\"env\":[{\"name\":\"KWATCH_DASHBOARD_OIDC_CLIENT_SECRET\",\"\$patch\":\"delete\"}]}]}}}}" >/dev/null
+      "{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"$container\",\"env\":[{\"name\":\"$other\",\"\$patch\":\"delete\"},{\"name\":\"$used\",\"\$patch\":\"delete\"}]}]}}}}" >/dev/null
   fi
 }
 
@@ -14756,6 +14937,7 @@ pro_need_pro() {
 
 PRO_SSO_BLOCK=""
 PRO_OIDC_SECRET=""
+PRO_SSO_ENV=""
 PRO_PASSWORD_KEEP=true
 PRO_ALLOW_DOMAINS="" PRO_ALLOW_EMAILS="" PRO_ALLOW_GROUPS=""
 PRO_FLOW_CHANGED=false
@@ -14834,17 +15016,29 @@ pro_sso_oidc() {
   issuer=$(pro_oidc_issuer "$provider") || return 2
   case "$issuer" in https://?*) ;; *) ui_error "The issuer needs an https address."; return 1 ;; esac
   name=$(ask_or_back "Button label" "${plabels[$choice]%% (*}") || return 2
-  client_id=$(ask_or_back "Client ID" "") || return 2
-  client_id=$(dash_trim "$client_id")
-  [ -n "$client_id" ] || { ui_error "kwatch needs the client ID."; return 1; }
-  client_secret=$(ask_secret_or_back "Client secret (leave empty for a public client)") || return 2
   addr=$(ask_or_back "Address people open" "$DASH_STATE_ADDR") || return 2
   addr=$(dash_trim "$addr"); addr="${addr%/}"
   case "$addr" in https://?*) ;; *) ui_error "The sign-in address needs https."; return 1 ;; esac
   redirect="$addr/auth/oidc/callback"
-  ui_info "Register this redirect address with your provider:"
+  if [ "$provider" = google ]; then
+    ui_info "Create an OAuth client of type \"Web application\" here:"
+    printf '  https://console.cloud.google.com/apis/credentials\n' >&2
+    ui_info "Under \"Authorized redirect URIs\" add:"
+  else
+    ui_info "Register this redirect address with your provider:"
+  fi
   printf '  %s\n' "$redirect" >&2
-  case "$provider" in okta|keycloak) group_scope=yes ;; esac
+  client_id=$(ask_or_back "Client ID" "") || return 2
+  client_id=$(dash_trim "$client_id")
+  [ -n "$client_id" ] || { ui_error "kwatch needs the client ID."; return 1; }
+  if [ "$provider" = google ]; then
+    client_secret=$(ask_secret_or_back "Client secret") || return 2
+    [ -n "$client_secret" ] || { ui_error "Google needs the client secret."; return 1; }
+    ui_info "Google sends no groups. Choose your company domain, or specific people."
+  else
+    client_secret=$(ask_secret_or_back "Client secret (leave empty for a public client)") || return 2
+  fi
+  [ "$provider" != okta ] || group_scope=yes
   pro_ask_allow || return 2
   PRO_PASSWORD_KEEP=true
   ask_yes_no "Keep the shared password as a way in?" y || PRO_PASSWORD_KEEP=false
@@ -14861,10 +15055,103 @@ pro_sso_oidc() {
     printf '      clientID: %s\n' "$(dash_yaml_quote "$client_id")"
     printf '      redirectURL: %s\n' "$(dash_yaml_quote "$redirect")"
     [ -z "$group_scope" ] || printf '      scopes: ["openid", "email", "profile", "groups"]\n'
+    # A consumer account with an address of the domain is not a member of
+    # it. People named one by one may be outside the domain.
+    if [ "$provider" = google ] && [ -n "$PRO_ALLOW_DOMAINS" ] && [ -z "$(dash_trim "$PRO_ALLOW_EMAILS")" ]; then
+      printf '      hostedDomain: %s\n' "$(dash_yaml_quote "$PRO_ALLOW_DOMAINS")"
+    fi
     [ -z "$PRO_LIFE" ] || printf '    sessionLifetime: %s\n' "$PRO_LIFE"
   } >"$PRO_SSO_BLOCK"
   PRO_OIDC_SECRET="$client_secret"
+  PRO_SSO_ENV=KWATCH_DASHBOARD_OIDC_CLIENT_SECRET
   return 0
+}
+
+# GitHub sign-in arrives in kwatch v1.6.0-rc.3; an older kwatch would
+# refuse the setting. An unreadable version counts as too old here.
+PRO_GITHUB_MIN_VERSION="${KWATCH_PRO_GITHUB_MIN:-v1.6.0-rc.3}"
+
+pro_github_supported() {
+  local version
+  version=$(installed_version 2>/dev/null || true)
+  valid_release_version "$version" || return 1
+  [ "$(compare_release_versions "$version" "$PRO_GITHUB_MIN_VERSION")" != -1 ]
+}
+
+# An organization or user name as GitHub allows it.
+pro_valid_github_name() {
+  case "$1" in ""|-*|*[!A-Za-z0-9-]*) return 1 ;; esac
+}
+
+# The page that registers the app, filled in for organization $1 and
+# dashboard address $2.
+pro_github_app_link() {
+  local org="$1" address callback
+  address=$(printf '%s' "$2" | sed 's|%|%25|g;s|:|%3A|g;s|/|%2F|g')
+  callback=$(printf '%s' "$2/auth/github/callback" | sed 's|%|%25|g;s|:|%3A|g;s|/|%2F|g')
+  printf 'https://github.com/organizations/%s/settings/apps/new?name=%s&url=%s&callback_urls[]=%s&public=false&webhook_active=false&members=read&email_addresses=read' \
+    "$org" "$(printf 'kwatch-%s' "$org" | cut -c1-34)" "$address" "$callback"
+}
+
+# Prints the allow groups of organization $1 for the team slugs in $2
+# (comma separated; empty is the whole organization).
+pro_github_groups() {
+  local org="$1" team out=""
+  local IFS=','
+  for team in $2; do
+    team=$(dash_lower "$(dash_trim "$team")"); team="${team#"$org"/}"
+    [ -n "$team" ] || continue
+    case "$team" in *[!a-z0-9._-]*) return 1 ;; esac
+    out="${out:+$out,}$org/$team"
+  done
+  printf '%s' "${out:-$org}"
+}
+
+# Writes PRO_SSO_BLOCK for GitHub: client ID $1, dashboard address $2.
+pro_github_block() {
+  PRO_SSO_BLOCK=$(mktemp) || return 1
+  {
+    printf '  auth:\n    password:\n      enabled: %s\n' "$PRO_PASSWORD_KEEP"
+    pro_allow_yaml
+    printf '    github:\n      enabled: true\n'
+    printf '      clientID: %s\n' "$(dash_yaml_quote "$1")"
+    printf '      redirectURL: %s\n' "$(dash_yaml_quote "$2/auth/github/callback")"
+    [ -z "$PRO_LIFE" ] || printf '    sessionLifetime: %s\n' "$PRO_LIFE"
+  } >"$PRO_SSO_BLOCK"
+  PRO_SSO_ENV=KWATCH_DASHBOARD_GITHUB_CLIENT_SECRET
+}
+
+pro_sso_github() {
+  local addr org client_id client_secret teams
+  if ! pro_github_supported; then
+    ui_info "Sign in with GitHub needs a newer kwatch. Update it first: choose \"Upgrade\" in the main menu."
+    return 1
+  fi
+  addr=$(ask_or_back "Address people open" "$DASH_STATE_ADDR") || return 2
+  addr=$(dash_trim "$addr"); addr="${addr%/}"
+  case "$addr" in https://?*) ;; *) ui_error "The sign-in address needs https."; return 1 ;; esac
+  org=$(ask_or_back "GitHub organization, like acme" "") || return 2
+  org=$(dash_trim "$org"); org="${org#https://github.com/}"; org="${org%/}"
+  pro_valid_github_name "$org" || { ui_error "That is not a GitHub organization name."; return 1; }
+  ui_info "1. Open this page and choose \"Create GitHub App\". It is filled in for you:"
+  printf '  %s\n' "$(pro_github_app_link "$org" "$addr")" >&2
+  ui_detail "Check two read-only permissions: Members (organization) and Email addresses (account). kwatch needs no access to your code."
+  ui_info "2. On the app's page, choose \"Install App\" and install it on $org."
+  ui_info "3. Back on its \"General\" page, copy the client ID and generate a client secret."
+  client_id=$(ask_or_back "Client ID" "") || return 2
+  client_id=$(dash_trim "$client_id")
+  [ -n "$client_id" ] || { ui_error "kwatch needs the client ID."; return 1; }
+  client_secret=$(ask_secret_or_back "Client secret") || return 2
+  [ -n "$client_secret" ] || { ui_error "GitHub needs the client secret."; return 1; }
+  teams=$(ask_or_back "Teams that may sign in, comma separated (empty for everyone in $org)" "") || return 2
+  PRO_ALLOW_DOMAINS="" PRO_ALLOW_EMAILS=""
+  PRO_ALLOW_GROUPS=$(pro_github_groups "$org" "$teams") || {
+    ui_error "Write each team as in its page's address, like platform-team."; return 1; }
+  PRO_PASSWORD_KEEP=true
+  ask_yes_no "Keep the shared password as a way in?" y || PRO_PASSWORD_KEEP=false
+  pro_ask_life || return $?
+  pro_github_block "$client_id" "$addr" || return 1
+  PRO_OIDC_SECRET="$client_secret"
 }
 
 pro_sso_proxy() {
@@ -14935,14 +15222,15 @@ pro_sso_flow() {
     ui_info "Turn on the dashboard first: choose \"Dashboard\" in the main menu."
     return 0
   fi
-  PRO_SSO_BLOCK=""; PRO_OIDC_SECRET=""; PRO_LIFE=""
+  PRO_SSO_BLOCK=""; PRO_OIDC_SECRET=""; PRO_SSO_ENV=""; PRO_LIFE=""
   ui_info "How should your team sign in?"
-  choice=$(ui_select 0 "With my identity provider (OpenID Connect)" \
-    "Through a proxy in front of kwatch" "Keep the shared password only" "Back") || return 0
+  choice=$(ui_select 0 "With Google, Microsoft, Okta or another provider (OpenID Connect)" \
+    "With GitHub" "Through a proxy in front of kwatch" "Keep the shared password only" "Back") || return 0
   case "$choice" in
     0) pro_sso_oidc || rc=$? ;;
-    1) pro_sso_proxy || rc=$? ;;
-    2) : ;;
+    1) pro_sso_github || rc=$? ;;
+    2) pro_sso_proxy || rc=$? ;;
+    3) : ;;
     *) return 0 ;;
   esac
   if [ "$rc" -ne 0 ]; then
@@ -15236,7 +15524,7 @@ gatekeeper_rules_extract() {
 }
 
 # kubectl apply merges the release manifest into the live Deployment, so the
-# OIDC env var and the observability token volume added by the Pro flows
+# sign-in secret's env var and the observability token volume added by the Pro flows
 # should survive. If one went missing anyway, put it back.
 pro_wiring_restore() {
   local cfg deployment env vols restored=false
@@ -15244,11 +15532,17 @@ pro_wiring_restore() {
   if ! pro_cfg_fetch "$cfg" 2>/dev/null; then rm -f "$cfg"; return 0; fi
   deployment=$(deployment_name 2>/dev/null || true)
   [ -n "$deployment" ] || { rm -f "$cfg"; return 0; }
-  if grep -Eq '^[[:space:]]+oidc:' "$cfg"; then
+  PRO_SSO_ENV=""
+  if grep -Eq '^[[:space:]]+github:' "$cfg"; then
+    PRO_SSO_ENV=KWATCH_DASHBOARD_GITHUB_CLIENT_SECRET
+  elif grep -Eq '^[[:space:]]+oidc:' "$cfg"; then
+    PRO_SSO_ENV=KWATCH_DASHBOARD_OIDC_CLIENT_SECRET
+  fi
+  if [ -n "$PRO_SSO_ENV" ]; then
     env=$(kubectl -n "$NAMESPACE" get deployment "$deployment" \
       -o 'jsonpath={.spec.template.spec.containers[*].env[*].name}' 2>/dev/null || true)
     case " $env " in
-      *" KWATCH_DASHBOARD_OIDC_CLIENT_SECRET "*) ;;
+      *" $PRO_SSO_ENV "*) ;;
       *) pro_oidc_env_patch true && restored=true ;;
     esac
   fi
@@ -15271,6 +15565,226 @@ after_apply_checks() {
   pro_wiring_restore || true
   permissions_summary "$version" || true
   gatekeeper_rules_offer "$version" || true
+  kubelet_certificates_check "${2:-tell}" || true
+}
+
+# ---- node stats: kubelet certificates -------------------------------------------
+#
+# kwatch reads disk, volume, memory and CPU use from each node's kubelet, and
+# only when the cluster CA signed the kubelet's certificate. kubeadm and kind
+# leave it self-signed. The fix is the kubelet's own serverTLSBootstrap setting:
+# the kubelet then asks the cluster for a certificate, and the request has to be
+# approved. Node settings are the operator's: the manager prints the steps, and
+# checks and approves the requests.
+
+KUBELET_MAX_NODES=20
+KUBELET_CONFIG_PATH=/var/lib/kubelet/config.yaml
+DOCS_KUBELET_URL="https://docs.kwatch.dev/kwatch-sh#node-stats"
+
+# self: self-signed certificate. ok: signed, or a certificate the operator set.
+# unknown: the kubelet's settings cannot be read.
+kubelet_cert_state() {
+  local config
+  config=$(kubectl get --raw "/api/v1/nodes/$1/proxy/configz" \
+    --request-timeout=10s 2>/dev/null | tr -d ' \n' || true)
+  case "$config" in
+    *'"kubeletconfig"'*) ;;
+    *) printf unknown; return 0 ;;
+  esac
+  case "$config" in
+    *'"serverTLSBootstrap":true'*) printf ok ;;
+    *'"tlsCertFile":"/var/lib/kubelet/pki/kubelet.crt"'*) printf self ;;
+    *'"tlsCertFile":"/'*) printf ok ;;
+    *) printf self ;;
+  esac
+}
+
+# The nodes, of the first KUBELET_MAX_NODES, whose certificate is self-signed.
+kubelet_self_signed_nodes() {
+  local dir node i=0
+  dir=$(mktemp -d) || return 0
+  while IFS= read -r node; do
+    [ -n "$node" ] || continue
+    i=$((i + 1))
+    [ "$i" -le "$KUBELET_MAX_NODES" ] || break
+    ( [ "$(kubelet_cert_state "$node")" != self ] ||
+      printf '%s\n' "$node" >"$dir/$(printf '%03d' "$i")" ) &
+    [ $((i % 8)) -ne 0 ] || wait
+  done < <(kubectl get nodes \
+    -o 'jsonpath={range .items[*]}{.metadata.name}{"\n"}{end}' 2>/dev/null)
+  wait
+  cat "$dir"/* 2>/dev/null || true
+  rm -rf "$dir"
+}
+
+# One "name|node" line per kubelet certificate request nobody answered yet.
+kubelet_pending_requests() {
+  # shellcheck disable=SC2016  # go-template, not shell
+  kubectl get csr -o 'go-template={{range .items}}{{if eq .spec.signerName "kubernetes.io/kubelet-serving"}}{{if not .status.conditions}}{{.metadata.name}}|{{.spec.username}}{{"\n"}}{{end}}{{end}}{{end}}' \
+    2>/dev/null | sed -n 's/|system:node:/|/p' || true
+}
+
+# One form for an address, so fd00::1 equals the FD00:0:0:0:0:0:0:1 of openssl.
+kubelet_plain_address() {
+  awk '{
+    s = tolower($0)
+    if (s !~ /:/) { print s; next }
+    n = split(s, side, "::")
+    a = split(side[1], left, ":"); b = 0
+    if (n > 1) b = split(side[2], right, ":")
+    out = ""
+    for (i = 1; i <= a; i++) out = out ":" left[i]
+    if (n > 1) for (i = a + b; i < 8; i++) out = out ":0"
+    for (i = 1; i <= b; i++) out = out ":" right[i]
+    m = split(substr(out, 2), part, ":"); out = ""
+    for (i = 1; i <= m; i++) {
+      sub(/^0+/, "", part[i]); if (part[i] == "") part[i] = "0"
+      out = out ":" part[i]
+    }
+    print substr(out, 2)
+  }'
+}
+
+# True when a request is safe to approve: a node asked, for a server certificate
+# only, in its own name, and for no name or address that is not that node's.
+# Says why not on stderr.
+kubelet_request_valid() {
+  local name="$1" node="$2" fields user groups usages text subject known asked san
+  command -v openssl >/dev/null 2>&1 || {
+    echo "openssl is not installed, so the request cannot be checked" >&2; return 1; }
+  fields=$(kubectl get csr "$name" \
+    -o 'jsonpath={.spec.username}|{.spec.groups[*]}|{.spec.usages[*]}|{.spec.request}' 2>/dev/null) || {
+    echo "the request cannot be read" >&2; return 1; }
+  IFS='|' read -r user groups usages text <<<"$fields"
+  [ "$user" = "system:node:$node" ] || { echo "it was not sent by $node" >&2; return 1; }
+  case " $groups " in
+    *" system:nodes "*) ;;
+    *) echo "it was not sent by a node" >&2; return 1 ;;
+  esac
+  usages=" $usages "
+  case "$usages" in
+    *" server auth "*) ;;
+    *) echo "it is not for a server certificate" >&2; return 1 ;;
+  esac
+  usages=${usages/ server auth / }
+  usages=${usages/ digital signature / }
+  usages=${usages/ key encipherment / }
+  [ -z "${usages// /}" ] || { echo "it asks for more than a server certificate" >&2; return 1; }
+  text=$(printf '%s' "$text" | openssl base64 -d -A 2>/dev/null |
+    openssl req -noout -text -nameopt RFC2253 2>/dev/null) || {
+    echo "the request cannot be decoded" >&2; return 1; }
+  subject=$(printf '%s\n' "$text" | sed -n 's/^ *Subject: *//p' | head -1)
+  case "$subject" in
+    "CN=system:node:$node,O=system:nodes"|"O=system:nodes,CN=system:node:$node") ;;
+    *) echo "it is in another name" >&2; return 1 ;;
+  esac
+  asked=$(printf '%s\n' "$text" | sed -n '/Subject Alternative Name/{n;p;}' |
+    tr ',' '\n' | sed 's/^ *//; s/ *$//')
+  [ -n "$asked" ] || { echo "it names no address" >&2; return 1; }
+  known=$( { printf '%s\n' "$node"; kubectl get node "$node" \
+    -o 'jsonpath={range .status.addresses[*]}{.address}{"\n"}{end}' 2>/dev/null; } |
+    kubelet_plain_address)
+  while IFS= read -r san; do
+    case "$san" in
+      DNS:*|"IP Address:"*) ;;
+      *) echo "it asks for an unexpected name" >&2; return 1 ;;
+    esac
+    san=$(printf '%s\n' "${san#*:}" | kubelet_plain_address)
+    grep -Fxq -- "$san" <<<"$known" || {
+      echo "it asks for $san, which is not an address of $node" >&2; return 1; }
+  done <<<"$asked"
+}
+
+kubelet_approve() {
+  kubelet_request_valid "$1" "$2" || return 1
+  kubectl certificate approve "$1" >/dev/null
+}
+
+# Answers the requests already waiting. Only valid ones are offered.
+kubelet_offer_approval() {
+  local requests="$1" name node reason good="" count=0
+  while IFS='|' read -r name node; do
+    [ -n "$name" ] || continue
+    if reason=$(kubelet_request_valid "$name" "$node" 2>&1); then
+      good="$good$name|$node"$'\n'
+      count=$((count + 1))
+    else
+      ui_warn "⚠️ Left the certificate request of $node alone: $reason."
+    fi
+  done <<<"$requests"
+  [ "$count" -gt 0 ] || return 1
+  confirm_action "🔏 $count node certificate request(s) are waiting, and each matches its node. Approve" y || return 1
+  while IFS='|' read -r name node; do
+    [ -n "$name" ] || continue
+    if with_loading "Approving the certificate of $node" kubelet_approve "$name" "$node"; then
+      ui_success "✅ $node has a certificate signed by the cluster."
+    else
+      ui_warn "⚠️ $node: $(compact_reason "$LAST_COMMAND_ERROR")"
+    fi
+  done <<<"$good"
+}
+
+# True when the nodes' settings are the operator's to change. A cloud's managed
+# nodes are replaced from their pool, so an edit on them would not last.
+kubelet_nodes_editable() {
+  local ids id
+  ids=$(kubectl get nodes -o 'jsonpath={range .items[*]}{.spec.providerID}{"\n"}{end}' 2>/dev/null) || return 1
+  while IFS= read -r id; do
+    case "$id" in
+      ""|kind://*|vsphere://*|openstack://*) ;;
+      *) return 1 ;;
+    esac
+  done <<<"$ids"
+}
+
+# True when the operator chose not to check kubelet certificates.
+kubelet_check_is_off() {
+  kubectl -n "$NAMESPACE" get secret "$CONFIG_SECRET_NAME" \
+    -o 'jsonpath={.data.config\.yaml}' 2>/dev/null | openssl base64 -d -A 2>/dev/null |
+    grep -Eq '^[[:space:]]+insecureSkipVerify:[[:space:]]*true'
+}
+
+# What to do about self-signed nodes. Nothing here changes a node.
+kubelet_show_steps() {
+  local nodes="$1" count
+  count=$(printf '%s\n' "$nodes" | wc -l | tr -d ' ')
+  ui_info "ℹ️ kwatch can't verify the kubelet certificate of $count node(s), so disk and volume use will be missing: $(printf '%s' "$nodes" | paste -sd, - | sed 's/,/, /g')"
+  if ! kubelet_nodes_editable; then
+    ui_detail "Your cloud manages these nodes: turn on kubelet serving certificate rotation for the node pool. $DOCS_KUBELET_URL"
+    return 0
+  fi
+  ui_detail "On each of these nodes:"
+  ui_detail "  1. Add this line to $KUBELET_CONFIG_PATH:  serverTLSBootstrap: true"
+  ui_detail "  2. Restart the kubelet:  sudo systemctl restart kubelet"
+  ui_detail "Then choose \"Check node stats\" in this menu: it checks the certificate requests and approves them."
+  ui_detail "Approve them soon: until then kubectl logs and exec don't work on that node. $DOCS_KUBELET_URL"
+}
+
+# mode "ask" shows the steps and offers approval; "tell" (an upgrade, or no terminal) prints one line.
+# Silent when there is nothing to do.
+kubelet_certificates_check() {
+  local mode="$1" requests nodes
+  if [ "$mode" != menu ] && kubelet_check_is_off; then return 0; fi
+  ui_busy "Checking node certificates"
+  requests=$(kubelet_pending_requests)
+  nodes=$(kubelet_self_signed_nodes)
+  ui_busy_done
+  if [ -z "$requests$nodes" ]; then
+    [ "$mode" != menu ] || ui_success "✅ No node needs a certificate."
+    return 0
+  fi
+  if [ "$mode" = tell ] || [ ! -t 0 ]; then
+    ui_info "ℹ️ kwatch can't read every node's stats: some kubelet certificates aren't signed by the cluster. See \"Check node stats\" in the installer menu."
+    return 0
+  fi
+  [ -z "$requests" ] || kubelet_offer_approval "$requests" || true
+  [ -z "$nodes" ] || kubelet_show_steps "$nodes" || true
+}
+
+kubelet_flow() {
+  ui_screen "node stats"
+  kubelet_certificates_check menu
+  ui_pause
 }
 
 # ---- metrics and logs -------------------------------------------------------
@@ -15459,7 +15973,7 @@ pro_headless_allow() {
 pro_headless_sso_build() {
   local method="${KWATCH_SSO:-}" issuer client_id addr life="" name team arn region
   local header="" jwks="" keyurl="" signer="" pissuer="" audience="" mode=assertion
-  PRO_SSO_BLOCK=""; PRO_OIDC_SECRET=""
+  PRO_SSO_BLOCK=""; PRO_OIDC_SECRET=""; PRO_SSO_ENV=""
   PRO_PASSWORD_KEEP=true
   case "${KWATCH_SSO_PASSWORD:-keep}" in
     keep) ;;
@@ -15472,10 +15986,22 @@ pro_headless_sso_build() {
   fi
   case "$method" in
     password) return 0 ;;
-    oidc|proxy) ;;
-    *) pro_headless_fail "Set KWATCH_SSO to oidc, proxy or password." || return 1 ;;
+    oidc|github|proxy) ;;
+    *) pro_headless_fail "Set KWATCH_SSO to oidc, github, proxy or password." || return 1 ;;
   esac
   pro_headless_allow || return 1
+  if [ "$method" = github ]; then
+    pro_github_supported || pro_headless_fail "This kwatch is too old for signing in with GitHub." "Update kwatch first with the upgrade action." || return 1
+    client_id=$(dash_trim "${KWATCH_SSO_CLIENT_ID:-}")
+    [ -n "$client_id" ] || pro_headless_fail "Set KWATCH_SSO_CLIENT_ID." || return 1
+    [ -n "${KWATCH_SSO_CLIENT_SECRET:-}" ] || pro_headless_fail "Set KWATCH_SSO_CLIENT_SECRET." || return 1
+    addr=$(dash_trim "${KWATCH_SSO_ADDRESS:-}"); addr="${addr%/}"
+    case "$addr" in https://?*) ;; *) pro_headless_fail "Set KWATCH_SSO_ADDRESS to the https address people open." || return 1 ;; esac
+    PRO_LIFE="$life"
+    pro_github_block "$client_id" "$addr" || return 1
+    PRO_OIDC_SECRET="$KWATCH_SSO_CLIENT_SECRET"
+    return 0
+  fi
   if [ "$method" = oidc ]; then
     issuer=$(dash_trim "${KWATCH_SSO_ISSUER:-}")
     case "$issuer" in https://?*) ;; *) pro_headless_fail "KWATCH_SSO_ISSUER needs your provider's https address." || return 1 ;; esac
@@ -15597,16 +16123,121 @@ pro_headless_obs() {
   pro_obs_apply "$choice" "$block"
 }
 
+# --- Standby replicas ---------------------------------------------------------
+# A standby keeps a full copy of kwatch's state and takes over when the first
+# pod or its node fails. The chart runs it, so it needs a Helm install.
+
+# Standbys the chart runs now: a number, 0 without any.
+standby_count() {
+  local n
+  n=$(kubectl -n "$NAMESPACE" get statefulset "$(deployment_name)-standby" \
+    -o 'jsonpath={.spec.replicas}' 2>/dev/null || true)
+  [[ "$n" =~ ^[0-9]+$ ]] || n=0
+  printf '%s' "$n"
+}
+
+# Nodes a pod can be placed on.
+standby_ready_nodes() {
+  kubectl get nodes --no-headers 2>/dev/null |
+    awk '$2 == "Ready" { n++ } END { print n + 0 }'
+}
+
+# Whether the chart of version $1 can run standbys.
+standby_chart_supported() {
+  helm show values "$HELM_CHART_NAME" --repo "$HELM_REPO_URL" \
+    --version "${1#v}" 2>/dev/null | grep -q '^standby:'
+}
+
+# Says why standbys cannot be turned on; silent and 0 when they can.
+standby_blocker() {
+  local version="$1"
+  if license_is_community; then
+    printf 'Standby replicas need Pro. Add a key under "License / Pro".'
+  elif [ "$(live_install_method "$(deployment_name)")" != helm ]; then
+    printf 'Standby replicas need a Helm install. Choose "Switch to Helm" in the menu first.'
+  elif ! have_helm; then
+    printf 'helm is not on PATH. Install helm, then try again.'
+  elif ! standby_chart_supported "$version"; then
+    printf 'This kwatch has no standby replicas yet. Update kwatch first.'
+  else
+    return 0
+  fi
+  return 1
+}
+
+# Runs $1 standbys with the version that is installed.
+standby_apply() {
+  local replicas="$1" version="$2" deployment rc=0
+  deployment=$(deployment_name)
+  deployment_overrides_read
+  STANDBY_REPLICAS="$replicas"
+  apply_helm_release "$version" "$deployment" helm || rc=1
+  STANDBY_REPLICAS=""
+  if [ "$rc" -ne 0 ]; then
+    ui_error "❌ Could not change the standby replicas." \
+      "$(compact_reason "${LAST_COMMAND_ERROR:-no diagnostic was returned}")"
+    return 1
+  fi
+  if [ "$replicas" -eq 0 ]; then
+    ui_success "✅ Standby replicas are off. kwatch runs as one pod."
+  else
+    ui_success "✅ Standby is on: another pod keeps a full copy and takes over when the first one fails."
+  fi
+}
+
+# On a new install with Pro and a second node, one standby is on by itself.
+standby_after_install() {
+  local version
+  [ "$(standby_ready_nodes)" -ge 2 ] || return 0
+  [ "$(standby_count)" -eq 0 ] || return 0
+  version=$(installed_version)
+  standby_blocker "$version" >/dev/null || return 0
+  ui_info "🛟 Adding a standby, so kwatch keeps working when a node fails."
+  standby_apply 1 "$version" ||
+    ui_detail "  kwatch itself is running. Try again from License / Pro > Set up Pro features."
+  return 0
+}
+
+standby_flow() {
+  local version why now choice nodes
+  version=$(installed_version)
+  if ! why=$(standby_blocker "$version"); then
+    ui_warn "⚠️ $why"
+    return 0
+  fi
+  now=$(standby_count)
+  nodes=$(standby_ready_nodes)
+  ui_detail "A standby keeps a full copy of kwatch's state and takes over when the first pod or its node fails."
+  ui_detail "Each one uses its own small volume and adds almost no load on the Kubernetes API."
+  ui_info "Now: $now standby, $nodes ready nodes."
+  [ "$nodes" -ge 2 ] ||
+    ui_warn "⚠️ This cluster has one ready node, so a standby can't help when that node fails."
+  choice=$(ui_select 0 "One standby (fits most clusters)" "Two standbys" \
+    "No standby" "Back") || return 0
+  case "$choice" in
+    0|1) choice=$((choice + 1)) ;;
+    2) choice=0 ;;
+    *) return 0 ;;
+  esac
+  if [ "$choice" -eq "$now" ]; then
+    ui_info "Nothing to change."
+    return 0
+  fi
+  standby_apply "$choice" "$version" && PRO_FLOW_CHANGED=true
+  return 0
+}
+
 pro_features_flow() {
   local choice
   PRO_FLOW_CHANGED=false
   pro_version_gate || { ui_pause; return 0; }
   while true; do
     ui_screen "pro features"
-    choice=$(ui_select 0 "Single sign-on for the dashboard" "Metrics and logs" "Back") || break
+    choice=$(ui_select 0 "Single sign-on for the dashboard" "Metrics and logs" "Standby replicas" "Back") || break
     case "$choice" in
       0) pro_sso_flow; ui_pause ;;
       1) pro_obs_flow; ui_pause ;;
+      2) standby_flow; ui_pause ;;
       *) break ;;
     esac
   done
@@ -15727,7 +16358,7 @@ Environment:
                                    it later from License / Pro in the menu
 
 Pro features without questions:
-  KWATCH_SSO                       oidc | proxy | password (password removes
+  KWATCH_SSO                       oidc | github | proxy | password (password removes
                                    single sign-on)
   KWATCH_SSO_ISSUER, _CLIENT_ID, _CLIENT_SECRET, _NAME, _ADDRESS
                                    OpenID Connect; _ADDRESS is the https

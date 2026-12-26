@@ -126,9 +126,10 @@ kubectl get pods -n kwatch
 ```
 
 You should see one kwatch pod with `STATUS Running` and `READY 1/1`. kwatch
-runs as a single replica with its state on a small volume. If the pod or its
-[node](/glossary#node) fails, Kubernetes restarts it. There is no
-high availability in v1: kwatch is always one pod.
+keeps its state on a small volume. If the pod or its
+[node](/glossary#node) fails, Kubernetes restarts it. Pro can add
+[standby replicas](/operations/replication-and-failover#standby-replicas) that take
+over in under a minute.
 
 ### 4. Optional: add Pro
 

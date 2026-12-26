@@ -62,3 +62,4 @@ generated: true
 | `alertmanager-receiver` | runtime | Receive Alertmanager alerts and attach them to the incident of the workload they name | `analysis.root-cause` |
 | `dashboard.mcp` | runtime | Serve read-only incident tools to MCP clients on the dashboard listener | `analysis.root-cause` |
 | `dashboard.sso` | runtime | Sign in to the dashboard with an OpenID Connect provider or an authenticating proxy | `none` |
+| `lifecycle.standby` | startup | Keep copies of the state on standby replicas that take over | `incidents.state` |

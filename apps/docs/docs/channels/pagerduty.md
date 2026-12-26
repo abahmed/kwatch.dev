@@ -18,6 +18,7 @@ they are not separate installation steps.
 | Parameter | Description | Required |
 |:----------|:------------|:---------|
 | `alert.pagerduty.integrationKey` | 🔑 PagerDuty integration key | Yes |
+| `alert.pagerduty.region` | 🌍 Service region: `us` (default) or `eu` | No |
 
 ## Configuration example
 

@@ -167,6 +167,11 @@ generated: true
 | `dashboard.auth.proxy.secret` | string | `empty` | active | Shared secret the proxy sends in secretHeader, as a $&#123;file:/path&#125; reference (or KWATCH_DASHBOARD_PROXY_SECRET). |
 | `dashboard.auth.oidc.hostedDomain` | string | `empty` | active | Google Workspace domain the ID token hd claim must name; empty checks nothing. |
 | `dashboard.auth.sessionLifetime` | string | `empty` | active | How long a single sign-on session lasts at most, as a duration between 15m and 168h; empty keeps dashboard.sessionLifetime. |
+| `dashboard.auth.github.enabled` | boolean | `false` | active | Pro only. Sign people in with a GitHub App you register; off by default and not together with oidc. |
+| `dashboard.auth.github.url` | string | `empty` | active | GitHub Enterprise address (https); empty is https://github.com. |
+| `dashboard.auth.github.clientID` | string | `empty` | active | Client ID of the GitHub App. |
+| `dashboard.auth.github.clientSecret` | string | `empty` | active | Client secret of the GitHub App as a $&#123;file:/path&#125; reference to a mounted Secret (or KWATCH_DASHBOARD_GITHUB_CLIENT_SECRET). |
+| `dashboard.auth.github.redirectURL` | string | `empty` | active | Address people reach kwatch at plus /auth/github/callback; the app's callback URL. |
 
 ## Noise reduction
 

@@ -203,6 +203,10 @@ kubectl() {
 }
 pro_wiring_restore
 eq "nothing patched when both survive" "$(cat "$PATCHES")" ""
+printf 'dashboard:\n  auth:\n    github:\n      enabled: true\n' >"$T/cfg.yaml"
+pro_wiring_restore
+eq "github secret re-attached" "$(cat "$PATCHES") $PRO_SSO_ENV" "oidc-true KWATCH_DASHBOARD_GITHUB_CLIENT_SECRET"
+: >"$PATCHES"
 printf 'dashboard:\n  port: 1\n' >"$T/cfg.yaml"; kubectl() { return 0; }
 pro_wiring_restore
 eq "nothing patched when Pro is not configured" "$(cat "$PATCHES")" ""

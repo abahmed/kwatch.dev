@@ -1,16 +1,34 @@
 #!/usr/bin/expect -f
 # Drives the interactive installer on a pty with KWATCH_PLAIN_UI=true, so every
-# menu is a numbered list. ACTION is one of install, upgrade, switch.
+# menu is a numbered list. ACTION is one of install, upgrade, switch,
+# uninstall, purge, nodestats.
+#   METHOD    install method choice: 1 Helm (default), 2 kubectl manifests
+#   APPROVE   answer to the certificate approval: y (default) or n
 #   INSTALLER   path to kwatch.sh
 set timeout 900
 set action $env(ACTION)
 set acted 0
 set sends 0
+set method 1
+if {[info exists env(METHOD)]} { set method $env(METHOD) }
+set approve y
+if {[info exists env(APPROVE)]} { set approve $env(APPROVE) }
 spawn bash $env(INSTALLER)
 expect {
+  -re {kubectl manifests[^\n]*\n[^\n]*Choice \[[0-9]+\]: $} { send "$method\r"; exp_continue }
+  -re {certificate request[^\n]*Approve[^\n]*: $} { send "$approve\r"; exp_continue }
+  -re {Type uninstall to remove kwatch[^\n]*: $} { send "uninstall\r"; exp_continue }
+  -re {Delete the license Secrets[^\n]*: $} {
+    if {$action eq "purge"} { send "y\r" } else { send "n\r" }
+    exp_continue
+  }
+  -re {Remove everything the manager created[^\n]*\n[^\n]*Cancel[^\n]*\n[^\n]*Choice \[[0-9]+\]: $} {
+    if {$action eq "purge"} { send "2\r" } else { send "1\r" }
+    exp_continue
+  }
+  -re {(Change other|Configure additional) kwatch settings now[^\n]*: $} { send "n\r"; exp_continue }
   -re {Do you want to continue[^\n]*: $} { send "y\r"; exp_continue }
   -re {Configure notification providers now[^\n]*: $} { send "n\r"; exp_continue }
-  -re {Configure additional kwatch settings now[^\n]*: $} { send "n\r"; exp_continue }
   -re {([0-9]+)\) [^\n]*Install kwatch[^\n]*\n[^\n]*Exit[^\n]*\n[^\n]*Choice \[[0-9]+\]: $} {
     if {$action eq "install" && $acted == 0} {
       set acted 1; send "\r"
@@ -23,6 +41,8 @@ expect {
     set want "Exit"
     if {$acted == 0 && $action eq "upgrade"} { set want "Upgrade kwatch" }
     if {$acted == 0 && $action eq "switch"} { set want "Switch to Helm" }
+    if {$acted == 0 && $action in {uninstall purge}} { set want "Uninstall kwatch" }
+    if {$acted == 0 && $action eq "nodestats"} { set want "Check node stats" }
     if {$want ne "Exit"} { set acted 1 }
     if {![regexp "(\[0-9\]+)\\) \[^\n\]*$want" $buf -> n]} { puts "\nDRIVER: no menu entry $want"; exit 96 }
     send "$n\r"; exp_continue

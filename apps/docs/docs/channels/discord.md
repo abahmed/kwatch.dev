@@ -27,6 +27,11 @@ alert:
     webhook: "${file:/config/discord-webhook}"
 ```
 
+## One message per incident <span className="kw-pro">Pro</span> {#one-message}
+
+Updates and the resolve edit the incident's message, silently. An incident that
+becomes urgent, or fails again after its resolve, is a new message.
+
 ## Routing <span className="kw-pro">Pro</span>
 
 ```yaml
